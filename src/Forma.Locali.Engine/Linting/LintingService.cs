@@ -130,8 +130,16 @@ public sealed class LintingService(
                 .OrderBy(rule => rule.Code.Id, StringComparer.Ordinal),
         ];
 
-        return new LintingResult(reported, target.FileCount, suppressed, leftOut.Count(IsIgnored)) { Coverage = coverage };
+        return new LintingResult(reported, target.FileCount, suppressed, leftOut.Count(IsIgnored))
+        {
+            Coverage = coverage,
+            ReferencesReadFromBuiltAssembly = ReferencedProjects(linted, project => project.ReferencesReadFromBuiltAssembly),
+            ReferencesCompiledFromSource = ReferencedProjects(linted, project => project.ReferencesCompiledFromSource),
+        };
     }
+
+    private static string[] ReferencedProjects(List<(LoadedProject Project, SourceLintResult Sources)> linted, Func<LoadedProject, IReadOnlyList<string>> referencesOf)
+        => [.. linted.SelectMany(entry => referencesOf(entry.Project)).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.Ordinal)];
 
     // Each project's callsites are linted as soon as it is loaded, while the loader builds the next one.
     private async ValueTask<List<(LoadedProject Project, SourceLintResult Sources)>> LoadAndLintSourcesAsync(LintingTarget target, HashSet<string> wanted, CancellationToken cancellationToken)

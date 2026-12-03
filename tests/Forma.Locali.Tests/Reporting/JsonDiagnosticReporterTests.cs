@@ -85,6 +85,25 @@ public sealed class JsonDiagnosticReporterTests
     }
 
     [Fact]
+    public async Task Should_write_each_referenced_project_read_other_than_through_its_reference_assembly()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var report = Path.Combine(directory.Root, "report.json");
+
+        // Act
+        await new JsonDiagnosticReporter(report).ReportAsync(
+            new LintingResult([], 2, [], 0) { ReferencesReadFromBuiltAssembly = ["Alpha.csproj"], ReferencesCompiledFromSource = ["Beta.csproj"] },
+            TestContext.Current.CancellationToken);
+
+        // Assert
+        var written = LintReportTestReader.Read(await File.ReadAllTextAsync(report, TestContext.Current.CancellationToken));
+        Assert.Multiple(
+            () => Assert.Equal(["Alpha.csproj"], written.ReferencesReadFromBuiltAssembly),
+            () => Assert.Equal(["Beta.csproj"], written.ReferencesCompiledFromSource));
+    }
+
+    [Fact]
     public async Task Should_create_the_directory_the_report_goes_into()
     {
         // Arrange

@@ -582,6 +582,29 @@ public sealed class LintingServiceTests
     }
 
     [Fact]
+    public async Task Should_name_each_referenced_project_once_however_many_projects_read_it()
+    {
+        // Arrange — two projects read one referenced project from its built assembly, and one of them compiles another from source.
+        using var directory = new TempDirectory();
+        var solution = directory.Write("Scratch.slnx", "<Solution />");
+        var alpha = directory.Write(Path.Combine("Alpha", "Alpha.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var beta = directory.Write(Path.Combine("Beta", "Beta.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var widgets = Path.Combine(directory.Root, "Widgets", "Widgets.csproj");
+        var gadgets = Path.Combine(directory.Root, "Gadgets", "Gadgets.csproj");
+        var loader = new StubProjectLoader(
+            new LoadedProject(alpha, CompilationTestFactory.Building("Alpha"), false, false) { ReferencesReadFromBuiltAssembly = [widgets] },
+            new LoadedProject(beta, CompilationTestFactory.Building("Beta"), false, false) { ReferencesReadFromBuiltAssembly = [widgets], ReferencesCompiledFromSource = [gadgets] });
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(solution, projectLoader: loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal([widgets], result.ReferencesReadFromBuiltAssembly),
+            () => Assert.Equal([gadgets], result.ReferencesCompiledFromSource));
+    }
+
+    [Fact]
     public async Task Should_read_the_files_of_every_project_a_solution_run_loads()
     {
         // Arrange — a tree never built loads the projects a solution's projects reference, which the solution need not list.

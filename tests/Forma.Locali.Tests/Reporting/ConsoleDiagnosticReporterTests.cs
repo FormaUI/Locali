@@ -49,6 +49,32 @@ public sealed class ConsoleDiagnosticReporterTests
     }
 
     [Fact]
+    public async Task Should_count_the_referenced_projects_read_other_than_through_their_reference_assembly_after_the_summary()
+    {
+        // Arrange
+        await using var writer = new StringWriter();
+        var reporter = new ConsoleDiagnosticReporter(writer);
+        var result = new LintingResult([], 2, [], 0)
+        {
+            ReferencesReadFromBuiltAssembly = ["Alpha.csproj", "Beta.csproj"],
+            ReferencesCompiledFromSource = ["Gamma.csproj"],
+        };
+
+        // Act
+        await reporter.ReportAsync(result, TestContext.Current.CancellationToken);
+
+        // Assert
+        var lines = writer.ToString().TrimEnd().Split(Environment.NewLine);
+        Assert.Equal(
+            [
+                "Linted 2 file(s); no diagnostics.",
+                "2 referenced project(s) were read from the assembly their build wrote, their reference assembly missing; pass --report to list each.",
+                "1 referenced project(s) were compiled from source, no assembly of their build on disk; pass --report to list each.",
+            ],
+            lines);
+    }
+
+    [Fact]
     public async Task Should_brief_the_diagnostics_the_severity_left_out()
     {
         // Arrange — a file rule and two callsite rules, so the brief has both families to line up.

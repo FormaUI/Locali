@@ -35,6 +35,12 @@ public sealed record LoadedProject(
     /// <summary>Each package the project compiles against, with the folder it was restored into and the assemblies it ships.</summary>
     public IReadOnlyList<RestoredPackage> Packages { get; init; } = [];
 
+    /// <summary>Each referenced project, by path, the compilation read from the assembly its build wrote, its reference assembly missing.</summary>
+    public IReadOnlyList<string> ReferencesReadFromBuiltAssembly { get; init; } = [];
+
+    /// <summary>Each referenced project, by path, whose compilation stood in for its assembly, no assembly of its build being on disk.</summary>
+    public IReadOnlyList<string> ReferencesCompiledFromSource { get; init; } = [];
+
     /// <summary>The culture the name a satellite assembly holds a file under gives it where that is not the satellite's culture, so the runtime reads the file under no name, or null where the runtime reads it.</summary>
     /// <param name="fullPath">The file, as a full path.</param>
     public string? GetCultureOutsideSatellite(string fullPath)

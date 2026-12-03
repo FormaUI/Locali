@@ -14,6 +14,12 @@ public sealed record LintingResult(
     /// <summary>How far the run checked the lookups writing their keys in the files it linted.</summary>
     public LookupCoverage Coverage { get; init; } = LookupCoverage.None;
 
+    /// <summary>Each referenced project, by path, the run read from the assembly its build wrote, its reference assembly missing.</summary>
+    public IReadOnlyList<string> ReferencesReadFromBuiltAssembly { get; init; } = [];
+
+    /// <summary>Each referenced project, by path, the run compiled from source, no assembly of its build being on disk.</summary>
+    public IReadOnlyList<string> ReferencesCompiledFromSource { get; init; } = [];
+
     /// <summary>How many diagnostics in total were left out, whether by severity or by a file's own configuration.</summary>
     public int SuppressedCount
         => Suppressed.Sum(rule => rule.Count);

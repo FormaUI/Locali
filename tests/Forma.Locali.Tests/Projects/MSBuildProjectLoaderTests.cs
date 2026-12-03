@@ -391,6 +391,61 @@ public sealed class MSBuildProjectLoaderTests
     }
 
     [Fact]
+    public async Task Should_read_a_referenced_project_from_the_assembly_its_build_wrote_where_its_reference_assembly_is_missing()
+    {
+        // Arrange — design-time builds keep their intermediate files apart from a build's, so the reference assembly the compiler is
+        // handed was never written, and only the assembly the build wrote holds the type the lookup reads.
+        using var directory = new TempDirectory();
+        var token = TestContext.Current.CancellationToken;
+        directory.Write("Directory.Build.props", """
+            <Project>
+              <PropertyGroup Condition="'$(DesignTimeBuild)' == 'true'">
+                <IntermediateOutputPath>$(MSBuildProjectDirectory)\obj\design\</IntermediateOutputPath>
+              </PropertyGroup>
+            </Project>
+            """);
+        var (library, application) = WriteReferencingProjects(directory);
+        var report = Path.Combine(directory.Root, "report.json");
+
+        var built = await DotnetRunner.RunAsync(directory.Root, token, "build", application);
+        Assert.True(built.ExitCode == 0, built.Output);
+
+        // Act
+        var (exitCode, output) = await LocaliToolRunner.RunAsync(token, "--path", application, "--severity", "warning", "--report", report);
+
+        // Assert
+        var written = LintReportTestReader.Read(await File.ReadAllTextAsync(report, token));
+        Assert.Multiple(
+            () => Assert.Equal(1, exitCode),
+            () => Assert.Contains("'Tomorrow' has no entry", output, StringComparison.Ordinal),
+            () => Assert.Contains("1 referenced project(s) were read from the assembly their build wrote", output, StringComparison.Ordinal),
+            () => Assert.Equal([library], written.ReferencesReadFromBuiltAssembly, StringComparer.OrdinalIgnoreCase),
+            () => Assert.Empty(written.ReferencesCompiledFromSource));
+    }
+
+    [Fact]
+    public async Task Should_compile_a_referenced_project_from_source_where_no_assembly_of_its_build_is_on_disk()
+    {
+        // Arrange — the tree was never built, so only the referenced project's own compilation holds the type the lookup reads.
+        using var directory = new TempDirectory();
+        var token = TestContext.Current.CancellationToken;
+        var (library, application) = WriteReferencingProjects(directory);
+        var report = Path.Combine(directory.Root, "report.json");
+
+        // Act
+        var (exitCode, output) = await LocaliToolRunner.RunAsync(token, "--path", application, "--severity", "warning", "--report", report);
+
+        // Assert
+        var written = LintReportTestReader.Read(await File.ReadAllTextAsync(report, token));
+        Assert.Multiple(
+            () => Assert.Equal(1, exitCode),
+            () => Assert.Contains("'Tomorrow' has no entry", output, StringComparison.Ordinal),
+            () => Assert.Contains("1 referenced project(s) were compiled from source", output, StringComparison.Ordinal),
+            () => Assert.Equal([library], written.ReferencesCompiledFromSource, StringComparer.OrdinalIgnoreCase),
+            () => Assert.Empty(written.ReferencesReadFromBuiltAssembly));
+    }
+
+    [Fact]
     public async Task Should_report_a_project_referencing_packages_that_was_never_restored()
     {
         // Arrange — the package is never fetched, so the project's assets file is never written.
@@ -414,6 +469,68 @@ public sealed class MSBuildProjectLoaderTests
         Assert.Multiple(
             () => Assert.Equal(1, exitCode),
             () => Assert.Contains(LintingCodes.NotRestored.Id, output, StringComparison.Ordinal));
+    }
+
+    // An application reads its locale through a property of a base type a referenced project declares, which its configuration hints at.
+    private static (string Library, string Application) WriteReferencingProjects(TempDirectory directory)
+    {
+        var localization = typeof(IStringLocale).Assembly.Location;
+        var library = directory.Write(Path.Combine("Library", "Contoso.Widgets.csproj"), $"""
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net11.0</TargetFramework>
+              </PropertyGroup>
+              <ItemGroup>
+                <Reference Include="Forma.Framework.Localization" HintPath="{localization}" />
+              </ItemGroup>
+            </Project>
+            """);
+        directory.Write(Path.Combine("Library", "Component.cs"), """
+            namespace Contoso.Widgets;
+
+            using System;
+
+            using Forma.Framework.Localization;
+
+            public abstract class Component
+            {
+                protected virtual Type LocaleSourceType => GetType();
+
+                protected IStringLocale L => null!;
+            }
+            """);
+        var application = directory.Write(Path.Combine("App", "Contoso.App.csproj"), $"""
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net11.0</TargetFramework>
+              </PropertyGroup>
+              <ItemGroup>
+                <ProjectReference Include="..\Library\Contoso.Widgets.csproj" />
+                <Reference Include="Forma.Framework.Localization" HintPath="{localization}" />
+                <EmbeddedResource Include=".locales\Widget.he.json" WithCulture="false" LogicalName="Contoso.App/.locales/Widget.he.json" />
+              </ItemGroup>
+            </Project>
+            """);
+        directory.Write(Path.Combine("App", "Widget.cs"), """
+            namespace Contoso.App;
+
+            public sealed class Widget : Contoso.Widgets.Component
+            {
+                public string Show() => L["Tomorrow"].Value;
+            }
+            """);
+        directory.Write(Path.Combine("App", ".locales", "Widget.he.json"), LocalizationFileFakeData.Valid);
+        directory.Write(Path.Combine("App", ".locali.json"), """
+            {
+              "hints": {
+                "localeMembers": [
+                  { "assembly": "Contoso.Widgets", "type": "Contoso.Widgets.Component", "member": "L", "typeMember": "LocaleSourceType" }
+                ]
+              }
+            }
+            """);
+
+        return (Path.GetFullPath(library), application);
     }
 
     private static string Write(TempDirectory directory)

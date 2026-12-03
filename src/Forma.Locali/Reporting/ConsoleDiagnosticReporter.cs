@@ -32,6 +32,20 @@ public sealed class ConsoleDiagnosticReporter(TextWriter writer) : IDiagnosticRe
                 .ConfigureAwait(false);
         }
 
+        if (result.ReferencesReadFromBuiltAssembly.Count > 0)
+        {
+            await _writer
+                .WriteLineAsync($"{result.ReferencesReadFromBuiltAssembly.Count} referenced project(s) were read from the assembly their build wrote, their reference assembly missing; pass --report to list each.".AsMemory(), cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        if (result.ReferencesCompiledFromSource.Count > 0)
+        {
+            await _writer
+                .WriteLineAsync($"{result.ReferencesCompiledFromSource.Count} referenced project(s) were compiled from source, no assembly of their build on disk; pass --report to list each.".AsMemory(), cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         if (result.Suppressed.Count == 0)
         {
             return;

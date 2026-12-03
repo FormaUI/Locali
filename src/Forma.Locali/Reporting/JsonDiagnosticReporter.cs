@@ -37,7 +37,9 @@ public sealed class JsonDiagnosticReporter(string path) : IDiagnosticReporter
             result.SuppressedCount,
             result.IgnoredCount,
             [.. result.Diagnostics.Select(LintReportEntry.From)],
-            result.Coverage);
+            result.Coverage,
+            result.ReferencesReadFromBuiltAssembly,
+            result.ReferencesCompiledFromSource);
 
         var stream = File.Create(_path);
         await using (stream.ConfigureAwait(false))

@@ -164,8 +164,15 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
         var rootNamespace = instance.GetPropertyValue("RootNamespace") is { Length: > 0 } declared ? declared : null;
         var isLocalePack = instance.GetPropertyValue("IsLocalePack").Equals("true", StringComparison.OrdinalIgnoreCase);
 
+        var builtAssemblies = GetBuiltAssemblies(instance);
+        var missingAssemblies = arguments
+            .Where(argument => argument.StartsWith(ReferenceArgument, StringComparison.OrdinalIgnoreCase))
+            .Select(argument => argument[ReferenceArgument.Length..].Trim('"'))
+            .Where(assembly => !File.Exists(assembly) && !builtAssemblies.ContainsKey(assembly))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
         // A referenced project of a never-built tree is built first, so its compilation is under way before the one that reads it.
-        var references = GetProjectReferences(instance, language, arguments, run, cancellationToken);
+        var references = missingAssemblies.Count == 0 ? [] : GetProjectReferences(instance, language, run, cancellationToken);
 
         return run.Emit(new BuiltProject(
             path,
@@ -180,28 +187,37 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
             GetRuntimeAssemblyPaths(instance),
             instance.GetPropertyValue("IsTestProject").Equals("true", StringComparison.OrdinalIgnoreCase),
             GetPackages(instance),
-            IsRestored(instance)));
+            IsRestored(instance))
+        {
+            BuiltAssemblies = builtAssemblies,
+            MissingAssemblies = missingAssemblies,
+        });
     }
 
-    // A referenced project is evaluated only where the assembly it builds is missing, which is a tree that was never built,
+    // The compiler is handed a referenced project's reference assembly from where a design-time build of that project would write it,
+    // which a host may keep apart from its build's; where it is missing, the assembly the project's build wrote is read in its place.
+    private static Dictionary<string, BuiltAssembly> GetBuiltAssemblies(ProjectInstance instance)
+    {
+        var builtAssemblies = new Dictionary<string, BuiltAssembly>(StringComparer.OrdinalIgnoreCase);
+        foreach (var reference in instance.GetItems("ReferencePathWithRefAssemblies"))
+        {
+            if (reference.GetMetadataValue("MSBuildSourceProjectFile") is { Length: > 0 } project
+                && reference.GetMetadataValue("OriginalPath") is { Length: > 0 } assembly
+                && !File.Exists(reference.EvaluatedInclude)
+                && File.Exists(assembly))
+            {
+                builtAssemblies[reference.EvaluatedInclude] = new BuiltAssembly(Path.GetFullPath(project), Path.GetFullPath(assembly));
+            }
+        }
+
+        return builtAssemblies;
+    }
+
+    // A referenced project is evaluated only where no assembly its build writes is on disk, which is a tree that was never built,
     // and only a compilation in the referencing project's own language can stand in, since Roslyn takes no other's as a reference.
-    private List<BuiltProject> GetProjectReferences(
-        ProjectInstance instance,
-        ProjectLanguage language,
-        IReadOnlyList<string> arguments,
-        LoadRun run,
-        CancellationToken cancellationToken)
+    private List<BuiltProject> GetProjectReferences(ProjectInstance instance, ProjectLanguage language, LoadRun run, CancellationToken cancellationToken)
     {
         var references = new List<BuiltProject>();
-
-        var isAnyMissing = arguments
-            .Where(argument => argument.StartsWith(ReferenceArgument, StringComparison.OrdinalIgnoreCase))
-            .Any(argument => !File.Exists(argument[ReferenceArgument.Length..].Trim('"')));
-
-        if (!isAnyMissing)
-        {
-            return references;
-        }
 
         foreach (var reference in instance.GetItems("ProjectReference"))
         {
@@ -248,6 +264,7 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
     {
         // A referenced project's compilation stands in for its assembly under each path the build would have written it to.
         var standIns = new Dictionary<string, Compilation>(StringComparer.OrdinalIgnoreCase);
+        var compiledFromSource = new List<string>();
         foreach (var (built, loading) in references)
         {
             if ((await loading.ConfigureAwait(false)).Compilation is not { } compilation)
@@ -255,19 +272,32 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
                 continue;
             }
 
-            foreach (var assembly in new[] { built.TargetPath, built.TargetRefPath })
+            var assemblies = new[] { built.TargetPath, built.TargetRefPath }.OfType<string>().Where(assembly => assembly.Length > 0).ToArray();
+            foreach (var assembly in assemblies)
             {
-                if (!string.IsNullOrEmpty(assembly))
-                {
-                    standIns[assembly] = compilation;
-                }
+                standIns[assembly] = compilation;
+            }
+
+            if (assemblies.Any(project.MissingAssemblies.Contains))
+            {
+                compiledFromSource.Add(built.Path);
             }
         }
 
         await lanes.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var result = Load(project, standIns, cancellationToken) with { RuntimeAssemblyPaths = project.RuntimeAssemblyPaths ?? new Dictionary<string, string>(), IsTestProject = project.IsTestProject, Packages = project.Packages ?? [], IsRestored = project.IsRestored };
+            var result = Load(project, standIns, cancellationToken);
+            var isCompiled = result.Compilation is not null;
+            result = result with
+            {
+                RuntimeAssemblyPaths = project.RuntimeAssemblyPaths ?? new Dictionary<string, string>(),
+                IsTestProject = project.IsTestProject,
+                Packages = project.Packages ?? [],
+                IsRestored = project.IsRestored,
+                ReferencesReadFromBuiltAssembly = isCompiled ? [.. project.BuiltAssemblies.Values.Select(built => built.ProjectPath).Distinct(StringComparer.OrdinalIgnoreCase)] : [],
+                ReferencesCompiledFromSource = isCompiled ? compiledFromSource : [],
+            };
             loaded.TryWrite(result);
 
             return result;
@@ -285,9 +315,10 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
             return new LoadedProject(project.Path, null, HasGeneratedSources: false, HasRazorMarkup: false);
         }
 
+        var builtAssemblies = project.BuiltAssemblies.ToDictionary(pair => pair.Key, pair => pair.Value.AssemblyPath, StringComparer.OrdinalIgnoreCase);
         var compilation = project.Arguments.Count == 0
             ? null
-            : CompilerCommandLine.Compile(project.Arguments, Path.GetDirectoryName(project.Path)!, standIns, language.Name, cancellationToken);
+            : CompilerCommandLine.Compile(project.Arguments, Path.GetDirectoryName(project.Path)!, builtAssemblies, standIns, language.Name, cancellationToken);
 
         return Read(project.Path, language, compilation, project.RootNamespace, project.Resources?.Names, project.Resources?.SatelliteCultures, project.IsLocalePack, cancellationToken);
     }
@@ -495,7 +526,17 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
         IReadOnlyDictionary<string, string>? RuntimeAssemblyPaths = null,
         bool IsTestProject = false,
         IReadOnlyList<RestoredPackage>? Packages = null,
-        bool IsRestored = true);
+        bool IsRestored = true)
+    {
+        // The assembly each referenced project's build wrote, keyed by the missing reference assembly it is read in place of.
+        public IReadOnlyDictionary<string, BuiltAssembly> BuiltAssemblies { get; init; } = new Dictionary<string, BuiltAssembly>();
+
+        // Each assembly the compiler is handed that neither is on disk nor has a built assembly to read in its place.
+        public IReadOnlySet<string> MissingAssemblies { get; init; } = new HashSet<string>();
+    }
+
+    // A referenced project, and the assembly its build wrote.
+    private sealed record BuiltAssembly(string ProjectPath, string AssemblyPath);
 
     // The collection every project of one load is evaluated in, what the load has evaluated so far, and where a built project goes.
     private sealed record LoadRun(ProjectCollection Collection, ChannelWriter<BuiltProject> Built)

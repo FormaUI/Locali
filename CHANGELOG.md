@@ -3,6 +3,18 @@
 Each release of Locali, newest first. An entry is dated when its release is cut, and reads *Unreleased* until then.
 The releases before `1.0.0-preview.11` are recorded by their [tags](https://github.com/FormaUI/Locali/tags) alone.
 
+## `1.0.0-preview.29`
+
+*Unreleased*
+
+- A referenced project whose reference assembly is missing from where the run's design-time build looks for it is read
+  from the assembly its build wrote, before it is compiled from source. A host whose design-time builds keep their
+  intermediate files apart from its build's lints at the speed of a built tree, without a property of its own to send
+  them back.
+- A line after the summary counts the referenced projects read from their built assembly, and another those compiled
+  from source, and the JSON report lists each under `referencesReadFromBuiltAssembly` and
+  `referencesCompiledFromSource`.
+
 ## `1.0.0-preview.28`
 
 *November 23, 2026*

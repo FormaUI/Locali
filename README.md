@@ -183,7 +183,10 @@ code no instance runs, `keyNotWritten` for a key written as an expression, or `k
 for a key a parameter takes that some call writes otherwise; and `uncheckedLookups`, each lookup
 counted unchecked with its `path`, `line`, `column`, `reasons` and an `explanation` of what kept
 it unchecked, which for a library's public method whose key its consumers write names the key
-hint that lets their runs check the calls they make.
+hint that lets their runs check the calls they make. `referencesReadFromBuiltAssembly` lists
+each referenced project the run read from the assembly its build wrote, its reference assembly
+missing, and `referencesCompiledFromSource` each it compiled from source, no assembly of its
+build being on disk; a line after the summary counts each list that is not empty.
 
 What Locali cannot check before the app runs, Forma's runtime checks while it runs. From Forma
 `1.0.0-preview.9`, `LocalizationOptions.Diagnostics`, set to `new() { Cultures = ["he", "es"] }`
@@ -486,9 +489,12 @@ resolves for one project, its SDKs and assembly references among it, serves the 
 builds one project after another on a thread of its own, the compiler turns each built project
 into a compilation on the cores beside it, several at a time, and a project's callsites are
 linted as soon as its compilation lands, in whatever order they land; the project rules run
-once every project is loaded, since a locale pack's files resolve against the whole run. A
-referenced project is evaluated only where the assembly it builds is missing, in a tree that
-was never built, and its compilation stands in for the assembly.
+once every project is loaded, since a locale pack's files resolve against the whole run. The
+compiler is handed a referenced project's reference assembly from where a design-time build of
+that project writes it, which a host may keep apart from its build's; where it is missing, the
+assembly the project's build wrote is read in its place. A referenced project is evaluated only
+where no assembly its build writes is on disk, in a tree that was never built, and its
+compilation stands in for the assembly.
 
 MSBuild itself is loaded from the installed SDK through `MSBuildLocator`, so the `Microsoft.Build`
 packages stay reference-only too.
