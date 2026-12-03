@@ -5,7 +5,7 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
 
 ## `1.0.0-preview.29`
 
-*Unreleased*
+*December 3, 2026*
 
 - A referenced project whose reference assembly is missing from where the run's design-time build looks for it is read
   from the assembly its build wrote, before it is compiled from source. A host whose design-time builds keep their
