@@ -1,14 +1,19 @@
-# Runs the fast gate's parts a change reaches, on every push but main's, which promotion fast-forwards to a commit
-# candidate's full gate passed, and on every pull request. The code's part builds and tests on Linux and Windows, then
-# lints Forma, which lints clean, so anything reported there is a regression. A push to candidate, and a run a person
-# dispatches with its reason, run every part.
+# Runs the full gate on the occasions CI runs: a push of an integration branch or of candidate, the nightly schedule
+# where dev moved since the gate last passed on it, and a dispatch with its reason; an outside contributor's pull
+# request runs the fast gate. A push to dev or to a fix or feature branch runs nothing here, since its gate ran before
+# the push. The code builds and tests on Linux and Windows, then lints Forma, which lints clean, so anything reported
+# there is a regression; Linux packs and verifies the package. Its passing run on a push to candidate is the one the
+# promotion and release checks look for on the exact commit, and the packages it keeps are the ones the release
+# publishes. A nightly failure is filed as an issue, or joins the one open for it.
 name: CI
 run-name: ${{ inputs.reason }}
 
 on:
   push:
-    branches-ignore: [main]
+    branches: [candidate, 'integration/**']
   pull_request:
+  schedule:
+    - cron: '37 3 * * *'
   workflow_dispatch:
     inputs:
       reason:
@@ -20,47 +25,63 @@ permissions:
   contents: read
   actions: read
 
-# A newer run on a ref supersedes the one in progress. The next run counts its change from the newest commit the
-# workflow passed on, so what a cancelled run would have checked is checked there.
+# A newer run on a ref supersedes the one in progress.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  reach:
-    name: Reach
+  # What the run checks, and whether it runs: everything, except a scheduled run where dev hasn't moved since the gate
+  # last passed on it. A pull request from the repository's own branches runs nothing, their gate having run before
+  # their push.
+  plan:
+    name: Plan
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     outputs:
-      parts: ${{ steps.reach.outputs.parts }}
+      commit: ${{ steps.commit.outputs.commit }}
+      runs: ${{ github.event_name != 'schedule' || (steps.reach.outputs.parts && fromJSON(steps.reach.outputs.parts).gate) }}
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
-          filter: blob:none
+          ref: ${{ github.event_name == 'schedule' && 'dev' || '' }}
+          fetch-depth: ${{ github.event_name == 'schedule' && '0' || '1' }}
+          filter: ${{ github.event_name == 'schedule' && 'blob:none' || '' }}
 
-      - name: Work out what the change reaches
+      - name: Read the commit the run checks
+        id: commit
+        shell: pwsh
+        run: Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "commit=$(git rev-parse HEAD)"
+
+      # The schedule runs main's workflow, so it names the dev commit it checks, and counts from the last one it passed.
+      - name: Work out whether dev moved
         id: reach
-        uses: AlonSoft-net/Dev-Workflows/actions/reach@c9eb2635412fefbd30c34b543bfab461738736c2 # v1.0.0-preview.8
+        if: github.event_name == 'schedule'
+        uses: AlonSoft-net/Dev-Workflows/actions/reach@e4b4950a2c560d5f8fbf28a01db165540280e412 # v1.0.0-preview.9
         with:
-          parts: |
-            documents: *
-            code: src/* tests/* build.ps1 Directory.Build.props Directory.Build.targets Forma.Locali.slnx .editorconfig .gitattributes
+          parts: 'gate: *'
+          commit: ${{ steps.commit.outputs.commit }}
+          ref: refs/heads/dev
 
   documents:
     name: Documents
-    needs: reach
-    if: fromJSON(needs.reach.outputs.parts).documents
+    needs: plan
+    if: needs.plan.outputs.runs == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.plan.outputs.commit }}
 
       - name: Check the documents' links
-        run: pwsh ./build.ps1 -Part Documents
+        uses: AlonSoft-net/Dev-Workflows/actions/documents@e4b4950a2c560d5f8fbf28a01db165540280e412 # v1.0.0-preview.9
+        with:
+          exclude: .git .sandbox artifacts bin obj
 
   code:
     name: Code (${{ matrix.os }})
-    needs: reach
-    if: fromJSON(needs.reach.outputs.parts).code
+    needs: plan
+    if: needs.plan.outputs.runs == 'true'
     runs-on: ${{ matrix.os }}
 
     strategy:
@@ -72,6 +93,7 @@ jobs:
       # The solution references Forma's runtime beside it, so both repositories are checked out side by side, Forma at the branch its runtime is developed on.
       - uses: actions/checkout@v7
         with:
+          ref: ${{ needs.plan.outputs.commit }}
           path: Forma.Locali
 
       - uses: actions/checkout@v7
@@ -86,7 +108,14 @@ jobs:
         with:
           global-json-file: formaui-net/global.json
 
+      # The package is packed and verified once, on Linux; an outside contributor's pull request runs the fast gate.
+      - name: Build, test, check the formatting, and pack and verify the package
+        if: runner.os == 'Linux' && github.event_name != 'pull_request'
+        working-directory: Forma.Locali
+        run: pwsh ./build.ps1 -Part Code -Full
+
       - name: Build, test and check the formatting
+        if: runner.os != 'Linux' || github.event_name == 'pull_request'
         working-directory: Forma.Locali
         run: pwsh ./build.ps1 -Part Code
 
@@ -96,15 +125,25 @@ jobs:
           dotnet restore ../formaui-net/Forma.slnx
           dotnet run --project src/Forma.Locali --no-build -- --path ../formaui-net/Forma.slnx --exclude "*/Fixtures/*"
 
+      # The release publishes the package candidate's run verified.
+      - name: Keep the verified packages
+        if: runner.os == 'Linux' && github.event_name == 'push' && github.ref == 'refs/heads/candidate'
+        uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: Forma.Locali/artifacts/packages/
+          if-no-files-found: error
+          retention-days: 90
+
   # The gate's one status. A job its condition skips counts as passed where a check is required, so the gate passes only
-  # where every part the change reaches passed.
+  # where every job that ran passed. It runs only where the plan did, so a run that checks nothing costs nothing.
   gate:
     name: Gate
-    needs: [reach, documents, code]
-    if: ${{ !cancelled() }}
+    needs: [plan, documents, code]
+    if: ${{ !cancelled() && needs.plan.result != 'skipped' }}
     runs-on: ubuntu-latest
     steps:
-      - name: Hold the run to its parts' results
+      - name: Hold the run to its jobs' results
         shell: pwsh
         env:
           RESULTS: ${{ toJSON(needs) }}
@@ -118,3 +157,27 @@ jobs:
           if ($failed.Count -gt 0) {
               throw "The gate failed: $($failed -join ', ') didn't pass."
           }
+
+  # The nightly run files each job that failed as an issue labeled nightly, or comments on the one open for that job.
+  nightly:
+    name: Nightly issues
+    needs: [plan, documents, code, gate]
+    if: ${{ always() && github.event_name == 'schedule' && needs.gate.result == 'failure' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: File each failure as an issue
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RESULTS: ${{ toJSON(needs) }}
+          COMMIT: ${{ needs.plan.outputs.commit }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: ./.github/scripts/File-NightlyIssue.ps1 -Results $env:RESULTS -Commit $env:COMMIT -Run $env:RUN

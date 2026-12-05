@@ -400,10 +400,11 @@ dotnet format Forma.Locali.slnx --verify-no-changes
 tool: its command line, its reporters, and the project loads only a run of the built tool can
 show. `build.ps1` runs the fast gate in two parts, each alone through `-Part`: `Documents` checks
 that every link and anchor the documents give resolves, and `Code` runs the build, both test
-projects and the format check. Each step says how long it took. `-Clean` removes every `bin`,
-`obj` and `artifacts` folder and `.sandbox/tmp` first so they start from nothing. `build.ps1 -Full`
-runs the full gate: every part, then it packs the tool and verifies the package, as
-[Dev Workflows](#dev-workflows) sets out.
+projects and the format check. The documents' check is Dev Workflows', run from the machine's
+checkout of the release Locali follows. Each step says how long it took. `-Clean` removes every
+`bin`, `obj` and `artifacts` folder and `.sandbox/tmp` first so they start from nothing.
+`build.ps1 -Full` runs the full gate: the parts, then it packs the tool and verifies the package,
+as [Dev Workflows](#dev-workflows) sets out.
 
 Work that belongs to a person rather than to the repository, such as a benchmark, an experiment or a scratch file,
 goes under `.sandbox/`, which git ignores whole. A run's temporary folders live in `.sandbox/tmp/`: the tests write
@@ -421,7 +422,7 @@ tests.
 
 ### Dev Workflows
 
-Locali follows [Dev Workflows `v1.0.0-preview.8`](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.8/README.md),
+Locali follows [Dev Workflows `v1.0.0-preview.9`](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.9/README.md),
 which sets out how it versions, branches, commits, verifies, records, releases and packages its
 work, and leaves Locali to state:
 
@@ -431,21 +432,23 @@ work, and leaves Locali to state:
 - **Its version** is declared once, by `Version` in
   [`src/Forma.Locali/Forma.Locali.csproj`](src/Forma.Locali/Forma.Locali.csproj), and the package,
   the release's tag and the [changelog](CHANGELOG.md) repeat it.
-- **Its fast gate** is `./build.ps1`. `ci.yml` runs each of its parts a change reaches, on every
-  push but `main`'s and on every pull request: the documents on any change, and the code, on Linux
-  and Windows with a lint of the sibling Forma's `dev`, on a change to the source, the tests or the
-  build. Its `Gate` job gives the run's one status. **Its full gate** is `./build.ps1 -Full`,
-  which packs the tool, checks the package against its inventory, installs it from a local feed
-  into a consumer of its own and runs it over a sample project; `full.yml` runs it on every push to
-  `candidate`, with the fast gate on Windows and the lint of Forma, and keeps the verified package
-  as the artifact `packages`. Its `Full gate` job gives the run's one status.
-- **A change's affected set** is the parts it reaches: a change to the documents alone runs
-  `./build.ps1 -Part Documents`, a change to the source, the tests or the build runs `./build.ps1`,
-  and a change to what the package holds or how it's packed, the tool's project file and
-  `package-files.txt` among it, runs `./build.ps1 -Full`. A change to what a rule reports, or to
-  how a project loads, also runs the tool over the sibling Forma, which lints clean.
-- **Its platforms** are Windows and Linux. CI runs the code's part on both, and the full gate packs
-  and verifies the package on Linux. Locali is developed on Windows, and its Linux tier runs in CI.
+- **Its fast gate** is `./build.ps1`, and **its full gate** `./build.ps1 -Full`, which also packs
+  the tool, checks the package against its inventory, installs it from a local feed into a consumer
+  of its own and runs it over a sample project. `ci.yml` runs the full gate on the occasions CI
+  runs: a push to `candidate` or to an `integration/` branch, each night `dev` moved, and a run
+  dispatched with its reason. It checks the documents, builds and tests the code on Linux and
+  Windows with a lint of the sibling Forma's `dev`, and packs and verifies the package on Linux;
+  its `Gate` job gives the run's one status. An outside contributor's pull request runs the fast
+  gate. A nightly failure is filed as an issue labeled `nightly`, or joins the one open for its job.
+  A push to `candidate` keeps the verified package as the artifact `packages`.
+- **A change's affected set** is the parts it reaches, run before it's pushed to `dev`, where CI
+  runs nothing: a change to the documents alone runs `./build.ps1 -Part Documents`, a change to the
+  source, the tests or the build runs `./build.ps1`, and a change to what the package holds or how
+  it's packed, the tool's project file and `package-files.txt` among it, runs `./build.ps1 -Full`.
+  A change to what a rule reports, or to how a project loads, also runs the tool over the sibling
+  Forma, which lints clean.
+- **Its platforms** are Windows and Linux. CI runs the code on both, and packs and verifies the
+  package on Linux. Locali is developed on Windows, and its Linux tier runs in CI.
 - **Its package** is `formaui-net.Locali` on nuget.org, a .NET tool for `net11.0` whose command is
   `locali`, depending on no package. It holds the files
   [`package-files.txt`](src/Forma.Locali/package-files.txt) lists, with its symbols beside it as a
@@ -456,14 +459,14 @@ work, and leaves Locali to state:
   [roadmap](docs/roadmap.md), which lists the work still to do, the records Locali has no document for
   among it.
 
-A commit's message follows Dev Workflows' [commits](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.8/docs/commits.md).
+A commit's message follows Dev Workflows' [commits](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.9/docs/commits.md).
 
 ### Releasing
 
 A release follows Dev Workflows'
-[releases](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.8/docs/releases.md): the
+[releases](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.9/docs/releases.md): the
 version and the changelog entry's date are set on `dev`, `candidate` fast-forwards to `dev`'s tip
-so `full.yml` runs on it, a pull request from `candidate` into `main` passes the promotion check
+so `ci.yml` runs the full gate on it, a pull request from `candidate` into `main` passes the promotion check
 and `main` fast-forwards to it, and a release signer tags `main`:
 
 ```powershell
@@ -472,7 +475,7 @@ git push origin v1.0.0-preview.11
 ```
 
 The tag's push runs `release.yml`, which holds the tag to the release check, attaches the package
-`full.yml` verified to the tag's GitHub release with its digest, and publishes it to nuget.org
+`ci.yml` verified to the tag's GitHub release with its digest, and publishes it to nuget.org
 through trusted publishing, as `soyeyalon`, the account whose policy names this repository and
 `release.yml`. A failed publication runs again for the same tag.
 

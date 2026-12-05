@@ -28,8 +28,8 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
 
-      - uses: AlonSoft-net/Dev-Workflows/actions/promotion-check@c9eb2635412fefbd30c34b543bfab461738736c2 # v1.0.0-preview.8
+      - uses: AlonSoft-net/Dev-Workflows/actions/promotion-check@e4b4950a2c560d5f8fbf28a01db165540280e412 # v1.0.0-preview.9
         with:
-          gate-workflow: full.yml
+          gate-workflow: ci.yml
           version-command: "([xml] (Get-Content src/Forma.Locali/Forma.Locali.csproj)).SelectSingleNode('//PropertyGroup/Version').InnerText"
           packages-artifact: packages

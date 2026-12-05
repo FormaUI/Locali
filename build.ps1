@@ -13,9 +13,9 @@ Removes every build output first, and the temporary folders runs left in .sandbo
 nothing.
 
 .PARAMETER Full
-Runs every part, then packs the tool into artifacts/packages, checks the package against
-src/Forma.Locali/package-files.txt and its symbol package against the .pdb files listed there, installs it from a local
-feed into a folder of its own under .sandbox/tmp, and runs it over a sample project, clean and with a diagnostic.
+After the parts, packs the tool into artifacts/packages, checks the package against src/Forma.Locali/package-files.txt
+and its symbol package against the .pdb files listed there, installs it from a local feed into a folder of its own
+under .sandbox/tmp, and runs it over a sample project, clean and with a diagnostic.
 
 .EXAMPLE
 ./build.ps1 -Part Documents
@@ -25,6 +25,9 @@ feed into a folder of its own under .sandbox/tmp, and runs it over a sample proj
 
 .EXAMPLE
 ./build.ps1 -Full
+
+.EXAMPLE
+./build.ps1 -Part Code -Full
 #>
 [CmdletBinding()]
 param(
@@ -35,10 +38,6 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-
-if ($Full -and $PSBoundParameters.ContainsKey('Part')) {
-    throw '-Full runs every part, so it takes no -Part.'
-}
 
 $root = $PSScriptRoot
 $solution = Join-Path $root 'Forma.Locali.slnx'
@@ -64,93 +63,21 @@ function Start-GateStep([string] $Title) {
     $stepClock.Restart()
 }
 
-# The lines of a document outside its fenced code blocks, which hold neither headings nor links.
-function Get-ProseLine([string] $Path) {
-    $fenced = $false
-    foreach ($line in [System.IO.File]::ReadAllLines($Path)) {
-        if ($line -match '^\s*(```|~~~)') {
-            $fenced = -not $fenced
-        }
-        elseif (-not $fenced) {
-            $line
-        }
-    }
-}
-
-# The anchors GitHub gives a document: each heading's slug, numbered from the second time it repeats, and each explicit
-# id.
-function Get-DocumentAnchor([string] $Path) {
-    $anchors = [System.Collections.Generic.HashSet[string]]::new()
-    $repeats = @{}
-    foreach ($line in Get-ProseLine $Path) {
-        if ($line -match '^#{1,6}\s+(.+?)\s*#*\s*$') {
-            $text = $Matches[1] -replace '\[([^\]]*)\]\([^)]*\)', '$1'
-            $slug = ($text.ToLowerInvariant() -replace '[^\p{L}\p{Mn}\p{Nd}\p{Pc} -]', '') -replace ' ', '-'
-            $count = if ($repeats.ContainsKey($slug)) { $repeats[$slug] } else { 0 }
-            $repeats[$slug] = $count + 1
-            $null = $anchors.Add($(if ($count -eq 0) { $slug } else { "$slug-$count" }))
-        }
-
-        foreach ($match in [regex]::Matches($line, '<a\s+(?:id|name)="([^"]+)"')) {
-            $null = $anchors.Add($match.Groups[1].Value)
-        }
-    }
-
-    , $anchors
-}
-
 if ($Part -contains 'Documents') {
+    # The documents' check of the Dev Workflows release Locali follows, from the machine's checkout of its tag, which CI
+    # runs as its documents action.
     Start-GateStep 'Checking the documents'' links'
-
-    # The repository's documents, past git's own folder, the ignored .sandbox and every build output.
-    $documents = @(Get-ChildItem -LiteralPath $root -Filter '*.md' -File -Recurse |
-            Where-Object { [System.IO.Path]::GetRelativePath($root, $_.FullName).Replace('\', '/') -notmatch '^(\.git|\.sandbox|artifacts)/|(^|/)(bin|obj)/' } |
-            Sort-Object FullName)
-    $anchors = @{}
-    $problems = [System.Collections.Generic.List[string]]::new()
-    $linkCount = 0
-
-    foreach ($document in $documents) {
-        $name = [System.IO.Path]::GetRelativePath($root, $document.FullName).Replace('\', '/')
-        foreach ($line in Get-ProseLine $document.FullName) {
-            # A link written inside inline code is text.
-            $prose = $line -replace '`[^`]*`', ''
-            foreach ($match in [regex]::Matches($prose, '\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)')) {
-                $target = $match.Groups[1].Value
-                $linkCount++
-                if ($target -match '^(https?|mailto):') {
-                    continue
-                }
-
-                $path, $fragment = $target -split '#', 2
-                $resolved = if ($path) {
-                    [System.IO.Path]::GetFullPath((Join-Path $document.DirectoryName ([uri]::UnescapeDataString($path))))
-                }
-                else {
-                    $document.FullName
-                }
-
-                if (-not (Test-Path -LiteralPath $resolved)) {
-                    $problems.Add("$name links to $target, and $path doesn't exist")
-                }
-                elseif ($fragment -and $resolved.EndsWith('.md')) {
-                    if (-not $anchors.ContainsKey($resolved)) {
-                        $anchors[$resolved] = Get-DocumentAnchor $resolved
-                    }
-
-                    if (-not $anchors[$resolved].Contains($fragment)) {
-                        $problems.Add("$name links to $target, and its document has no heading or id #$fragment")
-                    }
-                }
-            }
-        }
+    $documentCheck = Join-Path $HOME '.dev-workflows/v1.0.0-preview.9/actions/documents/Test-Document.ps1'
+    if (-not (Test-Path -LiteralPath $documentCheck)) {
+        throw "The documents' check of Dev Workflows v1.0.0-preview.9 isn't on the machine; clone it: git clone --quiet --depth 1 --branch v1.0.0-preview.9 https://github.com/AlonSoft-net/Dev-Workflows ~/.dev-workflows/v1.0.0-preview.9"
     }
 
-    if ($problems.Count -gt 0) {
-        throw "The documents give links that don't resolve:`n$($problems -join "`n")"
+    # The check sets an exit code only where it fails.
+    $global:LASTEXITCODE = 0
+    & $documentCheck -Root $root -Exclude '.git', '.sandbox', 'artifacts', 'bin', 'obj'
+    if ($LASTEXITCODE -ne 0) {
+        throw 'The documents give links that don''t resolve.'
     }
-
-    Write-Host "Checked $($documents.Count) documents and the $linkCount links they give."
 }
 
 if ($Part -contains 'Code') {

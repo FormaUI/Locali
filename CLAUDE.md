@@ -4,7 +4,7 @@ A standalone CLI localization linter. **.NET 11 · C# latest · console tool · 
 
 The linter reads locale files against Forma's localization schema, and reads every `IStringLocale` callsite in C#, Visual Basic and Razor against what the runtime will do with it. It was extracted from the Forma repository and lives beside it; Forma remains both the source of the runtime it mirrors and its primary lint target.
 
-Locali follows [Dev Workflows `v1.0.0-preview.8`](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.8/README.md), whose documents at that tag set its rules: versions, branches, commits, verification, records, releases, the package, and what a session does on its own. The README's *Dev Workflows* section states what the release leaves to Locali. This file holds only what is particular to Locali.
+Locali follows [Dev Workflows `v1.0.0-preview.9`](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.9/README.md), whose documents at that tag set its rules: versions, branches, commits, verification, records, releases, the package, and what a session does on its own. The README's *Dev Workflows* section states what the release leaves to Locali. This file holds only what is particular to Locali.
 
 ## Task guides
 
@@ -20,7 +20,6 @@ Detailed standards live in `.claude/skills/` and load on demand. Read the matchi
 - Do use [README.md](README.md) for everything about the tool itself: the CLI, every rule and where it stays silent, the source layout, how to add a rule, and how the linter runs on the SDK's compiler. It is the authority; this file only says what the repository around it expects.
 - Do read `.editorconfig` before writing C#; it is the authority on style, and the root file and `tests/.editorconfig` differ deliberately.
 - Do treat the sibling **Forma** repository (`c:\Users\eyal\Development\Projects\formaui-net`) as the reference for how the runtime behaves; a rule is right when it reports exactly what `Forma.Framework.Localization` will get wrong at run time.
-- Don't invent scope, status, or style rules when an authoritative file defines them.
 
 ## Solution structure
 
@@ -55,10 +54,7 @@ Forma.Locali.slnx
 
 ## Naming
 
-- Do name a field, local, or parameter for the role its value plays rather than for its type or its mechanism, and spell it out; abbreviations and single letters belong to loop counters alone.
 - Do name a checker `{WhatItChecks}Checker` and its file after it, reporting one `LintCode`; a rule that needs to report two different things is two rules.
-- Do suffix asynchronous methods with `Async`.
-- Don't leave a name that has drifted from what it holds; a rename is cheap and the compiler proves it.
 
 ## Build and verification
 
@@ -82,8 +78,3 @@ dotnet build Forma.Locali.slnx -p:GenerateDocumentationFile=true --no-incrementa
   ```powershell
   dotnet run --project src/Forma.Locali -- --path ../formaui-net/Forma.slnx --exclude "*/Fixtures/*"
   ```
-
-## Working agreement
-
-- Do keep changes minimal and on-scope.
-- Don't retrofit new conventions onto existing code unless asked.
