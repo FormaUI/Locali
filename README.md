@@ -398,10 +398,12 @@ dotnet format Forma.Locali.slnx --verify-no-changes
 
 `tests/Forma.Locali.Engine.Tests` tests the engine, and `tests/Forma.Locali.Tests` tests the
 tool: its command line, its reporters, and the project loads only a run of the built tool can
-show. `build.ps1` runs the build, both test projects and the format check, the fast gate, and `-Clean` removes
-every `bin`, `obj` and `artifacts` folder and `.sandbox/tmp` first so they start from nothing.
-`build.ps1 -Full` runs the full gate: the fast gate, then it packs the tool and verifies the package, as
-[Versioning](#versioning) sets out.
+show. `build.ps1` runs the fast gate in two parts, each alone through `-Part`: `Documents` checks
+that every link and anchor the documents give resolves, and `Code` runs the build, both test
+projects and the format check. Each step says how long it took. `-Clean` removes every `bin`,
+`obj` and `artifacts` folder and `.sandbox/tmp` first so they start from nothing. `build.ps1 -Full`
+runs the full gate: every part, then it packs the tool and verifies the package, as
+[Dev Workflows](#dev-workflows) sets out.
 
 Work that belongs to a person rather than to the repository, such as a benchmark, an experiment or a scratch file,
 goes under `.sandbox/`, which git ignores whole. A run's temporary folders live in `.sandbox/tmp/`: the tests write
@@ -417,10 +419,11 @@ clean, so anything a rule reports there is a false positive. It does not cover e
 callsite can take — nothing there passes a values collection whole — so those belong in unit
 tests.
 
-### Versioning
+### Dev Workflows
 
-Locali follows [FormaUI/Versioning `v1.0.0-preview.1`](https://github.com/FormaUI/Versioning/blob/v1.0.0-preview.1/README.md), which sets out how
-it versions, branches, commits, releases and packages its work, and leaves Locali to state:
+Locali follows [Dev Workflows `v1.0.0-preview.8`](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.8/README.md),
+which sets out how it versions, branches, commits, verifies, records, releases and packages its
+work, and leaves Locali to state:
 
 - **Its public contract** is the command line: the [options](#options), the console output's format
   and the exit codes under [Output](#output), the JSON report `--report` writes, and the rule ids in
@@ -428,26 +431,37 @@ it versions, branches, commits, releases and packages its work, and leaves Local
 - **Its version** is declared once, by `Version` in
   [`src/Forma.Locali/Forma.Locali.csproj`](src/Forma.Locali/Forma.Locali.csproj), and the package,
   the release's tag and the [changelog](CHANGELOG.md) repeat it.
-- **Its fast gate** is `./build.ps1`, which `ci.yml` runs on every push but `main`'s and on every
-  pull request, with a lint of the sibling Forma's `dev`. **Its full gate** is `./build.ps1 -Full`,
+- **Its fast gate** is `./build.ps1`. `ci.yml` runs each of its parts a change reaches, on every
+  push but `main`'s and on every pull request: the documents on any change, and the code, on Linux
+  and Windows with a lint of the sibling Forma's `dev`, on a change to the source, the tests or the
+  build. Its `Gate` job gives the run's one status. **Its full gate** is `./build.ps1 -Full`,
   which packs the tool, checks the package against its inventory, installs it from a local feed
   into a consumer of its own and runs it over a sample project; `full.yml` runs it on every push to
   `candidate`, with the fast gate on Windows and the lint of Forma, and keeps the verified package
-  as the artifact `packages`.
+  as the artifact `packages`. Its `Full gate` job gives the run's one status.
+- **A change's affected set** is the parts it reaches: a change to the documents alone runs
+  `./build.ps1 -Part Documents`, a change to the source, the tests or the build runs `./build.ps1`,
+  and a change to what the package holds or how it's packed, the tool's project file and
+  `package-files.txt` among it, runs `./build.ps1 -Full`. A change to what a rule reports, or to
+  how a project loads, also runs the tool over the sibling Forma, which lints clean.
+- **Its platforms** are Windows and Linux. CI runs the code's part on both, and the full gate packs
+  and verifies the package on Linux. Locali is developed on Windows, and its Linux tier runs in CI.
 - **Its package** is `formaui-net.Locali` on nuget.org, a .NET tool for `net11.0` whose command is
   `locali`, depending on no package. It holds the files
   [`package-files.txt`](src/Forma.Locali/package-files.txt) lists, with its symbols beside it as a
   `.snupkg`; the SDK builds a tool's symbol package from the `.pdb` files the tool holds, so those
   stay in the package as well.
 - **Its release** is published by `release.yml`, as [Releasing](#releasing) sets out.
-- **Its changelog** is [`CHANGELOG.md`](CHANGELOG.md).
+- **Its records** are the [changelog](CHANGELOG.md), which also holds its contract's history, and the
+  [roadmap](docs/roadmap.md), which lists the work still to do, the records Locali has no document for
+  among it.
 
-A commit's message follows Versioning's [commits](https://github.com/FormaUI/Versioning/blob/v1.0.0-preview.1/docs/commits.md).
+A commit's message follows Dev Workflows' [commits](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.8/docs/commits.md).
 
 ### Releasing
 
-A release follows Versioning's
-[releases](https://github.com/FormaUI/Versioning/blob/v1.0.0-preview.1/docs/releases.md): the
+A release follows Dev Workflows'
+[releases](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.8/docs/releases.md): the
 version and the changelog entry's date are set on `dev`, `candidate` fast-forwards to `dev`'s tip
 so `full.yml` runs on it, a pull request from `candidate` into `main` passes the promotion check
 and `main` fast-forwards to it, and a release signer tags `main`:

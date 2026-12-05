@@ -1,6 +1,6 @@
-# Holds every pull request into main to the promotion check of FormaUI/Versioning, at the release Locali follows: it
-# comes from candidate, candidate's full gate passed on its head commit and still holds the packages it built, and the
-# version it declares is new, with a dated changelog entry.
+# Holds every pull request into main to the promotion check of Dev Workflows, at the release Locali follows: it comes
+# from candidate, candidate's full gate passed on its head commit and still holds the packages it built, and the version
+# it declares is new, with a dated changelog entry.
 name: Promotion
 
 on:
@@ -13,6 +13,11 @@ permissions:
   actions: read
   pull-requests: read
 
+# A newer run on a pull request supersedes the one in progress.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   promotion:
     name: Promotion
@@ -23,7 +28,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
 
-      - uses: FormaUI/Versioning/actions/promotion-check@68ff74cadbe94084384d29be93466713fd989b53 # v1.0.0-preview.1
+      - uses: AlonSoft-net/Dev-Workflows/actions/promotion-check@c9eb2635412fefbd30c34b543bfab461738736c2 # v1.0.0-preview.8
         with:
           gate-workflow: full.yml
           version-command: "([xml] (Get-Content src/Forma.Locali/Forma.Locali.csproj)).SelectSingleNode('//PropertyGroup/Version').InnerText"

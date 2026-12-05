@@ -1,24 +1,31 @@
 # Runs the full gate on the candidate: the fast gate on Linux and Windows, the package packed and verified as a
 # consumer receives it, and Forma linted. Its passing run on a push to candidate is the one the promotion and release
-# checks look for on the exact commit, and the packages it keeps are the ones the release publishes.
+# checks look for on the exact commit, and the packages it keeps are the ones the release publishes. A push to candidate
+# and a run a person dispatches with its reason reach every part, so every job runs on each.
 name: Full
+run-name: ${{ inputs.reason }}
 
 on:
   push:
     branches: [candidate]
   workflow_dispatch:
-
-# A candidate superseded on candidate before its run finished is no longer the one to promote.
-concurrency:
-  group: full-${{ github.ref }}
-  cancel-in-progress: true
+    inputs:
+      reason:
+        description: Why the run is dispatched, which names the run
+        required: true
+        type: string
 
 permissions:
   contents: read
 
+# A candidate superseded on candidate before its run finished is no longer the one to promote.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   gate:
-    name: gate (${{ matrix.os }})
+    name: Full gate (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
 
     strategy:
@@ -50,7 +57,7 @@ jobs:
         working-directory: Forma.Locali
         run: pwsh ./build.ps1 -Full
 
-      - name: Run the gate
+      - name: Run the fast gate
         if: runner.os != 'Linux'
         working-directory: Forma.Locali
         run: pwsh ./build.ps1
@@ -69,3 +76,20 @@ jobs:
           path: Forma.Locali/artifacts/packages/
           if-no-files-found: error
           retention-days: 90
+
+  # The full gate's one status: every platform's run passed.
+  status:
+    name: Full gate
+    needs: [gate]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Hold the run to its platforms' results
+        shell: pwsh
+        env:
+          RESULT: ${{ needs.gate.result }}
+        run: |
+          Write-Host "  $env:RESULT  gate"
+          if ($env:RESULT -ne 'success') {
+              throw "The full gate failed: its platforms' runs ended $env:RESULT."
+          }

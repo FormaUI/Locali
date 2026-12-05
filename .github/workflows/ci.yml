@@ -1,25 +1,66 @@
-# Runs the fast gate a person runs, then lints Forma, which lints clean, so anything reported there is a regression. It
-# runs on every push but main's, which promotion fast-forwards to a commit candidate's full gate passed, and on every
-# pull request.
+# Runs the fast gate's parts a change reaches, on every push but main's, which promotion fast-forwards to a commit
+# candidate's full gate passed, and on every pull request. The code's part builds and tests on Linux and Windows, then
+# lints Forma, which lints clean, so anything reported there is a regression. A push to candidate, and a run a person
+# dispatches with its reason, run every part.
 name: CI
+run-name: ${{ inputs.reason }}
 
 on:
   push:
     branches-ignore: [main]
   pull_request:
   workflow_dispatch:
-
-# A newer push to a pull request supersedes the older run; every commit on a branch keeps its own result.
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    inputs:
+      reason:
+        description: Why the run is dispatched, which names the run
+        required: true
+        type: string
 
 permissions:
   contents: read
+  actions: read
+
+# A newer run on a ref supersedes the one in progress. The next run counts its change from the newest commit the
+# workflow passed on, so what a cancelled run would have checked is checked there.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  gate:
-    name: gate (${{ matrix.os }})
+  reach:
+    name: Reach
+    runs-on: ubuntu-latest
+    outputs:
+      parts: ${{ steps.reach.outputs.parts }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+
+      - name: Work out what the change reaches
+        id: reach
+        uses: AlonSoft-net/Dev-Workflows/actions/reach@c9eb2635412fefbd30c34b543bfab461738736c2 # v1.0.0-preview.8
+        with:
+          parts: |
+            documents: *
+            code: src/* tests/* build.ps1 Directory.Build.props Directory.Build.targets Forma.Locali.slnx .editorconfig .gitattributes
+
+  documents:
+    name: Documents
+    needs: reach
+    if: fromJSON(needs.reach.outputs.parts).documents
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the documents' links
+        run: pwsh ./build.ps1 -Part Documents
+
+  code:
+    name: Code (${{ matrix.os }})
+    needs: reach
+    if: fromJSON(needs.reach.outputs.parts).code
     runs-on: ${{ matrix.os }}
 
     strategy:
@@ -45,12 +86,35 @@ jobs:
         with:
           global-json-file: formaui-net/global.json
 
-      - name: Run the gate
+      - name: Build, test and check the formatting
         working-directory: Forma.Locali
-        run: pwsh ./build.ps1
+        run: pwsh ./build.ps1 -Part Code
 
       - name: Lint Forma
         working-directory: Forma.Locali
         run: |
           dotnet restore ../formaui-net/Forma.slnx
           dotnet run --project src/Forma.Locali --no-build -- --path ../formaui-net/Forma.slnx --exclude "*/Fixtures/*"
+
+  # The gate's one status. A job its condition skips counts as passed where a check is required, so the gate passes only
+  # where every part the change reaches passed.
+  gate:
+    name: Gate
+    needs: [reach, documents, code]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Hold the run to its parts' results
+        shell: pwsh
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          $results = $env:RESULTS | ConvertFrom-Json -AsHashtable
+          foreach ($job in $results.Keys | Sort-Object) {
+              Write-Host ('  {0,-9} {1}' -f $results[$job].result, $job)
+          }
+
+          $failed = @($results.Keys | Where-Object { $results[$_].result -notin 'success', 'skipped' } | Sort-Object)
+          if ($failed.Count -gt 0) {
+              throw "The gate failed: $($failed -join ', ') didn't pass."
+          }

@@ -4,6 +4,8 @@ A standalone CLI localization linter. **.NET 11 · C# latest · console tool · 
 
 The linter reads locale files against Forma's localization schema, and reads every `IStringLocale` callsite in C#, Visual Basic and Razor against what the runtime will do with it. It was extracted from the Forma repository and lives beside it; Forma remains both the source of the runtime it mirrors and its primary lint target.
 
+Locali follows [Dev Workflows `v1.0.0-preview.8`](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.8/README.md), whose documents at that tag set its rules: versions, branches, commits, verification, records, releases, the package, and what a session does on its own. The README's *Dev Workflows* section states what the release leaves to Locali. This file holds only what is particular to Locali.
+
 ## Task guides
 
 Detailed standards live in `.claude/skills/` and load on demand. Read the matching guide before starting that kind of work — each is authoritative for its area.
@@ -16,7 +18,6 @@ Detailed standards live in `.claude/skills/` and load on demand. Read the matchi
 ## Source of truth
 
 - Do use [README.md](README.md) for everything about the tool itself: the CLI, every rule and where it stays silent, the source layout, how to add a rule, and how the linter runs on the SDK's compiler. It is the authority; this file only says what the repository around it expects.
-- Do follow [FormaUI/Versioning `v1.0.0-preview.1`](https://github.com/FormaUI/Versioning/blob/v1.0.0-preview.1/README.md) for versions, branches, commits, releases and the package; the README's *Versioning* section states what it leaves to Locali.
 - Do read `.editorconfig` before writing C#; it is the authority on style, and the root file and `tests/.editorconfig` differ deliberately.
 - Do treat the sibling **Forma** repository (`c:\Users\eyal\Development\Projects\formaui-net`) as the reference for how the runtime behaves; a rule is right when it reports exactly what `Forma.Framework.Localization` will get wrong at run time.
 - Don't invent scope, status, or style rules when an authoritative file defines them.
@@ -49,18 +50,8 @@ Forma.Locali.slnx
 
 ## Comments and documentation
 
-These rules govern prose that *describes a thing*. They do not apply to this file.
-
-- Do state what a thing is in XML docs and README prose.
-- Do explain how something works only where the mechanism is intricate enough that a reader could not recover it from the code, and then describe the mechanism rather than the reasoning that chose it.
-- Do use US English spelling in documentation and comments — color, license, catalog — with one deliberate exception: behaviour keeps its British spelling.
-- Do keep comments to one line whenever possible.
-- Do add a one-line XML `<summary>` to every public type and member.
-- Do put `/// <inheritdoc />` on every interface implementation rather than restating what the contract already documents.
-- Do re-read the prose around whatever you touch; a description is wrong the moment the thing it describes widens, and nothing in the build will say so. The README's rule tables and layout table are where this repository drifts.
-- Don't document history, rejected alternatives, or roadmap position.
-- Don't write what a thing might do, does not do, or would otherwise have done.
-- Don't restate obvious code; delete a comment that carries nothing rather than rewording it.
+- Do spell behaviour the British way, the one exception to US English.
+- Do re-read the README's rule tables and layout table after a change to a rule or to the source layout; they are where this repository drifts, and nothing in the build says so.
 
 ## Naming
 
@@ -72,10 +63,9 @@ These rules govern prose that *describes a thing*. They do not apply to this fil
 ## Build and verification
 
 ```powershell
-dotnet build Forma.Locali.slnx
-dotnet test tests/Forma.Locali.Engine.Tests
-dotnet test tests/Forma.Locali.Tests
-dotnet format Forma.Locali.slnx --verify-no-changes
+./build.ps1                    # the fast gate: the documents' links, the build, both test projects, the format check
+./build.ps1 -Part Documents    # the documents' links alone
+./build.ps1 -Full              # the full gate: the fast gate, then the package packed and verified
 ```
 
 No project sets `GenerateDocumentationFile`, so nothing reports an undocumented public member. Turn it on for one throwaway build to list them:
@@ -85,10 +75,8 @@ dotnet build Forma.Locali.slnx -p:GenerateDocumentationFile=true --no-incrementa
     Select-String CS1591
 ```
 
-- Do require build, tests, and the format check to pass before offering work for review.
-- Do run `./build.ps1 -Full`, the full gate, after a change to the package, its project file or `package-files.txt`; it packs the tool and verifies the package as a consumer installs it.
+- Do run a change's affected set as the README's *Dev Workflows* section states it.
 - Do run the `CS1591` sweep after adding or changing public API, and ignore the hits under `tests/`, which are test method names.
-- Do run the format check rather than trusting the build; it catches using-directive ordering and line endings that compilation ignores.
 - Do finish by running the tool itself over the sibling Forma repository when a change touches what a rule reports:
 
   ```powershell
@@ -97,8 +85,5 @@ dotnet build Forma.Locali.slnx -p:GenerateDocumentationFile=true --no-incrementa
 
 ## Working agreement
 
-- Do build, review, and hand over one change at a time — one rule, one fix, one refactor.
 - Do keep changes minimal and on-scope.
-- Do finish a piece of work with it unstaged, report what changed and what the gates said, and propose a commit message for the maintainer to run themselves.
-- Don't run a state-changing Git command — `add`, `commit`, `push`, `reset`, `restore`, `stash`, a path-scoped `checkout` — without permission for that command, asked for once the work exists and the maintainer can see what is in it. An instruction given up front about work not yet done grants nothing, and neither does permission for an earlier commit; read-only Git needs no permission at all.
 - Don't retrofit new conventions onto existing code unless asked.
