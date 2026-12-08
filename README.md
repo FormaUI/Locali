@@ -422,7 +422,7 @@ tests.
 
 ### Dev Workflows
 
-Locali follows [Dev Workflows `v1.0.0-preview.11`](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.11/README.md),
+Locali follows [Dev Workflows `v1.0.0-preview.12`](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.12/README.md),
 which sets out how it versions, branches, commits, verifies, records, releases and packages its
 work, and leaves Locali to state:
 
@@ -460,12 +460,12 @@ work, and leaves Locali to state:
   [roadmap](docs/roadmap.md), which lists the work still to do, the records Locali has no document for
   among it.
 
-A commit's message follows Dev Workflows' [commits](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.11/docs/commits.md).
+A commit's message follows Dev Workflows' [commits](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.12/docs/commits.md).
 
 ### Releasing
 
 A release follows Dev Workflows'
-[releases](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.11/docs/releases.md): the
+[releases](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.12/docs/releases.md): the
 version and the changelog entry's date are set on `dev`, `candidate` fast-forwards to `dev`'s tip
 so `ci.yml` runs the full gate on it, a pull request from `candidate` into `main` passes the promotion check
 and `main` fast-forwards to it, and a release signer tags `main`:
