@@ -1,6 +1,6 @@
-# Runs the full gate on the occasions CI runs: a push of an integration branch or of candidate, the nightly schedule
-# where dev moved since the gate last passed on it, and a dispatch with its reason; an outside contributor's pull
-# request runs the fast gate. A push to dev or to a fix or feature branch runs nothing here, since its gate ran before
+# Runs the full gate on the occasions CI runs: a push of candidate, of an integration branch or of a long-term line's
+# release branch, the nightly schedule where dev moved since the gate last passed on it, and a dispatch with its reason;
+# an outside contributor's pull request runs the fast gate. A push to dev or to a fix or feature branch runs nothing here, since its gate ran before
 # the push. The code builds and tests on Linux and Windows, then lints Forma, which lints clean, so anything reported
 # there is a regression; Linux packs and verifies the package. Its passing run on a push to candidate is the one the
 # promotion and release checks look for on the exact commit, and the packages it keeps are the ones the release
@@ -10,7 +10,7 @@ run-name: ${{ inputs.reason }}
 
 on:
   push:
-    branches: [candidate, 'integration/**']
+    branches: [candidate, 'integration/**', 'release/**']
   pull_request:
   schedule:
     - cron: '37 3 * * *'
@@ -25,9 +25,10 @@ permissions:
   contents: read
   actions: read
 
-# A newer run on a ref supersedes the one in progress.
+# A newer run on a ref supersedes the one in progress. The nightly run checks dev from main's workflow, so it has a group
+# of its own, which a run dispatched on main never cancels.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'schedule' && 'schedule' || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -57,7 +58,7 @@ jobs:
       - name: Work out whether dev moved
         id: reach
         if: github.event_name == 'schedule'
-        uses: AlonSoft-net/Dev-Workflows/actions/reach@e4b4950a2c560d5f8fbf28a01db165540280e412 # v1.0.0-preview.9
+        uses: AlonSoft-net/Dev-Workflows/actions/reach@bab33842ae1494910fcda0d6a057ef99475abaa0 # v1.0.0-preview.11
         with:
           parts: 'gate: *'
           commit: ${{ steps.commit.outputs.commit }}
@@ -74,7 +75,7 @@ jobs:
           ref: ${{ needs.plan.outputs.commit }}
 
       - name: Check the documents' links
-        uses: AlonSoft-net/Dev-Workflows/actions/documents@e4b4950a2c560d5f8fbf28a01db165540280e412 # v1.0.0-preview.9
+        uses: AlonSoft-net/Dev-Workflows/actions/documents@bab33842ae1494910fcda0d6a057ef99475abaa0 # v1.0.0-preview.11
         with:
           exclude: .git .sandbox artifacts bin obj
 
@@ -158,26 +159,17 @@ jobs:
               throw "The gate failed: $($failed -join ', ') didn't pass."
           }
 
-  # The nightly run files each job that failed as an issue labeled nightly, or comments on the one open for that job.
+  # The nightly run files each job that failed as an issue labeled nightly, or adds the night to the issue open for it.
   nightly:
     name: Nightly issues
-    needs: [plan, documents, code, gate]
-    if: ${{ always() && github.event_name == 'schedule' && needs.gate.result == 'failure' }}
+    needs: [plan, documents, code]
+    if: ${{ !cancelled() && github.event_name == 'schedule' && contains(needs.*.result, 'failure') }}
     runs-on: ubuntu-latest
     permissions:
-      contents: read
       issues: write
     steps:
-      - uses: actions/checkout@v7
-        with:
-          sparse-checkout: .github/scripts
-
       - name: File each failure as an issue
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RESULTS: ${{ toJSON(needs) }}
-          COMMIT: ${{ needs.plan.outputs.commit }}
-          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: ./.github/scripts/File-NightlyIssue.ps1 -Results $env:RESULTS -Commit $env:COMMIT -Run $env:RUN
+        uses: AlonSoft-net/Dev-Workflows/actions/nightly-issues@bab33842ae1494910fcda0d6a057ef99475abaa0 # v1.0.0-preview.11
+        with:
+          results: ${{ toJSON(needs) }}
+          commit: ${{ needs.plan.outputs.commit }}
