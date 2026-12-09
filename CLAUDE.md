@@ -4,7 +4,7 @@ A standalone CLI localization linter. **.NET 11 · C# latest · console tool · 
 
 The linter reads locale files against Forma's localization schema, and reads every `IStringLocale` callsite in C#, Visual Basic and Razor against what the runtime will do with it. It was extracted from the Forma repository and lives beside it; Forma remains both the source of the runtime it mirrors and its primary lint target.
 
-Locali follows [Dev Workflows `v1.0.0-preview.15`](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.15/README.md), whose documents at that tag set its rules: versions, branches, commits, verification, records, releases, the package, and what a session does on its own. The README's *Dev Workflows* section states what the release leaves to Locali. This file holds only what is particular to Locali.
+Locali follows [Dev Workflows `v1.0.0-preview.16`](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.16/README.md), whose documents at that tag set its rules: versions, branches, commits, verification, records, releases, the package, and what a session does on its own. The README's *Dev Workflows* section states what the release leaves to Locali. This file holds only what is particular to Locali.
 
 ## Task guides
 

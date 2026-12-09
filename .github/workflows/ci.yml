@@ -58,7 +58,7 @@ jobs:
       - name: Work out whether dev moved
         id: reach
         if: github.event_name == 'schedule'
-        uses: AlonSoft-net/Dev-Workflows/actions/reach@e8ee9c2f3690821ad831c8a803cc6c570b575b22 # v1.0.0-preview.15
+        uses: AlonSoft-net/Dev-Workflows/actions/reach@e44bc123cd4a787c00d883827f25d0dd656941ba # v1.0.0-preview.16
         with:
           parts: 'gate: *'
           commit: ${{ steps.commit.outputs.commit }}
@@ -75,7 +75,7 @@ jobs:
           ref: ${{ needs.plan.outputs.commit }}
 
       - name: Check the documents' links
-        uses: AlonSoft-net/Dev-Workflows/actions/documents@e8ee9c2f3690821ad831c8a803cc6c570b575b22 # v1.0.0-preview.15
+        uses: AlonSoft-net/Dev-Workflows/actions/documents@e44bc123cd4a787c00d883827f25d0dd656941ba # v1.0.0-preview.16
         with:
           exclude: .git .sandbox artifacts bin obj
 
@@ -169,7 +169,7 @@ jobs:
       issues: write
     steps:
       - name: File each failure as an issue
-        uses: AlonSoft-net/Dev-Workflows/actions/nightly-issues@e8ee9c2f3690821ad831c8a803cc6c570b575b22 # v1.0.0-preview.15
+        uses: AlonSoft-net/Dev-Workflows/actions/nightly-issues@e44bc123cd4a787c00d883827f25d0dd656941ba # v1.0.0-preview.16
         with:
           results: ${{ toJSON(needs) }}
           commit: ${{ needs.plan.outputs.commit }}

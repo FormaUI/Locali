@@ -34,7 +34,7 @@ jobs:
 
       - name: Hold the tag to the release check
         id: check
-        uses: AlonSoft-net/Dev-Workflows/actions/release-check@e8ee9c2f3690821ad831c8a803cc6c570b575b22 # v1.0.0-preview.15
+        uses: AlonSoft-net/Dev-Workflows/actions/release-check@e44bc123cd4a787c00d883827f25d0dd656941ba # v1.0.0-preview.16
         with:
           gate-workflow: ci.yml
           version-command: "([xml] (Get-Content src/Forma.Locali/Forma.Locali.csproj)).SelectSingleNode('//PropertyGroup/Version').InnerText"
@@ -42,7 +42,7 @@ jobs:
 
       - name: Attach the release's packages
         id: packages
-        uses: AlonSoft-net/Dev-Workflows/actions/release-packages@e8ee9c2f3690821ad831c8a803cc6c570b575b22 # v1.0.0-preview.15
+        uses: AlonSoft-net/Dev-Workflows/actions/release-packages@e44bc123cd4a787c00d883827f25d0dd656941ba # v1.0.0-preview.16
         with:
           gate-run-id: ${{ steps.check.outputs.gate-run-id }}
           packages-artifact: packages
@@ -58,7 +58,7 @@ jobs:
       # A package nuget.org holds already was published by an earlier run for this tag; pushing a package pushes its
       # symbol package beside it.
       - name: Publish to nuget.org
-        uses: AlonSoft-net/Dev-Workflows/actions/publish-packages@e8ee9c2f3690821ad831c8a803cc6c570b575b22 # v1.0.0-preview.15
+        uses: AlonSoft-net/Dev-Workflows/actions/publish-packages@e44bc123cd4a787c00d883827f25d0dd656941ba # v1.0.0-preview.16
         with:
           directory: ${{ steps.packages.outputs.directory }}
           nuget-source: https://api.nuget.org/v3/index.json
