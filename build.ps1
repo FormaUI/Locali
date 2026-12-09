@@ -17,6 +17,12 @@ After the parts, packs the tool into artifacts/packages, checks the package agai
 and its symbol package against the .pdb files listed there, installs it from a local feed into a folder of its own
 under .sandbox/tmp, and runs it over a sample project, clean and with a diagnostic.
 
+.PARAMETER Linux
+Runs the code part, and with -Full the package steps, in a Linux container of the .NET SDK the sibling Forma's
+global.json pins, on a copy of both checkouts as their working trees hold them, with CI's runner's processors. The copy
+builds from nothing each run. The run fails where it needs more memory, or writes more disk, than the budgets the README
+states. The documents part runs on the machine.
+
 .EXAMPLE
 ./build.ps1 -Part Documents
 
@@ -28,12 +34,16 @@ under .sandbox/tmp, and runs it over a sample project, clean and with a diagnost
 
 .EXAMPLE
 ./build.ps1 -Part Code -Full
+
+.EXAMPLE
+./build.ps1 -Linux -Full
 #>
 [CmdletBinding()]
 param(
     [ValidateSet('Documents', 'Code')] [string[]] $Part = @('Documents', 'Code'),
     [switch] $Clean,
-    [switch] $Full
+    [switch] $Full,
+    [switch] $Linux
 )
 
 Set-StrictMode -Version Latest
@@ -78,6 +88,74 @@ if ($Part -contains 'Documents') {
     if ($LASTEXITCODE -ne 0) {
         throw 'The documents give links that don''t resolve.'
     }
+}
+
+if ($Linux) {
+    # The budgets the README states: CI's runner's processors, and the memory and the disk a run may take.
+    $processors = 4
+    $memoryBudget = 4GB
+    $diskBudget = 1GB
+
+    if ($Part -notcontains 'Code') {
+        throw '-Linux runs the code part in a container, so -Part names Code.'
+    }
+
+    Start-GateStep 'Running the code in a Linux container'
+    docker version --format '{{.Server.Version}}' *> $null
+    if ($LASTEXITCODE -ne 0) {
+        throw 'The Linux tier runs in Docker, whose engine isn''t running; start Docker Desktop.'
+    }
+
+    $forma = Join-Path (Split-Path $root -Parent) 'formaui-net'
+    $sdk = (Get-Content -Raw -LiteralPath (Join-Path $forma 'global.json') | ConvertFrom-Json).sdk.version
+    $fullSwitch = if ($Full) { '-Full' } else { '' }
+
+    # The container copies each checkout's tracked files, and its untracked ones git doesn't ignore, and builds the copy in
+    # a package cache of its own, as CI does. Whether the code part passed or not, it then says what the run took. It exits
+    # with 4 where the kernel stopped one of its processes for want of memory, since the step that process ran fails
+    # without saying why, and with 3 where the run wrote more than the disk budget.
+    $script = Join-Path $temporaryFolder "linux-tier-$([guid]::NewGuid().ToString('N')).sh"
+    New-Item -ItemType Directory -Force -Path $temporaryFolder | Out-Null
+    Set-Content -LiteralPath $script -NoNewline -Value ((@(
+                'set -eu'
+                "git config --global --add safe.directory '*'"
+                'copy() { mkdir -p "$2"; (cd "$1" && git ls-files -z --cached --others --exclude-standard | tar --null --ignore-failed-read -T - -cf -) | tar -xf - -C "$2"; }'
+                'copy /mnt/locali /work/Forma.Locali'
+                'copy /mnt/formaui-net /work/formaui-net'
+                'cd /work/Forma.Locali'
+                'status=0'
+                "pwsh -NoProfile -File ./build.ps1 -Part Code $fullSwitch || status=`$?"
+                'disk=$(du -sbc /work /root/.nuget/packages /tmp 2>/dev/null | tail -n 1 | cut -f 1)'
+                'memory=$(cat /sys/fs/cgroup/memory.peak)'
+                'stopped=$(awk ''$1 == "oom_kill" { print $2 }'' /sys/fs/cgroup/memory.events)'
+                'echo "The run took $((disk / 1048576)) MB of disk and at most $((memory / 1048576)) MB of memory, its page cache included."'
+                'if [ "$stopped" -gt 0 ]; then exit 4; fi'
+                "if [ `"`$disk`" -gt $diskBudget ]; then exit 3; fi"
+                'exit $status'
+            ) -join "`n") + "`n")
+
+    try {
+        docker run --rm --name "locali-linux-$([guid]::NewGuid().ToString('N'))" --cpus $processors --memory $memoryBudget --memory-swap $memoryBudget `
+            --volume "${root}:/mnt/locali:ro" --volume "${forma}:/mnt/formaui-net:ro" `
+            "mcr.microsoft.com/dotnet/sdk:$sdk" bash "/mnt/locali/.sandbox/tmp/$(Split-Path $script -Leaf)"
+        $status = $LASTEXITCODE
+    }
+    finally {
+        Remove-Item -LiteralPath $script -Force
+    }
+
+    if ($status -eq 4 -or $status -eq 137) {
+        throw "The run needed more than the $($memoryBudget / 1MB) MB of memory its budget allows, and the kernel stopped a process of it."
+    }
+    if ($status -eq 3) {
+        throw "The run wrote more than the $($diskBudget / 1MB) MB of disk its budget allows."
+    }
+    if ($status -ne 0) {
+        throw "The code part failed in the Linux container, with $status."
+    }
+
+    Complete-GateStep
+    return
 }
 
 if ($Part -contains 'Code') {

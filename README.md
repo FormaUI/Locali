@@ -404,7 +404,11 @@ projects and the format check. The documents' check is Dev Workflows', run from 
 checkout of the release Locali follows. Each step says how long it took. `-Clean` removes every
 `bin`, `obj` and `artifacts` folder and `.sandbox/tmp` first so they start from nothing.
 `build.ps1 -Full` runs the full gate: the parts, then it packs the tool and verifies the package,
-as [Dev Workflows](#dev-workflows) sets out.
+as [Dev Workflows](#dev-workflows) sets out. `build.ps1 -Linux` runs the code part, and with
+`-Full` the package steps, in a Linux container of the .NET SDK the sibling Forma's `global.json`
+pins, on a copy of both checkouts as their working trees hold them, so a failure only Linux shows
+is found on the machine. It needs Docker's engine running, builds the copy from nothing, and
+fails where the run needs more memory, or writes more disk, than [its budgets](#dev-workflows).
 
 Work that belongs to a person rather than to the repository, such as a benchmark, an experiment or a scratch file,
 goes under `.sandbox/`, which git ignores whole. A run's temporary folders live in `.sandbox/tmp/`: the tests write
@@ -447,9 +451,17 @@ work, and leaves Locali to state:
   source, the tests or the build runs `./build.ps1`, and a change to what the package holds or how
   it's packed, the tool's project file and `package-files.txt` among it, runs `./build.ps1 -Full`.
   A change to what a rule reports, or to how a project loads, also runs the tool over the sibling
-  Forma, which lints clean.
+  Forma, which lints clean. A change to what can differ by platform, a path, a process, or how the
+  SDK, MSBuild and the compiler are found, also runs its gate with `-Linux`.
 - **Its platforms** are Windows and Linux. CI runs the code on both, and packs and verifies the
-  package on Linux. Locali is developed on Windows, and its Linux tier runs in CI.
+  package on Linux. Locali is developed on Windows, and its Linux tier runs on the machine as
+  `./build.ps1 -Linux`, in a container of the SDK Forma pins, with Docker's engine running.
+- **What its runs take:** the fast gate and the full gate each take at most 4 GB of memory and
+  1 GB of disk, the package cache included, on CI's runner's four processors, and connect to
+  nothing but nuget.org, whose packages and vulnerability data each restore reads, even with every
+  package in its cache. `./build.ps1 -Linux` holds a run to them: its container has
+  four processors and 4 GB of memory with no swap, the run fails where a process of it needs more
+  memory or it writes more than 1 GB, and it ends saying what it took.
 - **Its package** is `formaui-net.Locali` on nuget.org, a .NET tool for `net11.0` whose command is
   `locali`, depending on no package. It holds the files
   [`package-files.txt`](src/Forma.Locali/package-files.txt) lists, with its symbols beside it as a
