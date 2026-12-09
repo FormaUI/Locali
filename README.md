@@ -456,9 +456,10 @@ work, and leaves Locali to state:
   `.snupkg`; the SDK builds a tool's symbol package from the `.pdb` files the tool holds, so those
   stay in the package as well.
 - **Its release** is published by `release.yml`, as [Releasing](#releasing) sets out.
-- **Its records** are the [changelog](CHANGELOG.md), which also holds its contract's history, and the
-  [roadmap](docs/roadmap.md), which lists the work still to do, the records Locali has no document for
-  among it.
+- **Its records** are the [changelog](CHANGELOG.md), which also holds its contract's history; the
+  [decisions](docs/decisions.md), settled and open; the [requests](docs/requests.md) Locali files and
+  answers; the [roadmap](docs/roadmap.md), the work still to do, in order; and the
+  [features status](docs/features-status.md), where each feature stands.
 
 A commit's message follows Dev Workflows' [commits](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.17/docs/commits.md).
 
