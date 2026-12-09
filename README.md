@@ -441,11 +441,18 @@ work, and leaves Locali to state:
   of its own and runs it over a sample project. `ci.yml` runs the full gate on the occasions CI
   runs: a push to `candidate`, to an `integration/` branch or to a long-term line's `release/`
   branch, each night `dev` moved, and a run dispatched with its reason. It checks the documents,
-  builds and tests the code on Linux and Windows with a lint of the sibling Forma's `dev`, and
-  packs and verifies the package on Linux; its `Gate` job gives the run's one status. An outside
-  contributor's pull request runs the fast gate. A nightly failure is filed as an issue labeled
-  `nightly`, or joins the one open for its job; a commit the nightly run failed on runs once.
-  A push to `candidate` keeps the verified package as the artifact `packages`.
+  builds and tests the code on Linux and Windows with a lint of Forma at the commit Locali pins,
+  and packs and verifies the package on Linux; its `Gate` job gives the run's one status. An
+  outside contributor's pull request runs the fast gate. A nightly failure is filed as an issue
+  labeled `nightly`, or joins the one open for its job; a commit the nightly run failed on runs
+  once. A push to `candidate` keeps the verified package as the artifact `packages`.
+- **Forma's runtime** is built in CI at the commit [`forma-commit.txt`](forma-commit.txt) names,
+  so a failure there is Locali's own. Each scheduled run, and each dispatched one, also builds
+  `dev` against the tip of Forma's `dev`, runs the engine's tests and lints Forma there, in a job
+  outside the gate, so a change of Forma's that Locali has to follow is found within a day and
+  filed as a nightly issue. Locali takes such a change in a commit of its own,
+  `build: take Forma <commit>`, which moves `forma-commit.txt` with what the change needs. On the
+  machine, the gates build against the sibling checkout as it stands.
 - **A change's affected set** is the parts it reaches, run before it's pushed to `dev`, where CI
   runs nothing: a change to the documents alone runs `./build.ps1 -Part Documents`, a change to the
   source, the tests or the build runs `./build.ps1`, and a change to what the package holds or how

@@ -35,6 +35,4 @@ run on the SDK's Roslyn, once the maintainer orders it on the roadmap.
 
 ## Decisions open
 
-| Decision | Proposal |
-| --- | --- |
-| [D11. Forma's runtime at a pinned commit](decisions.md#d11-formas-runtime-at-a-pinned-commit) | Build against a Forma commit a Locali file names and a Locali commit moves, with a scheduled run against the tip of Forma's `dev` |
+No decision is open; the [decisions](decisions.md) record those settled.

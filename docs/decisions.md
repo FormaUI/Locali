@@ -126,13 +126,18 @@ settled decision goes to the maintainer first.
   name a tag so, and a release tag never moves.
 - **Turned down:** bare-version tags, the rule until `1.0.0-preview.10`, and renaming the bare tags.
 
-## Open
-
 ### D11. Forma's runtime at a pinned commit
 
-- **The question:** CI builds against the tip of Forma's `dev`, and so does a local gate against the sibling checkout
-  as it stands. A change there can fail Locali's checks with no change of Locali's, so a failure means neither a bug of
-  Locali's nor a change of its own.
-- **Proposal:** a file in Locali names the Forma commit it builds against, CI checks that commit out, and a Locali
-  commit moves it, with its own checks, as a release is taken. A scheduled run builds against the tip of Forma's `dev`
-  as well, so a change there that Locali has to follow is found within a day, and filed as a nightly issue.
+*Implemented*
+
+- **Decided:** CI builds Locali and lints Forma at the Forma commit `forma-commit.txt` names, and a Locali commit of
+  its own, `build: take Forma <commit>`, moves it, as a release is taken. Each scheduled run also builds `dev` against
+  the tip of Forma's `dev`, in a light job outside the gate, which files a nightly issue where it fails. On the
+  machine, the gates build against the sibling checkout as it stands.
+- **Why:** a check fails only for a bug or a change. Built against Forma's tip, a change there failed Locali's checks
+  with no change of Locali's, and a release's full gate could pass or fail by when it ran.
+- **Turned down:** building CI against the tip of Forma's `dev`.
+
+## Open
+
+No decision is open.

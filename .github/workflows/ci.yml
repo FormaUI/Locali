@@ -1,10 +1,12 @@
 # Runs the full gate on the occasions CI runs: a push of candidate, of an integration branch or of a long-term line's
 # release branch, the nightly schedule where dev moved since the gate last passed on it, and a dispatch with its reason;
 # an outside contributor's pull request runs the fast gate. A push to dev or to a fix or feature branch runs nothing here, since its gate ran before
-# the push. The code builds and tests on Linux and Windows, then lints Forma, which lints clean, so anything reported
-# there is a regression; Linux packs and verifies the package. Its passing run on a push to candidate is the one the
-# promotion and release checks look for on the exact commit, and the packages it keeps are the ones the release
-# publishes. A nightly failure is filed as an issue, or joins the one open for it.
+# the push. The code builds and tests on Linux and Windows against the Forma commit forma-commit.txt names, then lints
+# Forma there, which lints clean, so anything reported there is a regression; Linux packs and verifies the package. Its
+# passing run on a push to candidate is the one the promotion and release checks look for on the exact commit, and the
+# packages it keeps are the ones the release publishes. Each scheduled and dispatched run also builds dev against the
+# tip of Forma's dev, outside the gate, so a change there Locali has to follow is found within a day. A nightly failure
+# is filed as an issue, or joins the one open for it.
 name: CI
 run-name: ${{ inputs.reason }}
 
@@ -91,16 +93,22 @@ jobs:
         os: [ubuntu-latest, windows-latest]
 
     steps:
-      # The solution references Forma's runtime beside it, so both repositories are checked out side by side, Forma at the branch its runtime is developed on.
+      # The solution references Forma's runtime beside it, so both repositories are checked out side by side, Forma at the
+      # commit Locali pins, so a failure here is Locali's.
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.plan.outputs.commit }}
           path: Forma.Locali
 
+      - name: Read the Forma commit Locali builds against
+        id: forma
+        shell: pwsh
+        run: Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "commit=$((Get-Content -LiteralPath Forma.Locali/forma-commit.txt -TotalCount 1).Trim())"
+
       - uses: actions/checkout@v7
         with:
           repository: FormaUI/Forma
-          ref: dev
+          ref: ${{ steps.forma.outputs.commit }}
           path: formaui-net
 
       # The SDK Forma pins, which is the one the linter is built and run with.
@@ -136,6 +144,43 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
+  # Forma's dev changes outside this repository, so each scheduled run builds dev against its tip whether or not dev
+  # moved, light and outside the gate: the build, the engine's tests and a lint of Forma there. Its failure says Locali
+  # has a change of Forma's to follow, and a commit moving forma-commit.txt to it takes that change.
+  forma-tip:
+    name: Forma's tip
+    needs: plan
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.plan.outputs.commit }}
+          path: Forma.Locali
+
+      - uses: actions/checkout@v7
+        with:
+          repository: FormaUI/Forma
+          ref: dev
+          path: formaui-net
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: formaui-net/global.json
+
+      - name: Build and run the engine's tests
+        working-directory: Forma.Locali
+        run: |
+          dotnet build Forma.Locali.slnx -nologo
+          dotnet test tests/Forma.Locali.Engine.Tests --no-build -nologo
+
+      - name: Lint Forma
+        working-directory: Forma.Locali
+        run: |
+          dotnet restore ../formaui-net/Forma.slnx
+          dotnet run --project src/Forma.Locali --no-build -- --path ../formaui-net/Forma.slnx --exclude "*/Fixtures/*"
+
   # The gate's one status. A job its condition skips counts as passed where a check is required, so the gate passes only
   # where every job that ran passed. It runs only where the plan did, so a run that checks nothing costs nothing.
   gate:
@@ -162,7 +207,7 @@ jobs:
   # The nightly run files each job that failed as an issue labeled nightly, or adds the night to the issue open for it.
   nightly:
     name: Nightly issues
-    needs: [plan, documents, code]
+    needs: [plan, documents, code, forma-tip]
     if: ${{ !cancelled() && github.event_name == 'schedule' && contains(needs.*.result, 'failure') }}
     runs-on: ubuntu-latest
     permissions:
