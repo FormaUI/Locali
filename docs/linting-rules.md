@@ -130,10 +130,10 @@ is refused instead. The rule over `.locali.json` itself can never be named in it
 ### LOC0021 — An entry applied to nothing
 
 **Reports.** A glob in `ignoreDiagnostics` that matched no file the run reached, a
-`localeSources` line that is the last match for no locale file the run reached, because none
-matches it or a later line claims every file it matches, a hint naming an assembly no project of
-the run builds or references, or an `ignoreDiagnostics` line naming a rule this linter has
-retired, which no run reports.
+`localeSources` line that is the last match for no locale file of a project beneath the path,
+because none matches it or a later line claims every file it matches, a hint naming an assembly
+no project of the run builds or references, or an `ignoreDiagnostics` line naming a rule this
+linter has retired, which no run reports.
 
 **Why it matters.** A file moved out of the tree is exactly when its exceptions go stale, and an
 exception that names nothing sits unnoticed until it excuses the wrong file. A `localeSources`
@@ -156,7 +156,9 @@ since the project building the assembly it names may sit anywhere beneath it. An
 `ignoreDiagnostics` glob is held to every file beneath the path, read or not, so one written for
 a project that another solution in the same folder builds counts as applied in either solution's
 run. A `localeSources` line counts as applied for every locale file it is the last match for,
-whether or not the file's source could be told.
+whether or not the file's source could be told, and whether or not the run loads the project
+the file belongs to, so one written for a project that another solution in the same folder
+builds counts as applied in either solution's run as well.
 
 ### LOC0022 — The runtime's config file is wrong or misplaced
 

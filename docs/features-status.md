@@ -14,7 +14,7 @@ each CI run.
 
 | Feature | Stated in | State | Work that remains |
 | --- | --- | --- | --- |
-| Configuration rules, LOC0020 to LOC0099 | [Linting rules](linting-rules.md#linting-configuration-loc0020loc0099) | Implemented | A `localeSources` line judged over a project the run doesn't load, as [below](#a-localesources-line-over-a-project-the-run-doesnt-load) |
+| Configuration rules, LOC0020 to LOC0099 | [Linting rules](linting-rules.md#linting-configuration-loc0020loc0099) | Implemented | None |
 | Locale file rules, LOC0100 to LOC0199 | [Linting rules](linting-rules.md#locale-files-loc0100loc0199) | Implemented | None |
 | Callsite rules, LOC0200 to LOC0299 | [Linting rules](linting-rules.md#callsites-loc0200loc0299) | Implemented for C#, Visual Basic and Razor | F#, as [below](#f-callsites) |
 | Following a lookup to the type it reads | [How Callsites Are Found](../README.md#how-callsites-are-found) | Implemented | None |
@@ -32,15 +32,6 @@ decided, and doesn't read F# yet. A project in F# is loaded as any other, and it
 
 **Proposal:** find F# callsites through `FSharp.Compiler.Service` from the SDK's FSharp folder, as C# and Visual Basic
 run on the SDK's Roslyn, once the maintainer orders it on the roadmap.
-
-### A `localeSources` line over a project the run doesn't load
-
-A run given a solution judges each `localeSources` line whose text up to its first wildcard lies in the solution's
-folder. A line naming the files of a project in that folder that the solution doesn't load matches no locale file the
-run reaches, and is reported as LOC0021, a false positive. No project Locali lints holds such a line.
-
-**Proposal:** judge a `localeSources` line only where what it can match lies in the projects the run loads, as a run
-given a solution already reads only their files.
 
 ## Decisions open
 

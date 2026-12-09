@@ -80,6 +80,17 @@ public sealed class LintingService(
             .Concat(found.SourceFiles)
             .ToDictionary(Path.GetFullPath, _lintingConfiguration.GetIgnoredCodes, StringComparer.OrdinalIgnoreCase);
 
+        // The localeSources lines are asked about each locale file of a project the run leaves unloaded too, such as another
+        // solution's in the same folder, so a line governing only those is not mistaken for one governing nothing.
+        foreach (var file in found.LocalizationFiles.Select(Path.GetFullPath).Except(target.LocalizationFiles.Select(Path.GetFullPath), StringComparer.OrdinalIgnoreCase))
+        {
+            if (found.ProjectsByFile.TryGetValue(file, out var project)
+                && LocalizationFileName.ReadInProject(file, project, _localeFormat.RuntimeFormat.Extension, RuntimeConfigFile.ReadLocalesDir(project)) is not null)
+            {
+                _ = _lintingConfiguration.GetLocaleSources(file);
+            }
+        }
+
         foreach (var diagnostic in _lintingConfiguration.GetDiagnostics())
         {
             diagnostics.Add(diagnostic);

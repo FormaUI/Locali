@@ -3,6 +3,14 @@
 Each release of Locali, newest first. An entry is dated when its release is cut, and reads *Unreleased* until then.
 The releases before `1.0.0-preview.11` are recorded by their [tags](https://github.com/FormaUI/Locali/tags) alone.
 
+## `1.0.0-preview.30`
+
+*Unreleased*
+
+- A `localeSources` line written for a project that a solution in the same folder builds is no longer
+  [LOC0021](docs/linting-rules.md#loc0021--an-entry-applied-to-nothing) in a run of another solution there that doesn't
+  list the project, as an `ignoreDiagnostics` line for it already wasn't.
+
 ## `1.0.0-preview.29`
 
 *December 3, 2026*

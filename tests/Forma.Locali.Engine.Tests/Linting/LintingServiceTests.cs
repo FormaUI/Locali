@@ -563,6 +563,46 @@ public sealed class LintingServiceTests
     }
 
     [Fact]
+    public async Task Should_leave_a_locale_sources_line_for_a_project_another_solution_in_the_folder_builds_unreported()
+    {
+        // Arrange — two solutions share a folder and its configuration, and this one does not list the project the line is written for.
+        using var directory = new TempDirectory();
+        directory.Write(".locali.json", """{ "localeSources": { "Website/**": ["embedded"] } }""");
+        var solution = directory.Write("Mobile.slnx", "<Solution />");
+        var project = directory.Write(Path.Combine("Mobile", "Mobile.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        directory.Write(Path.Combine("Mobile", "App.cs"), "class App;");
+        directory.Write(Path.Combine("Website", "Website.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        directory.Write(Path.Combine("Website", ".locales", LocalizationFileFakeData.HebrewName), LocalizationFileFakeData.Valid);
+        var loader = new StubProjectLoader(new LoadedProject(project, CompilationTestFactory.Building("Mobile"), false, false));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(solution, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Empty(result.Diagnostics);
+    }
+
+    [Fact]
+    public async Task Should_report_a_locale_sources_line_matching_no_locale_file_beneath_a_solution()
+    {
+        // Arrange — the line names a folder that holds a project the solution does not list, but no locale file.
+        using var directory = new TempDirectory();
+        directory.Write(".locali.json", """{ "localeSources": { "Website/**": ["embedded"] } }""");
+        var solution = directory.Write("Mobile.slnx", "<Solution />");
+        var project = directory.Write(Path.Combine("Mobile", "Mobile.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        directory.Write(Path.Combine("Mobile", "App.cs"), "class App;");
+        directory.Write(Path.Combine("Website", "Website.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        directory.Write(Path.Combine("Website", "Page.cs"), "class Page;");
+        var loader = new StubProjectLoader(new LoadedProject(project, CompilationTestFactory.Building("Mobile"), false, false));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(solution, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal([LintingCodes.StaleConfigurationEntry], result.Diagnostics.Codes());
+    }
+
+    [Fact]
     public async Task Should_leave_the_entries_for_another_project_unreported_by_a_run_given_one()
     {
         // Arrange — a gate lints each project a change reaches, under a configuration written for every project beside it.
