@@ -62,6 +62,7 @@ Forma.Locali.slnx
 ./build.ps1                    # the fast gate: the documents' links, the build, both test projects, the format check
 ./build.ps1 -Part Documents    # the documents' links alone
 ./build.ps1 -Full              # the full gate: the fast gate, then the package packed and verified
+./build.ps1 -Linux             # the code part in a Linux container of the SDK Forma pins, held to the runs' budgets
 ```
 
 No project sets `GenerateDocumentationFile`, so nothing reports an undocumented public member. Turn it on for one throwaway build to list them:
