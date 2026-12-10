@@ -6,6 +6,8 @@ The linter reads locale files against Forma's localization schema, and reads eve
 
 Locali follows [Dev Workflows `v1.0.0-preview.17`](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.17/README.md), whose documents at that tag set its rules: versions, branches, commits, verification, records, releases, the package, and what a session does on its own. The README's *Dev Workflows* section states what the release leaves to Locali. This file holds only what is particular to Locali.
 
+@.claude/dev-workflows/rules.md
+
 ## Task guides
 
 Detailed standards live in `.claude/skills/` and load on demand. Read the matching guide before starting that kind of work — each is authoritative for its area.
