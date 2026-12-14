@@ -364,7 +364,27 @@ public sealed class LintingConfigurationTests
     }
 
     [Fact]
-    public void Should_warn_that_a_retired_rule_leaves_nothing_out_rather_than_fail_the_run()
+    public void Should_tell_of_a_retired_rule_in_an_obsolete_notice_at_its_name()
+    {
+        // Arrange — a configuration written for a release that still reported LOC0117.
+        using var directory = new TempDirectory();
+        var path = directory.Write(".locali.json", """{ "ignoreDiagnostics": { "Widget.he.json": ["LOC0117"] } }""");
+        var file = directory.Write("Widget.he.json", "{}");
+        var configuration = new LintingConfiguration(directory.Root);
+        configuration.GetIgnoredCodes(file);
+
+        // Act
+        var notices = configuration.GetObsoleteNotices();
+
+        // Assert
+        var notice = Assert.Single(notices);
+        Assert.Multiple(
+            () => Assert.Equal((path, 1, 45), (notice.Path, notice.Line, notice.Column)),
+            () => Assert.StartsWith("'LOC0117' is a rule this linter has retired", notice.Message, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Should_report_no_diagnostic_for_a_retired_rule()
     {
         // Arrange — a configuration written for a release that still reported LOC0117.
         using var directory = new TempDirectory();
@@ -377,10 +397,7 @@ public sealed class LintingConfigurationTests
         var diagnostics = configuration.GetDiagnostics();
 
         // Assert
-        var diagnostic = Assert.Single(diagnostics);
-        Assert.Multiple(
-            () => Assert.Equal((LintingCodes.StaleConfigurationEntry, LintingSeverity.Warning), (diagnostic.Code, diagnostic.Severity)),
-            () => Assert.StartsWith("'LOC0117' is a rule this linter has retired", diagnostic.Message, StringComparison.Ordinal));
+        Assert.Empty(diagnostics);
     }
 
     [Fact]

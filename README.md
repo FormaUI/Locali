@@ -165,6 +165,14 @@ Console output is MSBuild-formatted, so an editor can navigate it:
 path(line,col): severity CODE: message
 ```
 
+Only a diagnostic fails a run. After the diagnostics, the console writes an obsolete notice
+wherever the linting configuration names a rule Locali has retired, under no code, which never
+fails a run, as [Rules](docs/linting-rules.md#linting-configuration-loc0020loc0099) sets out:
+
+```text
+path(line,col): obsolete: message
+```
+
 A diagnostic below `--severity`, or one the linting configuration leaves out, is left out of the
 console, the JSON report and the exit code alike, but a run still briefs what it left out, so
 nothing disappears without a trace:
@@ -219,7 +227,8 @@ left out, and the linting configuration names what it leaves out.
 `ignoredCount` — how many of the suppressed diagnostics the linting configuration left out
 rather than the severity — `inconclusiveCount`, how many findings the run held inconclusive,
 each counted once, a `diagnostics` array of `path`, `line`, `column`, `severity`,
-`code`, `message`, and a `coverage` object for the lookups the run found in the files it linted:
+`code`, `message`, an `obsolete` array of `path`, `line`, `column` and `message` for each
+obsolete notice, and a `coverage` object for the lookups the run found in the files it linted:
 `lookups`, among them those writing their key as an expression and those taking it from a
 parameter some call writes otherwise; `fullyChecked`, `partiallyChecked` and `unchecked`, as
 each was held to every type it reads with entries the run could read, to some, or to none;
@@ -348,7 +357,7 @@ under 100, a file rule in the 100s, and a callsite rule in the 200s.
 | Code | Severity | Reports |
 |------|----------|---------|
 | LOC0020 | Error | The linting configuration is not readable JSON, does not follow its shape, or names a rule this linter does not define |
-| LOC0021 | Warning | An exception, a source line or a hint in the linting configuration applied to nothing within what the run reads, or an exception names a retired rule |
+| LOC0021 | Warning | An exception, a source line or a hint in the linting configuration applied to nothing within what the run reads |
 | LOC0022 | Error | The runtime's `.locale.json` is not readable, names a key the runtime does not read, gives a value it would refuse, is one of two for an assembly, sits anywhere but its project's root, or sits in a locale pack |
 | LOC0023 | Warning | The root namespace the runtime counts a type's name from holds none of the project's types |
 | LOC0024 | Error | A locale pack's file has a name starting with no assembly the solution builds or references |

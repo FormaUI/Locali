@@ -26,6 +26,27 @@ public sealed class JsonDiagnosticReporterTests
     }
 
     [Fact]
+    public async Task Should_write_each_obsolete_notice_apart_from_the_diagnostics()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var report = Path.Combine(directory.Root, "report.json");
+        var notice = new ObsoleteNotice(".locali.json", 1, 46, "'LOC0117' is retired.");
+
+        // Act
+        await new JsonDiagnosticReporter(report).ReportAsync(
+            new LintingResult([], 1, [], 0) { Obsolete = [notice] },
+            TestContext.Current.CancellationToken);
+
+        // Assert
+        var written = LintReportTestReader.Read(await File.ReadAllTextAsync(report, TestContext.Current.CancellationToken));
+
+        Assert.Multiple(
+            () => Assert.Equal(0, written.DiagnosticCount),
+            () => Assert.Equal([notice], written.Obsolete));
+    }
+
+    [Fact]
     public async Task Should_write_how_many_diagnostics_the_severity_left_out()
     {
         // Arrange

@@ -187,6 +187,23 @@ public sealed class LintingServiceTests
     }
 
     [Fact]
+    public async Task Should_tell_of_a_retired_rule_its_configuration_names_without_a_diagnostic_at_any_severity()
+    {
+        // Arrange — the configuration still names a rule Locali has retired, alongside one it reports.
+        using var directory = new TempDirectory();
+        var configuration = directory.Write(".locali.json", """{ "ignoreDiagnostics": { "Widget.he.json": ["LOC0113", "LOC0117"] } }""");
+        directory.Write("Widget.he.json", LocalizationFileFakeData.WithSections(("A", "Today", "היום"), ("B", "Today", "עכשיו")));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Empty(result.Diagnostics),
+            () => Assert.Equal([(configuration, "LOC0117")], result.Obsolete.Select(notice => (notice.Path, notice.Message[1..8]))));
+    }
+
+    [Fact]
     public async Task Should_report_the_runs_own_configuration_as_malformed()
     {
         // Arrange

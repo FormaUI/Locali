@@ -26,6 +26,9 @@ public sealed record LintingResult(
     /// <summary>Each finding the run holds inconclusive in a project on another version of the runtime, since it rests on what the runtime Locali targets does not define, ordered by project and then by file and position; a finding in a file several such projects read is listed under each.</summary>
     public IReadOnlyList<InconclusiveFinding> Inconclusive { get; init; } = [];
 
+    /// <summary>Each place the linting configuration names something Locali has retired, ordered as the file writes them.</summary>
+    public IReadOnlyList<ObsoleteNotice> Obsolete { get; init; } = [];
+
     /// <summary>How many diagnostics in total were left out, whether by severity or by a file's own configuration.</summary>
     public int SuppressedCount
         => Suppressed.Sum(rule => rule.Count);

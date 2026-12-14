@@ -39,6 +39,7 @@ public sealed class JsonDiagnosticReporter(string path) : IDiagnosticReporter
             result.IgnoredCount,
             result.InconclusiveFindings.Count,
             [.. result.Diagnostics.Select(LintReportEntry.From)],
+            result.Obsolete,
             result.Coverage,
             result.ReferencesReadFromBuiltAssembly,
             result.ReferencesCompiledFromSource,

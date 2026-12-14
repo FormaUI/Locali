@@ -3,7 +3,7 @@ namespace Forma.Locali.Reporting;
 using Forma.Locali.Diagnostics;
 using Forma.Locali.Projects;
 
-/// <summary>Writes every diagnostic, then how many there were, and counts what the run could not hold to a diagnostic.</summary>
+/// <summary>Writes every diagnostic and obsolete notice, then how many diagnostics there were, and counts what the run could not hold to a diagnostic.</summary>
 /// <param name="writer">Where the lines go.</param>
 /// <param name="verbose">Whether each item a count after the summary stands for is listed before the summary.</param>
 public sealed class ConsoleDiagnosticReporter(TextWriter writer, bool verbose = false) : IDiagnosticReporter
@@ -18,6 +18,12 @@ public sealed class ConsoleDiagnosticReporter(TextWriter writer, bool verbose = 
         foreach (var diagnostic in result.Diagnostics)
         {
             await WriteAsync(diagnostic.ToString(), cancellationToken).ConfigureAwait(false);
+        }
+
+        // An obsolete notice asks its host to delete a line, so each is written, though none is a diagnostic.
+        foreach (var notice in result.Obsolete)
+        {
+            await WriteAsync($"{notice.Path}({notice.Line},{notice.Column}): obsolete: {notice.Message}", cancellationToken).ConfigureAwait(false);
         }
 
         var uncheckedLookups = result.Coverage.UncheckedLookups;

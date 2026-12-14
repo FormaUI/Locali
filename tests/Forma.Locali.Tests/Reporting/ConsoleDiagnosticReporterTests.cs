@@ -33,6 +33,23 @@ public sealed class ConsoleDiagnosticReporterTests
     }
 
     [Fact]
+    public async Task Should_write_each_obsolete_notice_after_the_diagnostics_without_counting_it_as_one()
+    {
+        // Arrange
+        await using var writer = new StringWriter();
+        var reporter = new ConsoleDiagnosticReporter(writer);
+        var diagnostic = new LintingDiagnostic("File.he.json", 2, 5, LintingSeverity.Error, LintingCodes.MissingMarker, "no marker");
+        var notice = new ObsoleteNotice(".locali.json", 1, 46, "'LOC0117' is retired.");
+
+        // Act
+        await reporter.ReportAsync(new LintingResult([diagnostic], 1, [], 0) { Obsolete = [notice] }, TestContext.Current.CancellationToken);
+
+        // Assert
+        var lines = writer.ToString().TrimEnd().Split(Environment.NewLine);
+        Assert.Equal([diagnostic.ToString(), ".locali.json(1,46): obsolete: 'LOC0117' is retired.", "Linted 1 file(s); 1 diagnostic(s)."], lines);
+    }
+
+    [Fact]
     public async Task Should_count_the_lookups_that_went_unchecked_after_the_summary()
     {
         // Arrange

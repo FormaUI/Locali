@@ -36,6 +36,11 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
 - `--strict-runtime` holds every project to the version Locali targets: a project that takes a package of another
   is [LOC0030](docs/linting-rules.md#loc0030--a-runtime-locali-does-not-target), an error, naming the release of
   Locali that targets the project's where Locali records one.
+- An `ignoreDiagnostics` line naming a rule Locali has retired is an obsolete notice rather than
+  [LOC0021](docs/linting-rules.md#loc0021--an-entry-applied-to-nothing): the console writes it as
+  `path(line,col): obsolete: message`, the JSON report lists it under `obsolete`, and it never fails a run, so a gate
+  at `--severity warning` passes until its host deletes the name, as
+  [the linting configuration](docs/linting-rules.md#linting-configuration-loc0020loc0099) sets out.
 - `--verbose` lists before the summary each item a line after it counts: each unchecked lookup and each inconclusive
   finding at its position, and each project read from its built assembly, compiled from source, on another version
   of the runtime or unverified, by its path, as [Output](README.md#output) shows. The run's outcome is the same.

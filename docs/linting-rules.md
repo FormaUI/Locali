@@ -9,7 +9,9 @@ An **error** is something the runtime will get wrong; a **warning** is something
 that still loads. A default run reports errors; `--severity warning` reports both.
 
 Only a diagnostic fails a run. A run also says what it couldn't verify, as the next section sets
-out, which never fails it.
+out, and writes an obsolete notice where the linting configuration names a rule Locali has
+retired, as [the linting configuration](#linting-configuration-loc0020loc0099) sets out; neither
+fails a run.
 
 ## Projects on another version of the runtime
 
@@ -86,6 +88,16 @@ spanning separators, and read relative to the folder the file sits in. Comments 
 commas are allowed, as in a locale file. Leaving a diagnostic out is never silent: it is counted
 in `suppressedCount` and named in the console brief.
 
+A rule Locali has retired reports nowhere, so an `ignoreDiagnostics` line still naming one leaves
+nothing out. The run writes an **obsolete notice** at the name, under no code, which never fails
+a run, at any severity, and the JSON report lists each under `obsolete`:
+
+```text
+.locali.json(3,42): obsolete: 'LOC0117' is a rule this linter has retired, so naming it leaves nothing out.
+```
+
+Deleting the name from the line ends the notice.
+
 `localeSources` pairs a glob with the places a locale file it matches may come from, any of
 `embedded`, a file the assembly embeds in itself, an application's for other assemblies
 included; `satellite`, one the build moves into a satellite assembly; `pack`, one a locale pack
@@ -159,16 +171,13 @@ is refused instead. The rule over `.locali.json` itself can never be named in it
 
 **Reports.** A glob in `ignoreDiagnostics` that matched no file the run reached, a
 `localeSources` line that is the last match for no locale file of a project beneath the path,
-because none matches it or a later line claims every file it matches, a hint naming an assembly
-no project of the run builds or references, or an `ignoreDiagnostics` line naming a rule this
-linter has retired, which no run reports.
+because none matches it or a later line claims every file it matches, or a hint naming an
+assembly no project of the run builds or references.
 
 **Why it matters.** A file moved out of the tree is exactly when its exceptions go stale, and an
 exception that names nothing sits unnoticed until it excuses the wrong file. A `localeSources`
 line outlives the files it was written for the same way, or is written after a broader line that
-already claims its files, and then reads as a policy nothing is held to. A line naming a retired
-rule was written for a release that still reported it; it is a warning rather than LOC0020's
-error, so a configuration keeps its run passing past that release until the line is dropped.
+already claims its files, and then reads as a policy nothing is held to.
 
 **What fixes it.** Delete the entry, point it at the file's new place, or move the line after
 the broader one that overrides it.

@@ -131,6 +131,29 @@ public sealed class LintingConfiguration : ILintingConfiguration
     }
 
     /// <inheritdoc />
+    public IReadOnlyList<ObsoleteNotice> GetObsoleteNotices()
+    {
+        if (_file.Value?.File is not { } config)
+        {
+            return [];
+        }
+
+        // A retired rule reports nowhere, so a configuration still naming it leaves nothing out.
+        return
+        [
+            .. config.IgnoreDiagnostics
+                .SelectMany(entry => entry.Entries)
+                .Where(diagnostic => LintingCodes.Retired.Contains(diagnostic.Id))
+                .Select(diagnostic =>
+                {
+                    var (line, column) = config.Map.Locate(diagnostic.Offset);
+
+                    return new ObsoleteNotice(config.Path, line, column, $"'{diagnostic.Id}' is a rule this linter has retired, so naming it leaves nothing out.");
+                }),
+        ];
+    }
+
+    /// <inheritdoc />
     public LocaleHints ReadHints(IReadOnlyCollection<HintsFolder> libraries)
     {
         ArgumentNullException.ThrowIfNull(libraries);
@@ -249,23 +272,13 @@ public sealed class LintingConfiguration : ILintingConfiguration
 
         foreach (var entry in config.IgnoreDiagnostics)
         {
-            foreach (var diagnostic in entry.Entries)
+            // A rule this linter has retired is an obsolete notice rather than a diagnostic.
+            foreach (var diagnostic in entry.Entries.Where(diagnostic => !LintingCodes.Retired.Contains(diagnostic.Id) && Resolve(diagnostic.Id) is null))
             {
-                // A retired rule reports nowhere, so a configuration still naming it leaves nothing out and fails no run.
-                if (LintingCodes.Retired.Contains(diagnostic.Id))
-                {
-                    diagnostics.Add(config.Diagnose(
-                        diagnostic.Offset,
-                        LintingCodes.StaleConfigurationEntry,
-                        $"'{diagnostic.Id}' is a rule this linter has retired, so it leaves nothing out."));
-                }
-                else if (Resolve(diagnostic.Id) is null)
-                {
-                    diagnostics.Add(config.Diagnose(
-                        diagnostic.Offset,
-                        LintingCodes.MalformedConfiguration,
-                        $"'{diagnostic.Id}' is not a rule this linter defines, so it leaves nothing out."));
-                }
+                diagnostics.Add(config.Diagnose(
+                    diagnostic.Offset,
+                    LintingCodes.MalformedConfiguration,
+                    $"'{diagnostic.Id}' is not a rule this linter defines, so it leaves nothing out."));
             }
 
             if (!tracked.UsedIgnore.ContainsKey(entry.Offset) && IsWithin(entry.Glob, scope))

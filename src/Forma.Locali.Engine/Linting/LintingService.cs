@@ -195,6 +195,7 @@ public sealed class LintingService(
             ReferencesReadFromBuiltAssembly = ReferencedProjects(linted, project => project.ReferencesReadFromBuiltAssembly),
             ReferencesCompiledFromSource = ReferencedProjects(linted, project => project.ReferencesCompiledFromSource),
             RuntimeCompatibility = compatibility,
+            Obsolete = _lintingConfiguration.GetObsoleteNotices(),
             Inconclusive =
             [
                 .. inconclusiveFindings

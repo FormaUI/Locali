@@ -23,6 +23,9 @@ public interface ILintingConfiguration
     /// <summary>What the configuration got wrong, and which of its entries that can match only what the run reads applied to no file it reached.</summary>
     IReadOnlyList<LintingDiagnostic> GetDiagnostics();
 
+    /// <summary>Each place the configuration names something Locali has retired, such as a rule, ordered as the file writes them.</summary>
+    IReadOnlyList<ObsoleteNotice> GetObsoleteNotices();
+
     /// <summary>The hints a run reads: the <c>.locali-hints.json</c> of each library it builds or restores, and the configuration's <c>hints</c>, with what is wrong in them.</summary>
     /// <param name="libraries">The folder of each project of the run and of each package its projects restored, with the assemblies each builds or ships.</param>
     LocaleHints ReadHints(IReadOnlyCollection<HintsFolder> libraries);

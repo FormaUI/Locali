@@ -188,7 +188,7 @@ settled decision goes to the maintainer first.
 
 ### D13. Only a diagnostic fails a run
 
-*Accepted*
+*Implemented*
 
 - **Decided:** a diagnostic, an error or a warning, says that something is known to be wrong, and only a diagnostic
   fails a run, at the severity `--severity` selects. Everything else a run says is a notice, which never fails it:
