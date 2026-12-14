@@ -6,8 +6,8 @@ using Forma.Locali.Diagnostics;
 using Forma.Locali.Documents;
 using Forma.Locali.Rules;
 
-/// <summary>Establishes a file's metadata, then lets every rule read it.</summary>
-/// <param name="checkers">The rules to run once the metadata is readable.</param>
+/// <summary>Finds a file's metadata, then runs the rules over the file, those reading the metadata only where it parses.</summary>
+/// <param name="checkers">The rules to run over a file.</param>
 public sealed class SchemaLinter(IEnumerable<ILocalizationFileRuleChecker> checkers) : ISchemaLinter
 {
     private readonly IEnumerable<ILocalizationFileRuleChecker> _checkers = checkers ?? throw new ArgumentNullException(nameof(checkers));
@@ -19,17 +19,20 @@ public sealed class SchemaLinter(IEnumerable<ILocalizationFileRuleChecker> check
 
         var diagnostics = new List<LintingDiagnostic>();
 
-        // Every rule reads the metadata, so a file whose metadata cannot be read reports that once
-        // rather than letting each rule report the same absence again.
+        // A file carrying no metadata entry is reported for that alone, since its name is all that makes it a locale file.
         var context = Establish(document, expectedCulture, diagnostics);
         if (context is null)
         {
             return diagnostics;
         }
 
+        // Metadata that does not parse is reported once, rather than by each rule reading its fields.
         foreach (var checker in _checkers)
         {
-            checker.Check(context);
+            if (context.Metadata is not null || !checker.ReadsMetadata)
+            {
+                checker.Check(context);
+            }
         }
 
         return [.. diagnostics, .. context.Reported];
@@ -68,7 +71,7 @@ public sealed class SchemaLinter(IEnumerable<ILocalizationFileRuleChecker> check
                 LintingCodes.MalformedMetadata,
                 $"'{LocalizationSchema.Marker}' carries no text."));
 
-            return null;
+            return new LocalizationFileContext(document, marker, null, null, expectedCulture);
         }
 
         var parsed = LocaleFieldParser.Parse(value);
@@ -79,7 +82,7 @@ public sealed class SchemaLinter(IEnumerable<ILocalizationFileRuleChecker> check
                 LintingCodes.MalformedMetadata,
                 $"'{LocalizationSchema.Marker}' is malformed; expected '{Expected(expectedCulture)}'."));
 
-            return null;
+            return new LocalizationFileContext(document, marker, null, null, expectedCulture);
         }
 
         return new LocalizationFileContext(document, marker, parsed, value, expectedCulture);

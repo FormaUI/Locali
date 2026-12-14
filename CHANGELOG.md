@@ -14,6 +14,8 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   [LOC0100](docs/linting-rules.md#loc0100--not-readable-json), as the runtime refuses it.
 - Of two `$localization` entries in a file, the rules on its metadata check the last, which the runtime reads, rather
   than the first.
+- A locale file whose `$localization` entry doesn't parse, [LOC0103](docs/linting-rules.md#loc0103--malformed-metadata),
+  is still checked by the rules on its entries, LOC0111, LOC0115 and LOC0116 among them.
 
 ## `1.0.0-preview.29`
 

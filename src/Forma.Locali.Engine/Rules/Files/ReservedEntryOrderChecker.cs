@@ -12,6 +12,10 @@ public sealed class ReservedEntryOrderChecker : ILocalizationFileRuleChecker
         => LintingCodes.ReservedEntryOutOfOrder;
 
     /// <inheritdoc />
+    public bool ReadsMetadata
+        => false;
+
+    /// <inheritdoc />
     public void Check(LocalizationFileContext context)
     {
         ArgumentNullException.ThrowIfNull(context);

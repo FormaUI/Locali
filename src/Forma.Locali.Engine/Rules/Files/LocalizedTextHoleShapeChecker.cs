@@ -11,6 +11,10 @@ public sealed class LocalizedTextHoleShapeChecker : ILocalizationFileRuleChecker
         => LintingCodes.LocalizedTextHoleShapedText;
 
     /// <inheritdoc />
+    public bool ReadsMetadata
+        => false;
+
+    /// <inheritdoc />
     public void Check(LocalizationFileContext context)
     {
         ArgumentNullException.ThrowIfNull(context);

@@ -12,6 +12,10 @@ public sealed class InconsistentLocalizationChecker : ILocalizationFileRuleCheck
         => LintingCodes.InconsistentLocalization;
 
     /// <inheritdoc />
+    public bool ReadsMetadata
+        => false;
+
+    /// <inheritdoc />
     public void Check(LocalizationFileContext context)
     {
         ArgumentNullException.ThrowIfNull(context);

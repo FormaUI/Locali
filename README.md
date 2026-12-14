@@ -369,7 +369,8 @@ root namespace `Forma.Locali`, so a folder's namespace is the same in either pro
    file, or a callsite.
 2. Implement `ILocalizationFileRuleChecker`, `ICallsiteRuleChecker`, or `IProjectRuleChecker`
    under `Rules/Files/`, `Rules/Sources/`, or `Rules/Projects/`. Expose the code through `Code`
-   and report through the context, which owns the position.
+   and report through the context, which owns the position. A file rule says through
+   `ReadsMetadata` whether it reads the metadata's fields, which runs it only where they parse.
 3. Register it in `AddLocaliEngine`, and in the matching test factory under
    `tests/Forma.Locali.Engine.Tests/Support/`.
 4. Write its entry in `docs/linting-rules.md` and its row in the table above.

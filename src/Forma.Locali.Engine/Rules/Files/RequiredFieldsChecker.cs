@@ -11,6 +11,10 @@ public sealed class RequiredFieldsChecker : ILocalizationFileRuleChecker
         => LintingCodes.MissingRequiredField;
 
     /// <inheritdoc />
+    public bool ReadsMetadata
+        => true;
+
+    /// <inheritdoc />
     public void Check(LocalizationFileContext context)
     {
         ArgumentNullException.ThrowIfNull(context);

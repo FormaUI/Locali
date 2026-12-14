@@ -11,6 +11,10 @@ public sealed class UnknownFieldChecker : ILocalizationFileRuleChecker
         => LintingCodes.UnknownMetadataField;
 
     /// <inheritdoc />
+    public bool ReadsMetadata
+        => true;
+
+    /// <inheritdoc />
     public void Check(LocalizationFileContext context)
     {
         ArgumentNullException.ThrowIfNull(context);

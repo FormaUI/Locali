@@ -7,14 +7,14 @@ using Forma.Locali.Documents;
 /// <summary>What a file rule reads, and what it reports through.</summary>
 /// <param name="document">The file being checked.</param>
 /// <param name="marker">The metadata entry, already found.</param>
-/// <param name="metadata">The metadata fields, already parsed.</param>
-/// <param name="metadataText">The metadata entry's text, which the parsed spans point into.</param>
+/// <param name="metadata">The metadata fields, already parsed, or null where the entry does not parse.</param>
+/// <param name="metadataText">The metadata entry's text, which the parsed spans point into, or null where the entry does not parse.</param>
 /// <param name="expectedCulture">The culture the file's own name gives it, or null when its name carries none.</param>
 public sealed class LocalizationFileContext(
     LocalizationDocument document,
     LocalizationEntry marker,
-    LocaleFieldResult metadata,
-    string metadataText,
+    LocaleFieldResult? metadata,
+    string? metadataText,
     string? expectedCulture)
 {
     private readonly List<LintingDiagnostic> _reported = [];
@@ -25,11 +25,11 @@ public sealed class LocalizationFileContext(
     /// <summary>The metadata entry every rule reports against.</summary>
     public LocalizationEntry Marker { get; } = marker;
 
-    /// <summary>The metadata fields, parsed once for every rule.</summary>
-    public LocaleFieldResult Metadata { get; } = metadata;
+    /// <summary>The metadata fields, parsed once for every rule, or null where the entry does not parse.</summary>
+    public LocaleFieldResult? Metadata { get; } = metadata;
 
-    /// <summary>The metadata entry's text, which the parsed spans point into.</summary>
-    public string MetadataText { get; } = metadataText ?? throw new ArgumentNullException(nameof(metadataText));
+    /// <summary>The metadata entry's text, which the parsed spans point into, or null where the entry does not parse.</summary>
+    public string? MetadataText { get; } = metadata is not null && metadataText is null ? throw new ArgumentNullException(nameof(metadataText)) : metadataText;
 
     /// <summary>The culture the file's own name gives it, or null when its name carries none.</summary>
     public string? ExpectedCulture { get; } = expectedCulture;
@@ -40,15 +40,18 @@ public sealed class LocalizationFileContext(
 
     /// <summary>The value a metadata field carries, or null when it declares none.</summary>
     /// <param name="name">The field to read.</param>
+    /// <exception cref="InvalidOperationException">The metadata entry does not parse.</exception>
     public string? Field(string name)
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
 
-        foreach (var field in Metadata.Fields)
+        var (metadata, text) = ReadMetadata();
+
+        foreach (var field in metadata.Fields)
         {
-            if (field.NameSpan.Slice(MetadataText).SequenceEqual(name))
+            if (field.NameSpan.Slice(text).SequenceEqual(name))
             {
-                return field.ValueSpan.Slice(MetadataText).ToString();
+                return field.ValueSpan.Slice(text).ToString();
             }
         }
 
@@ -56,8 +59,13 @@ public sealed class LocalizationFileContext(
     }
 
     /// <summary>The name of every field the metadata declares, in the order it declares them.</summary>
+    /// <exception cref="InvalidOperationException">The metadata entry does not parse.</exception>
     public IReadOnlyList<string> FieldNames()
-        => [.. Metadata.Fields.Select(field => field.NameSpan.Slice(MetadataText).ToString())];
+    {
+        var (metadata, text) = ReadMetadata();
+
+        return [.. metadata.Fields.Select(field => field.NameSpan.Slice(text).ToString())];
+    }
 
     /// <summary>Reports against the metadata entry.</summary>
     /// <param name="code">The rule reporting.</param>
@@ -87,4 +95,9 @@ public sealed class LocalizationFileContext(
 
         _reported.Add(Document.Diagnose(offset, code, message, severity));
     }
+
+    private (LocaleFieldResult Metadata, string Text) ReadMetadata()
+        => Metadata is { } metadata && MetadataText is { } text
+            ? (metadata, text)
+            : throw new InvalidOperationException("The metadata entry does not parse, so only a rule that does not read its fields runs on the file.");
 }

@@ -390,7 +390,8 @@ looks last.
 
 **Reports.** A `$localization` value that does not follow the `Name: value;` field grammar.
 
-**Why it matters.** The runtime cannot read the fields, so it refuses the file.
+**Why it matters.** The runtime cannot read the fields, so it refuses the file. The rules on the
+fields wait for them to parse, and the rules on the file's entries still run.
 
 **What fixes it.** Write fields as `Name: value;` pairs, the trailing `;` included.
 

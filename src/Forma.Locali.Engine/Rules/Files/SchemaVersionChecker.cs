@@ -11,6 +11,10 @@ public sealed class SchemaVersionChecker : ILocalizationFileRuleChecker
         => LintingCodes.SchemaVersionMismatch;
 
     /// <inheritdoc />
+    public bool ReadsMetadata
+        => true;
+
+    /// <inheritdoc />
     public void Check(LocalizationFileContext context)
     {
         ArgumentNullException.ThrowIfNull(context);

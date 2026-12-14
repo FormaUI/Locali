@@ -120,6 +120,63 @@ public sealed class SchemaLinterTests
     }
 
     [Fact]
+    public void Should_check_the_entries_of_a_file_whose_metadata_is_malformed()
+    {
+        // Arrange
+        var document = LocalizationDocumentTestFactory.Read(
+            LocalizationFileFakeData.HebrewName,
+            """
+            {
+              "$localization": "SchemaVersion 1.0.0",
+              "Today": "היום",
+              "Today": "היום"
+            }
+            """);
+
+        // Act
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+
+        // Assert
+        Assert.Equal([LintingCodes.MalformedMetadata, LintingCodes.DuplicateKey], diagnostics.Codes());
+    }
+
+    [Fact]
+    public void Should_report_a_last_marker_that_is_not_text_and_the_repeat()
+    {
+        // Arrange
+        var document = LocalizationDocumentTestFactory.Read(
+            LocalizationFileFakeData.HebrewName,
+            """
+            {
+              "$localization": "SchemaVersion: 1.0.0; Culture: he;",
+              "Today": "היום",
+              "$localization": 1
+            }
+            """);
+
+        // Act
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+
+        // Assert
+        Assert.Equal([LintingCodes.MarkerNotFirst, LintingCodes.MalformedMetadata, LintingCodes.DuplicateKey], diagnostics.Codes());
+    }
+
+    [Fact]
+    public void Should_check_nothing_more_in_a_file_carrying_no_marker()
+    {
+        // Arrange
+        var document = LocalizationDocumentTestFactory.Read(
+            LocalizationFileFakeData.HebrewName,
+            """{ "Today": "היום", "Today": "היום" }""");
+
+        // Act
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+
+        // Assert
+        Assert.Equal([LintingCodes.MissingMarker], diagnostics.Codes());
+    }
+
+    [Fact]
     public void Should_report_a_missing_required_field()
     {
         // Arrange

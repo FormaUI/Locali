@@ -10,6 +10,10 @@ public sealed class DuplicateKeyChecker : ILocalizationFileRuleChecker
         => LintingCodes.DuplicateKey;
 
     /// <inheritdoc />
+    public bool ReadsMetadata
+        => false;
+
+    /// <inheritdoc />
     public void Check(LocalizationFileContext context)
     {
         ArgumentNullException.ThrowIfNull(context);

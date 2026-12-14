@@ -12,6 +12,10 @@ public sealed class SharedEntryChecker : ILocalizationFileRuleChecker
         => LintingCodes.MalformedShared;
 
     /// <inheritdoc />
+    public bool ReadsMetadata
+        => false;
+
+    /// <inheritdoc />
     public void Check(LocalizationFileContext context)
     {
         ArgumentNullException.ThrowIfNull(context);

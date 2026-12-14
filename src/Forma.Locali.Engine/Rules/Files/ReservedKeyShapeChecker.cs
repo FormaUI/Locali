@@ -13,6 +13,10 @@ public sealed class ReservedKeyShapeChecker : ILocalizationFileRuleChecker
         => LintingCodes.ReservedShapedKey;
 
     /// <inheritdoc />
+    public bool ReadsMetadata
+        => false;
+
+    /// <inheritdoc />
     public void Check(LocalizationFileContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
