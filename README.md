@@ -116,8 +116,9 @@ Usage: locali --path <file-or-directory> [--report [<path>]] [--exclude <glob>]
   --strict-runtime Report a project taking a package of Forma's localization
                    runtime at another version than Locali targets as an error.
                    Without it, the run says so once for each version it finds.
-  --verbose        List each inconclusive finding and each unchecked lookup,
-                   rather than counting them. The run's outcome is the same.
+  --verbose        List each item a count after the summary stands for, such as
+                   each unchecked lookup and each inconclusive finding, before the
+                   summary. The run's outcome is the same.
 ```
 
 `--path` accepts a `.json` file, a `.cs`, `.vb` or `.razor` file, a `.csproj` or `.vbproj`, a
@@ -152,8 +153,9 @@ rests on what Locali's runtime doesn't define there inconclusive, as
 `--strict-runtime`, each such project is
 [LOC0030](docs/linting-rules.md#loc0030--a-runtime-locali-does-not-target), an error.
 
-`--verbose` lists in the console what the summary otherwise counts, in the same navigable shape.
-It changes nothing about which diagnostics a run reports or how it exits.
+`--verbose` lists in the console each item a line after the summary counts, as
+[Output](#output) shows. It changes nothing about which diagnostics a run reports or how it
+exits.
 
 ## Output
 
@@ -191,13 +193,21 @@ version, and counts the findings it holds inconclusive there, which never fail i
 3 finding(s) were inconclusive, since they rest on what Locali's runtime does not define in a project on another version; pass --verbose or --report to list each.
 ```
 
-`--verbose` lists each inconclusive finding and each unchecked lookup before the summary, in the
-navigable shape:
+Each line after the summary that counts something says where each item is listed. `--verbose`
+lists them before the summary, in the order the summary counts them: an unchecked lookup or an
+inconclusive finding at its position, and a project by its path, in the words of its count:
 
 ```text
-path(line,col): inconclusive CODE: message
 path(line,col): unchecked lookup: explanation
+project: read from the assembly its build wrote, its reference assembly missing.
+project: compiled from source, no assembly of its build on disk.
+project: takes 1.0.0-preview.33 of Forma's localization runtime while Locali targets 1.0.0-preview.31.
+project: compiles against a build of Forma's localization runtime Locali cannot hold to the 1.0.0-preview.31 it targets.
+path(line,col): inconclusive CODE: message
 ```
+
+The brief of what the run left out isn't listed: `--severity warning` reveals what the severity
+left out, and the linting configuration names what it leaves out.
 
 | Exit code | Meaning |
 |-----------|---------|

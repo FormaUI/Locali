@@ -36,8 +36,9 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
 - `--strict-runtime` holds every project to the version Locali targets: a project that takes a package of another
   is [LOC0030](docs/linting-rules.md#loc0030--a-runtime-locali-does-not-target), an error, naming the release of
   Locali that targets the project's where Locali records one.
-- `--verbose` lists each inconclusive finding and each unchecked lookup before the summary, in the navigable shape
-  of a diagnostic, rather than counting them. The run's outcome is the same.
+- `--verbose` lists before the summary each item a line after it counts: each unchecked lookup and each inconclusive
+  finding at its position, and each project read from its built assembly, compiled from source, on another version
+  of the runtime or unverified, by its path, as [Output](README.md#output) shows. The run's outcome is the same.
 
 ## `1.0.0-preview.29`
 

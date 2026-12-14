@@ -39,8 +39,7 @@ the rest, and
 ### Notices that never fail a run
 
 [D13](decisions.md#d13-only-a-diagnostic-fails-a-run) decided that only a diagnostic fails a run. A line naming a
-retired rule in a linting configuration is still LOC0021, a warning, and the console points to the report for each
-count but the unchecked lookups'. The [roadmap](roadmap.md) orders the work.
+retired rule in a linting configuration is still LOC0021, a warning. The [roadmap](roadmap.md) orders the work.
 
 ### F# callsites
 

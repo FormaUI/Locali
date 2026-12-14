@@ -23,6 +23,6 @@ public sealed class LinterOptions
     /// <summary>Whether a project taking the runtime's localization core as a package of another version than Locali targets is an error.</summary>
     public bool StrictRuntime { get; set; }
 
-    /// <summary>Whether the console lists each inconclusive finding and each unchecked lookup, rather than counting them.</summary>
+    /// <summary>Whether the console lists each item a count after the summary stands for, before the summary.</summary>
     public bool Verbose { get; set; }
 }

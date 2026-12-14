@@ -36,8 +36,9 @@ public static class CommandLine
              --strict-runtime Report a project taking a package of Forma's localization
                               runtime at another version than Locali targets as an error.
                               Without it, the run says so once for each version it finds.
-             --verbose        List each inconclusive finding and each unchecked lookup,
-                              rather than counting them. The run's outcome is the same.
+             --verbose        List each item a count after the summary stands for, such as
+                              each unchecked lookup and each inconclusive finding, before the
+                              summary. The run's outcome is the same.
            """;
 
     /// <summary>Reads the arguments, reporting the reason rather than throwing when they do not make sense.</summary>

@@ -68,8 +68,8 @@ public sealed class ConsoleDiagnosticReporterTests
         Assert.Equal(
             [
                 "Linted 2 file(s); no diagnostics.",
-                "2 referenced project(s) were read from the assembly their build wrote, their reference assembly missing; pass --report to list each.",
-                "1 referenced project(s) were compiled from source, no assembly of their build on disk; pass --report to list each.",
+                "2 referenced project(s) were read from the assembly their build wrote, their reference assembly missing; pass --verbose or --report to list each.",
+                "1 referenced project(s) were compiled from source, no assembly of their build on disk; pass --verbose or --report to list each.",
             ],
             lines);
     }
@@ -98,7 +98,7 @@ public sealed class ConsoleDiagnosticReporterTests
         Assert.Equal(
             [
                 "Linted 2 file(s); no diagnostics.",
-                $"2 project(s) compile against a build of Forma's localization runtime Locali cannot hold to the {LocalizationRuntime.Version} it targets; pass --report to list each.",
+                $"2 project(s) compile against a build of Forma's localization runtime Locali cannot hold to the {LocalizationRuntime.Version} it targets; pass --verbose or --report to list each.",
             ],
             lines);
     }
@@ -156,17 +156,25 @@ public sealed class ConsoleDiagnosticReporterTests
     }
 
     [Fact]
-    public async Task Should_list_each_inconclusive_finding_and_unchecked_lookup_before_the_summary_when_verbose()
+    public async Task Should_list_each_item_every_count_stands_for_before_the_summary_in_its_order_when_verbose()
     {
-        // Arrange
+        // Arrange — one item behind each count the summary makes.
         await using var writer = new StringWriter();
         var reporter = new ConsoleDiagnosticReporter(writer, verbose: true);
         var finding = new LintingDiagnostic("he.json", 3, 3, LintingSeverity.Error, LintingCodes.ReservedShapedKey, "Unknown.") { IsUnrecognized = true };
         var coverage = LookupCoverage.None with { Lookups = 1, Unchecked = 1 };
         var result = new LintingResult([], 2, [], 0)
         {
-            Inconclusive = [new("Alpha.csproj", finding)],
             Coverage = coverage with { UncheckedLookups = [new UncheckedLookup("Widget.cs", 4, 9, ["customFactory"], "No path reaches the type.")] },
+            ReferencesReadFromBuiltAssembly = ["Built.csproj"],
+            ReferencesCompiledFromSource = ["Source.csproj"],
+            RuntimeCompatibility =
+            [
+                new("Alpha.csproj", LocalizationRuntimeSource.Package, "0.0.1", RuntimeCompatibilityStatus.Mismatched),
+                new("Beta.csproj", LocalizationRuntimeSource.Assembly, null, RuntimeCompatibilityStatus.Unverified),
+                new("Gamma.csproj", LocalizationRuntimeSource.Project, LocalizationRuntime.Version, RuntimeCompatibilityStatus.Unverified),
+            ],
+            Inconclusive = [new("Alpha.csproj", finding)],
         };
 
         // Act
@@ -176,10 +184,20 @@ public sealed class ConsoleDiagnosticReporterTests
         var lines = writer.ToString().TrimEnd().Split(Environment.NewLine);
         Assert.Equal(
             [
-                "he.json(3,3): inconclusive LOC0115: Unknown.",
                 "Widget.cs(4,9): unchecked lookup: No path reaches the type.",
+                "Built.csproj: read from the assembly its build wrote, its reference assembly missing.",
+                "Source.csproj: compiled from source, no assembly of its build on disk.",
+                $"Alpha.csproj: takes 0.0.1 of Forma's localization runtime while Locali targets {LocalizationRuntime.Version}.",
+                "Beta.csproj: takes a build of Forma's localization runtime whose version cannot be read.",
+                $"Gamma.csproj: compiles against a build of Forma's localization runtime Locali cannot hold to the {LocalizationRuntime.Version} it targets.",
+                "he.json(3,3): inconclusive LOC0115: Unknown.",
                 "Linted 2 file(s); no diagnostics.",
                 "1 of 1 lookup(s) went unchecked; each is listed above with why.",
+                "1 referenced project(s) were read from the assembly their build wrote, their reference assembly missing; each is listed above.",
+                "1 referenced project(s) were compiled from source, no assembly of their build on disk; each is listed above.",
+                $"1 project(s) take 0.0.1 of Forma's localization runtime while Locali targets {LocalizationRuntime.Version}, so a finding resting on what Locali's runtime does not define there is inconclusive.",
+                "1 project(s) take a build of Forma's localization runtime whose version cannot be read, so a finding resting on what Locali's runtime does not define there is inconclusive.",
+                $"1 project(s) compile against a build of Forma's localization runtime Locali cannot hold to the {LocalizationRuntime.Version} it targets; each is listed above.",
                 "1 finding(s) were inconclusive, since they rest on what Locali's runtime does not define in a project on another version; each is listed above.",
             ],
             lines);

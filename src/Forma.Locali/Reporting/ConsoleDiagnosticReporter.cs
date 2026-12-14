@@ -3,9 +3,9 @@ namespace Forma.Locali.Reporting;
 using Forma.Locali.Diagnostics;
 using Forma.Locali.Projects;
 
-/// <summary>Writes every diagnostic, then how many there were.</summary>
+/// <summary>Writes every diagnostic, then how many there were, and counts what the run could not hold to a diagnostic.</summary>
 /// <param name="writer">Where the lines go.</param>
-/// <param name="verbose">Whether each inconclusive finding and each unchecked lookup is listed, rather than counted.</param>
+/// <param name="verbose">Whether each item a count after the summary stands for is listed before the summary.</param>
 public sealed class ConsoleDiagnosticReporter(TextWriter writer, bool verbose = false) : IDiagnosticReporter
 {
     private readonly TextWriter _writer = writer ?? throw new ArgumentNullException(nameof(writer));
@@ -20,18 +20,42 @@ public sealed class ConsoleDiagnosticReporter(TextWriter writer, bool verbose = 
             await WriteAsync(diagnostic.ToString(), cancellationToken).ConfigureAwait(false);
         }
 
-        // An inconclusive finding and an unchecked lookup are no diagnostic, so each is listed only when asked for, in the same navigable shape.
-        var inconclusiveFindings = result.InconclusiveFindings;
+        var uncheckedLookups = result.Coverage.UncheckedLookups;
+        var versions = result.RuntimeCompatibility.Where(compatibility => compatibility.Analysis == RuntimeAnalysis.Partial).GroupBy(compatibility => compatibility.Version).ToArray();
+        RuntimeCompatibility[] unverified = [.. result.RuntimeCompatibility.Where(compatibility => compatibility is { Status: RuntimeCompatibilityStatus.Unverified, Analysis: RuntimeAnalysis.Full })];
+        var inconclusive = result.InconclusiveFindings;
+
+        // What the summary counts is no diagnostic, so each item is listed only when asked for, in the order the summary counts them.
         if (verbose)
         {
-            foreach (var finding in inconclusiveFindings)
-            {
-                await WriteAsync($"{finding.Path}({finding.Line},{finding.Column}): inconclusive {finding.Code.Id}: {finding.Message}", cancellationToken).ConfigureAwait(false);
-            }
-
-            foreach (var lookup in result.Coverage.UncheckedLookups)
+            foreach (var lookup in uncheckedLookups)
             {
                 await WriteAsync($"{lookup.Path}({lookup.Line},{lookup.Column}): unchecked lookup: {lookup.Explanation}", cancellationToken).ConfigureAwait(false);
+            }
+
+            foreach (var project in result.ReferencesReadFromBuiltAssembly)
+            {
+                await WriteAsync($"{project}: read from the assembly its build wrote, its reference assembly missing.", cancellationToken).ConfigureAwait(false);
+            }
+
+            foreach (var project in result.ReferencesCompiledFromSource)
+            {
+                await WriteAsync($"{project}: compiled from source, no assembly of its build on disk.", cancellationToken).ConfigureAwait(false);
+            }
+
+            foreach (var project in versions.SelectMany(version => version))
+            {
+                await WriteAsync($"{project.Project}: {DescribeProjectVersion(project.Version)}.", cancellationToken).ConfigureAwait(false);
+            }
+
+            foreach (var project in unverified)
+            {
+                await WriteAsync($"{project.Project}: compiles against a build of Forma's localization runtime Locali cannot hold to the {LocalizationRuntime.Version} it targets.", cancellationToken).ConfigureAwait(false);
+            }
+
+            foreach (var finding in inconclusive)
+            {
+                await WriteAsync($"{finding.Path}({finding.Line},{finding.Column}): inconclusive {finding.Code.Id}: {finding.Message}", cancellationToken).ConfigureAwait(false);
             }
         }
 
@@ -41,39 +65,37 @@ public sealed class ConsoleDiagnosticReporter(TextWriter writer, bool verbose = 
 
         await WriteAsync(summary, cancellationToken).ConfigureAwait(false);
 
-        // A lookup the run could not check is no diagnostic, so the summary counts them and says where each is listed.
+        var where = verbose ? "each is listed above" : "pass --verbose or --report to list each";
+        var whereWithWhy = verbose ? "each is listed above with why" : "pass --verbose or --report to list each and why";
+
         if (result.Coverage is { Unchecked: > 0 } coverage)
         {
-            var where = verbose ? "each is listed above with why" : "pass --verbose or --report to list each and why";
-            await WriteAsync($"{coverage.Unchecked} of {coverage.Lookups} lookup(s) went unchecked; {where}.", cancellationToken).ConfigureAwait(false);
+            await WriteAsync($"{coverage.Unchecked} of {coverage.Lookups} lookup(s) went unchecked; {whereWithWhy}.", cancellationToken).ConfigureAwait(false);
         }
 
         if (result.ReferencesReadFromBuiltAssembly.Count > 0)
         {
-            await WriteAsync($"{result.ReferencesReadFromBuiltAssembly.Count} referenced project(s) were read from the assembly their build wrote, their reference assembly missing; pass --report to list each.", cancellationToken).ConfigureAwait(false);
+            await WriteAsync($"{result.ReferencesReadFromBuiltAssembly.Count} referenced project(s) were read from the assembly their build wrote, their reference assembly missing; {where}.", cancellationToken).ConfigureAwait(false);
         }
 
         if (result.ReferencesCompiledFromSource.Count > 0)
         {
-            await WriteAsync($"{result.ReferencesCompiledFromSource.Count} referenced project(s) were compiled from source, no assembly of their build on disk; pass --report to list each.", cancellationToken).ConfigureAwait(false);
+            await WriteAsync($"{result.ReferencesCompiledFromSource.Count} referenced project(s) were compiled from source, no assembly of their build on disk; {where}.", cancellationToken).ConfigureAwait(false);
         }
 
-        // A project on another version of the runtime is no diagnostic, so the summary says so once for each version.
-        foreach (var version in result.RuntimeCompatibility.Where(compatibility => compatibility.Analysis == RuntimeAnalysis.Partial).GroupBy(compatibility => compatibility.Version))
+        foreach (var version in versions)
         {
             await WriteAsync(DescribeVersion(version.Key, version.Count(), version.First().LocaliRelease), cancellationToken).ConfigureAwait(false);
         }
 
-        var unverified = result.RuntimeCompatibility.Count(compatibility => compatibility is { Status: RuntimeCompatibilityStatus.Unverified, Analysis: RuntimeAnalysis.Full });
-        if (unverified > 0)
+        if (unverified.Length > 0)
         {
-            await WriteAsync($"{unverified} project(s) compile against a build of Forma's localization runtime Locali cannot hold to the {LocalizationRuntime.Version} it targets; pass --report to list each.", cancellationToken).ConfigureAwait(false);
+            await WriteAsync($"{unverified.Length} project(s) compile against a build of Forma's localization runtime Locali cannot hold to the {LocalizationRuntime.Version} it targets; {where}.", cancellationToken).ConfigureAwait(false);
         }
 
-        if (inconclusiveFindings.Count > 0)
+        if (inconclusive.Count > 0)
         {
-            var where = verbose ? "each is listed above" : "pass --verbose or --report to list each";
-            await WriteAsync($"{inconclusiveFindings.Count} finding(s) were inconclusive, since they rest on what Locali's runtime does not define in a project on another version; {where}.", cancellationToken).ConfigureAwait(false);
+            await WriteAsync($"{inconclusive.Count} finding(s) were inconclusive, since they rest on what Locali's runtime does not define in a project on another version; {where}.", cancellationToken).ConfigureAwait(false);
         }
 
         if (result.Suppressed.Count == 0)
@@ -105,6 +127,11 @@ public sealed class ConsoleDiagnosticReporter(TextWriter writer, bool verbose = 
     // 200s, so the range gives the brief its lines.
     private static string Family(SuppressedRule rule)
         => rule.Code.Id[..^2];
+
+    private static string DescribeProjectVersion(string? version)
+        => version is null
+            ? "takes a build of Forma's localization runtime whose version cannot be read"
+            : $"takes {version} of Forma's localization runtime while Locali targets {LocalizationRuntime.Version}";
 
     private static string DescribeVersion(string? version, int projects, string? release)
     {
