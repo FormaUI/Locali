@@ -161,20 +161,56 @@ settled decision goes to the maintainer first.
     its place.
   - **Matching versions.** A Locali release is built against a published Forma release and records which, from its
     build's inputs; several Locali releases can target one. Between releases, CI keeps D11's pinned commit. Locali
-    reads the localization core's package version each project resolves, and reports an error where it differs from
-    the one Locali targets, naming both, and the Locali release that matches where it knows one. A project that
-    references Forma from source gets an entry in the report's runtime compatibility instead, never a diagnostic, so
-    Forma's gate keeps passing while its localization moves ahead of Locali's. The check reads only what's on the
-    machine.
+    reads the version of the localization core each project resolves, from its package, its project or its assembly,
+    and compares it with the one it targets. A difference says Locali may not understand everything the project's
+    runtime defines, never by itself that the project is wrong. A run says so once for each version it finds, naming
+    the Locali release that targets it where it knows one, and the report records it for each project. It's no
+    diagnostic, so a gate at any severity passes. `--strict-runtime` makes a package of another version an error, for
+    a host that requires the match. The check reads only what's on the machine.
+  - **Analysis across versions.** For a project on another version, Locali goes on applying every rule whose finding
+    holds whatever the version, at its severity. A finding that rests on a construct its runtime doesn't define, or
+    supports at another value, is inconclusive, and so is every finding that depends on that construct: a reserved
+    entry, a metadata field or a `.locale.json` key it doesn't define, an expression's keyword, field or path token it
+    doesn't know, a schema of another version. A run discloses an inconclusive finding as
+    [D13](#d13-only-a-diagnostic-fails-a-run) sets out, and the report lists them for each project. Locali reports
+    what it knows is wrong, discloses what it couldn't verify, and never confuses the two.
 - **Why:** Locali's reader and the runtime's disagreed, and Locali passed files the runtime refuses: a second JSON
   value after the object, a value that isn't text, an empty section in `$shared` or one named like a reserved entry.
   One parser behind both reads leaves nothing to disagree. A backend that is the runtime's own code reaches Locali
   without a Locali release. The engine calls the core's plural rules, expressions, metadata and naming directly, so
   only matching versions make Locali's reading the runtime's, and `1.0.0-preview.29` was built from a Forma commit
-  between two releases.
+  between two releases. A version difference is uncertainty rather than a fault, so an error would fail a correct
+  application, and a warning would fail every gate that runs with `--severity warning`.
 - **Turned down:** a Locali plugin package for each format; loading each project's core and backend apart from
   Locali's; running a backend on Locali's core at another version; scanning every referenced assembly for formats;
-  folders' git trees as proof that two sources build the same runtime; a lint run that reaches the network.
+  folders' git trees as proof that two sources build the same runtime; a lint run that reaches the network; a version
+  difference as an error or a warning by default; lowering every rule's severity for a project on another version.
+
+### D13. Only a diagnostic fails a run
+
+*Accepted*
+
+- **Decided:** a diagnostic, an error or a warning, says that something is known to be wrong, and only a diagnostic
+  fails a run, at the severity `--severity` selects. Everything else a run says is a notice, which never fails it:
+  - an inconclusive finding, which rests on what Locali's runtime doesn't define, in a project on another version, as
+    [D12](#d12-one-reader-of-the-format-at-a-forma-release-locali-names) sets out, under the code of the rule that
+    would report it;
+  - an unchecked lookup, one Locali can't follow to its key or its type;
+  - an obsolete notice, a line of a linting configuration naming something Locali has retired, such as a rule, under
+    no code of its own;
+  - a version of Forma's runtime Locali doesn't target, once for each version, unless `--strict-runtime` makes it a
+    diagnostic.
+
+  The console writes each diagnostic and each obsolete notice, and counts the rest. `--verbose` lists each item
+  behind every count, in the same navigable shape, and the report lists them all. Verbosity never changes a run's
+  outcome.
+- **Why:** a gate that fails on what Locali couldn't verify fails correct code. A retired rule's line in a
+  configuration changes nothing, and as a warning it failed every gate at `--severity warning` until its host edited
+  the configuration. An obsolete notice asks its host to delete a line, so each run shows it; the other notices ask
+  nothing of the host and can be many, so the console counts them. A code would make an obsolete notice look like a
+  rule's finding.
+- **Turned down:** switches that hide or allow inconclusive findings and obsolete notices, since neither fails a run;
+  an obsolete notice as a warning, or under a code; the console listing every inconclusive finding by default.
 
 ## Open
 
