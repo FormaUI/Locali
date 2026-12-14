@@ -201,8 +201,9 @@ version, and counts the findings it holds inconclusive there, which never fail i
 3 finding(s) were inconclusive, since they rest on what Locali's runtime does not define in a project on another version; pass --verbose or --report to list each.
 ```
 
-Each line after the summary that counts something says where each item is listed. `--verbose`
-lists them before the summary, in the order the summary counts them: an unchecked lookup or an
+A line after the summary counting lookups, referenced projects, unverified projects or findings
+says where each is listed. `--verbose` lists them before the summary, with each project on
+another version of the runtime, in the order the summary counts them: an unchecked lookup or an
 inconclusive finding at its position, and a project by its path, in the words of its count:
 
 ```text
