@@ -192,10 +192,11 @@ The report also names, as `localizationRuntime`, the version of Forma's localiza
 release of Locali targets, and lists under `runtimeCompatibility` each project of the run that
 compiles against the runtime's core, `Forma.Framework.Localization`, with its `project`, the
 `source` it takes the core from, `package`, `project` or `assembly`, the `version` it resolves,
-and a `status`. A package is `matched` where its version is the one Locali targets and
-`mismatched` otherwise. A reference to the core's project or to its bare assembly is
-`unverified`, since a version alone doesn't tie that code to a release, and a line after the
-summary counts those projects.
+and a `status`. A package is `matched` where its version is the one Locali targets, and
+`mismatched`, which [LOC0030](docs/linting-rules.md#loc0030--a-runtime-locali-does-not-target)
+reports, where it's another. A reference to the core's project or to its bare assembly, or to
+a package whose version can't be read, is `unverified`, since nothing then ties that code to a
+release, and a line after the summary counts those projects.
 
 What Locali cannot check before the app runs, Forma's runtime checks while it runs. From Forma
 `1.0.0-preview.9`, `LocalizationOptions.Diagnostics`, set to `new() { Cultures = ["he", "es"] }`
@@ -302,6 +303,7 @@ under 100, a file rule in the 100s, and a callsite rule in the 200s.
 | LOC0027 | Warning | A part of the root namespace a project's locale files are embedded under, the assembly's name unless the project names another, is a culture |
 | LOC0028 | Error | A hint names a type, a member or a package that is not there or not of the kind the hint reads |
 | LOC0029 | Error | A hint disagrees with another written for the same member, or with the type the flow reaches on its own |
+| LOC0030 | Error | A project takes a package of Forma's localization runtime at a version other than the one Locali targets |
 | LOC0100 | Error | The file is not readable JSON |
 | LOC0101 | Error | The file carries no `$localization` entry |
 | LOC0102 | Warning | The metadata entry is not the file's first property |
@@ -360,11 +362,11 @@ root namespace `Forma.Locali`, so a folder's namespace is the same in either pro
 | Engine | `Diagnostics/` | `LintingCode`, the `LintingCodes` catalogue, `LintingDiagnostic`, and what a run found and how far it checked its lookups |
 | Engine | `Documents/` | The locale format, `ILocaleFormat`, and its JSON implementation, which reads a locale file into ordered entries and sections with offsets |
 | Engine | `Linting/` | The services that drive file and schema linting |
-| Engine | `Projects/` | MSBuild loading |
+| Engine | `Projects/` | MSBuild loading, the runtime's localization core each project compiles against, and the record of which release of Locali targets which version of it |
 | Engine | `Rules/` | Rule contracts, rule contexts, shared hole-name reading |
 | Engine | `Rules/Files/` | Rules over a locale file |
 | Engine | `Rules/Sources/` | Rules over a callsite |
-| Engine | `Rules/Projects/` | Rules over a project's locale files read whole |
+| Engine | `Rules/Projects/` | Rules over a project: its locale files read whole, and the runtime it compiles against |
 | Engine | `Flow/` | Following a lookup's locale back to where the runtime decided its type, and a key passed through parameters to the calls writing it, through each method's paths, across the projects of a run, and holding hints to it |
 | Engine | `Sources/` | Finding callsites, and resolving a project's locale files, the locale packs carrying files for it, and the assemblies of the run an application's files are read for, for the project rules |
 | Tool | `Cli/` | Argument parsing and exit codes |
@@ -496,15 +498,22 @@ A commit's message follows Dev Workflows' [commits](https://github.com/AlonSoft-
 ### Releasing
 
 A release follows Dev Workflows'
-[releases](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.17/docs/releases.md): the
-version and the changelog entry's date are set on `dev`, `candidate` fast-forwards to `dev`'s tip
-so `ci.yml` runs the full gate on it, a pull request from `candidate` into `main` passes the promotion check
-and `main` fast-forwards to it, and a release signer tags `main`:
+[releases](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.17/docs/releases.md):
 
-```powershell
-git tag -s v1.0.0-preview.11 -m "Locali 1.0.0-preview.11"
-git push origin v1.0.0-preview.11
-```
+1. The version and the changelog entry's date are set on `dev`, and
+   [`forma-targets.json`](forma-targets.json) gains the release's line,
+   `{ "locali": "<version>", "forma": "<Forma's version>" }`, naming the Forma release it targets.
+   A later release of Locali carries the line, and names the release to a project on that Forma
+   release under LOC0030.
+2. `candidate` fast-forwards to `dev`'s tip, so `ci.yml` runs the full gate on it.
+3. A pull request from `candidate` into `main` passes the promotion check, and `main`
+   fast-forwards to it.
+4. A release signer tags `main`:
+
+   ```powershell
+   git tag -s v1.0.0-preview.11 -m "Locali 1.0.0-preview.11"
+   git push origin v1.0.0-preview.11
+   ```
 
 The tag's push runs `release.yml`, which holds the tag to the release check, attaches the package
 `ci.yml` verified to the tag's GitHub release with its digest, and publishes it to nuget.org

@@ -472,7 +472,7 @@ public sealed class MSBuildProjectLoaderTests
     }
 
     [Fact]
-    public async Task Should_list_a_package_of_the_runtimes_core_at_the_version_its_restore_resolved()
+    public async Task Should_hold_a_package_of_the_runtimes_core_to_the_version_Locali_targets()
     {
         // Arrange — a core of its own, packed at a version no release of Locali targets, stands in for a release of the runtime's.
         using var directory = new TempDirectory();
@@ -507,12 +507,14 @@ public sealed class MSBuildProjectLoaderTests
         Assert.True(restored.ExitCode == 0, restored.Output);
 
         // Act
-        await LocaliToolRunner.RunAsync(token, "--path", application, "--report", report);
+        var (exitCode, output) = await LocaliToolRunner.RunAsync(token, "--path", application, "--report", report);
 
         // Assert
         var written = LintReportTestReader.Read(await File.ReadAllTextAsync(report, token));
         var entry = Assert.Single(written.RuntimeCompatibility);
         Assert.Multiple(
+            () => Assert.Equal(1, exitCode),
+            () => Assert.Contains($"{LintingCodes.RuntimeVersionMismatch.Id}: The project takes '9.9.9'", output, StringComparison.Ordinal),
             () => Assert.Equal(application, entry.Project, ignoreCase: true),
             () => Assert.Equal(("package", "9.9.9", "mismatched"), (entry.Source, entry.Version, entry.Status)));
     }
@@ -564,7 +566,7 @@ public sealed class MSBuildProjectLoaderTests
         Assert.Multiple(
             () => Assert.Equal([application, library], written.RuntimeCompatibility.Select(entry => entry.Project), StringComparer.OrdinalIgnoreCase),
             () => Assert.All(written.RuntimeCompatibility, entry => Assert.Equal(("project", "9.9.9", "unverified"), (entry.Source, entry.Version, entry.Status))),
-            () => Assert.Contains("2 project(s) reference Forma's localization runtime from source or by assembly", output, StringComparison.Ordinal));
+            () => Assert.Contains("2 project(s) compile against a build of Forma's localization runtime Locali cannot hold to", output, StringComparison.Ordinal));
     }
 
     [Fact]

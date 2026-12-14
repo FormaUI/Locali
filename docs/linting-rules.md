@@ -338,6 +338,26 @@ nothing then contradicts the hint; the instance overrides the hinted member, who
 hint was not written for; or hints repeat one relationship, as a package's and an application's
 may.
 
+### LOC0030 — A runtime Locali does not target
+
+**Reports.** A project that takes Forma's localization core, `Forma.Framework.Localization`, as
+a package at a version other than the one the release of Locali targets, which the JSON report
+names as `localizationRuntime`. It is reported at the project, naming both versions and, where
+Locali records one, the release of Locali that targets the project's.
+
+**Why it matters.** Locali reads a project's files and lookups through the core it was built
+against: its parser, its plural and gender rules, its expressions and its naming. Where the
+project runs another version, a rule can pass what that version refuses, or report what it
+accepts.
+
+**What fixes it.** Take the release of Locali that targets the project's version, or move the
+project to the version Locali targets.
+
+**Silent where.** The project takes the core from its source or as an assembly named by its
+path, or takes a package whose version can't be read, since nothing then ties the core to a
+release, and the JSON report lists it under `runtimeCompatibility` as `unverified` instead; or
+the project compiles against no core.
+
 ## Locale files (LOC0100–LOC0199)
 
 A JSON file is read as a locale file when it carries `$localization`, or is named as one: it

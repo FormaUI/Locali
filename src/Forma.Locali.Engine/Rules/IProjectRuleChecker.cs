@@ -2,7 +2,7 @@ namespace Forma.Locali.Rules;
 
 using Forma.Locali.Diagnostics;
 
-/// <summary>Checks one thing about a project's locale files read whole.</summary>
+/// <summary>Checks one thing about a project: its locale files read whole, or the runtime it compiles against.</summary>
 public interface IProjectRuleChecker
 {
     /// <summary>The rule this checker reports under.</summary>

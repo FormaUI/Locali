@@ -20,9 +20,9 @@ public sealed record RuntimeCompatibility(string Project, LocalizationRuntimeSou
             return null;
         }
 
-        var status = runtime.Source != LocalizationRuntimeSource.Package
+        var status = runtime is not { Source: LocalizationRuntimeSource.Package, Version: { } version }
             ? RuntimeCompatibilityStatus.Unverified
-            : runtime.Version is { } version && LocalizationRuntime.IsTargeted(version) ? RuntimeCompatibilityStatus.Matched : RuntimeCompatibilityStatus.Mismatched;
+            : LocalizationRuntime.IsTargeted(version) ? RuntimeCompatibilityStatus.Matched : RuntimeCompatibilityStatus.Mismatched;
 
         return new(project.Path, runtime.Source, runtime.Version, status);
     }

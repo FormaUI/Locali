@@ -77,7 +77,7 @@ public sealed class ConsoleDiagnosticReporterTests
     [Fact]
     public async Task Should_count_the_projects_whose_runtime_Locali_cannot_verify_after_the_summary()
     {
-        // Arrange — a package is held to the version Locali targets, so only the others are counted.
+        // Arrange — a package Locali reads the version of is held to the one it targets, so only the others are counted.
         await using var writer = new StringWriter();
         var reporter = new ConsoleDiagnosticReporter(writer);
         var result = new LintingResult([], 2, [], 0)
@@ -98,7 +98,7 @@ public sealed class ConsoleDiagnosticReporterTests
         Assert.Equal(
             [
                 "Linted 2 file(s); no diagnostics.",
-                $"2 project(s) reference Forma's localization runtime from source or by assembly, which Locali cannot hold to the {LocalizationRuntime.Version} it targets; pass --report to list each.",
+                $"2 project(s) compile against a build of Forma's localization runtime Locali cannot hold to the {LocalizationRuntime.Version} it targets; pass --report to list each.",
             ],
             lines);
     }

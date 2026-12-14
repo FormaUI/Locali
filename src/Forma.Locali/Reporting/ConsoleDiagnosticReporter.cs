@@ -47,12 +47,12 @@ public sealed class ConsoleDiagnosticReporter(TextWriter writer) : IDiagnosticRe
                 .ConfigureAwait(false);
         }
 
-        // A runtime reached from source or by assembly is no diagnostic, so the summary counts the projects and says where each is listed.
+        // A runtime Locali cannot hold to a release is no diagnostic, so the summary counts the projects and says where each is listed.
         var unverified = result.RuntimeCompatibility.Count(compatibility => compatibility.Status == RuntimeCompatibilityStatus.Unverified);
         if (unverified > 0)
         {
             await _writer
-                .WriteLineAsync($"{unverified} project(s) reference Forma's localization runtime from source or by assembly, which Locali cannot hold to the {LocalizationRuntime.Version} it targets; pass --report to list each.".AsMemory(), cancellationToken)
+                .WriteLineAsync($"{unverified} project(s) compile against a build of Forma's localization runtime Locali cannot hold to the {LocalizationRuntime.Version} it targets; pass --report to list each.".AsMemory(), cancellationToken)
                 .ConfigureAwait(false);
         }
 

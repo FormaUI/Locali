@@ -15,7 +15,7 @@ using Microsoft.Extensions.DependencyInjection;
 /// <summary>Registers the linting engine in a service collection.</summary>
 public static class ServiceCollectionExtensions
 {
-    /// <summary>Registers the locale format, target resolution, project loading, every rule, and the linters that run them; the host supplies the <see cref="LinterOptions"/> and the <see cref="Configuration.ILintingConfiguration"/> a run applies.</summary>
+    /// <summary>Registers the locale format, target resolution, project loading, the record of earlier releases, every rule, and the linters that run them; the host supplies the <see cref="LinterOptions"/> and the <see cref="Configuration.ILintingConfiguration"/> a run applies.</summary>
     public static IServiceCollection AddLocaliEngine(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -24,6 +24,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ILintingTargetResolver, LintingTargetResolver>();
         services.AddSingleton<ILocalizationFileLinter, LocalizationFileLinter>();
         services.AddSingleton<IProjectLoader, MSBuildProjectLoader>();
+        services.AddSingleton(_ => LocaliReleases.ReadShipped());
         // The finders are asked in this order, so the semantic one answers wherever the contract binds.
         services.AddSingleton<ILocalizerCallsiteFinder, SemanticCallsiteFinder>();
         services.AddSingleton<ILocalizerCallsiteFinder, CSharpSyntacticCallsiteFinder>();
@@ -71,6 +72,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IProjectRuleChecker, LocalePackAssemblyChecker>();
         services.AddSingleton<IProjectRuleChecker, LocaleSourceChecker>();
         services.AddSingleton<IProjectRuleChecker, CultureInRootNamespaceChecker>();
+        services.AddSingleton<IProjectRuleChecker, RuntimeVersionChecker>();
 
         services.AddSingleton<ISchemaLinter, SchemaLinter>();
         services.AddSingleton<ISourceLinter, SourceLinter>();

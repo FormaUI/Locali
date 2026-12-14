@@ -19,13 +19,11 @@ public sealed class RuntimeCompatibilityTests
         Assert.Equal(new RuntimeCompatibility(Project, LocalizationRuntimeSource.Package, LocalizationRuntime.Version, RuntimeCompatibilityStatus.Matched), compatibility);
     }
 
-    [Theory]
-    [InlineData("0.0.1")]
-    [InlineData(null)]
-    public void Should_mismatch_a_package_of_any_other_version(string? version)
+    [Fact]
+    public void Should_mismatch_a_package_of_another_version()
     {
         // Arrange
-        var project = Loaded(new LocalizationRuntimeReference(LocalizationRuntimeSource.Package, version));
+        var project = Loaded(new LocalizationRuntimeReference(LocalizationRuntimeSource.Package, "0.0.1"));
 
         // Act
         var compatibility = RuntimeCompatibility.Of(project);
@@ -41,6 +39,19 @@ public sealed class RuntimeCompatibilityTests
     {
         // Arrange
         var project = Loaded(new LocalizationRuntimeReference(source, LocalizationRuntime.Version));
+
+        // Act
+        var compatibility = RuntimeCompatibility.Of(project);
+
+        // Assert
+        Assert.Equal(RuntimeCompatibilityStatus.Unverified, compatibility?.Status);
+    }
+
+    [Fact]
+    public void Should_leave_a_package_whose_version_cannot_be_read_unverified()
+    {
+        // Arrange
+        var project = Loaded(new LocalizationRuntimeReference(LocalizationRuntimeSource.Package, null));
 
         // Act
         var compatibility = RuntimeCompatibility.Of(project);

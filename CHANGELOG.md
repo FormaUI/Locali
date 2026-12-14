@@ -26,6 +26,9 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   each project's reference to the runtime's core, with how it stands to that version, under `runtimeCompatibility`. A
   line after the summary counts the projects that take the core from its source or as a bare assembly, which Locali
   can't hold to a release.
+- [LOC0030](docs/linting-rules.md#loc0030--a-runtime-locali-does-not-target), an error, reports a project that takes
+  a package of Forma's localization runtime at a version other than the one Locali targets, naming the release of
+  Locali that targets the project's where Locali records one.
 
 ## `1.0.0-preview.29`
 

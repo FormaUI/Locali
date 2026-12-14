@@ -19,6 +19,7 @@ public static class LintingCodes
             CultureInRootNamespace,
             InvalidHint,
             ConflictingHint,
+            RuntimeVersionMismatch,
             InvalidJson,
             MissingMarker,
             MarkerNotFirst,
@@ -125,6 +126,12 @@ public static class LintingCodes
         "LOC0029",
         LintingSeverity.Error,
         "A hint disagrees with another written for the same member, or with the type the flow reaches on its own, so it is set aside, and a run that cannot follow the flow, as one over the compiled library, would hold lookups to the wrong type.");
+
+    /// <summary>A project takes a package of the runtime's localization core at a version other than the one Locali targets.</summary>
+    public static LintingCode RuntimeVersionMismatch { get; } = new(
+        "LOC0030",
+        LintingSeverity.Error,
+        "A project takes a package of Forma's localization runtime at a version other than the one Locali targets, so Locali reads its files and lookups as a runtime the project does not run.");
 
     /// <summary>The file is not readable JSON.</summary>
     public static LintingCode InvalidJson { get; } = new(

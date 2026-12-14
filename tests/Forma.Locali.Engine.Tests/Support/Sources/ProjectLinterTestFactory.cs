@@ -29,6 +29,7 @@ public static class ProjectLinterTestFactory
             new LocalePackAssemblyChecker(),
             new LocaleSourceChecker(lintingConfiguration ?? new LintingConfiguration(Path.GetTempPath()), LocaleFormatTestFactory.Json),
             new CultureInRootNamespaceChecker(),
+            new RuntimeVersionChecker(LocaliReleases.ReadShipped()),
         ];
 
     /// <summary>What one project rule reports over a project's files, resolved as the linter resolves them.</summary>
