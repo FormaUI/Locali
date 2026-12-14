@@ -13,7 +13,7 @@ public sealed class LocalizedTextHoleShapeCheckerTests
             LocalizationFileFakeData.WithLocalizationEntry("Stored {stored}.", text));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Equal([LintingCodes.LocalizedTextHoleShapedText], diagnostics.Codes());
@@ -28,7 +28,7 @@ public sealed class LocalizedTextHoleShapeCheckerTests
             LocalizationFileFakeData.WithSection("Widget", "Stored {stored}.", "נשמרו {0}"));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Equal([LintingCodes.LocalizedTextHoleShapedText], diagnostics.Codes());
@@ -46,7 +46,7 @@ public sealed class LocalizedTextHoleShapeCheckerTests
             LocalizationFileFakeData.WithLocalizationEntry("Stored {stored}.", text));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Empty(diagnostics);

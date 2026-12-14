@@ -368,13 +368,13 @@ under 100, a file rule in the 100s, and a callsite rule in the 200s.
 | LOC0028 | Error | A hint names a type, a member or a package that is not there or not of the kind the hint reads |
 | LOC0029 | Error | A hint disagrees with another written for the same member, or with the type the flow reaches on its own |
 | LOC0030 | Error | Under `--strict-runtime`, a project takes a package of Forma's localization runtime at a version other than the one Locali targets |
-| LOC0100 | Error | The file is not readable JSON |
-| LOC0101 | Error | The file carries no `$localization` entry |
+| LOC0100 | Error | The file is not one readable JSON object |
+| LOC0101 | Error | The file carries no `$localization` entry, or its last one is not text |
 | LOC0102 | Warning | The metadata entry is not the file's first property |
 | LOC0103 | Error | The metadata entry does not follow the field grammar |
 | LOC0104 | Error | The metadata entry omits a required field |
 | LOC0105 | Warning | The metadata entry declares its required fields out of order |
-| LOC0106 | Error | The file is written for a schema this build does not define |
+| LOC0106 | Error | The file is written for a schema this build does not define, or declares a version that is not three numbers |
 | LOC0107 | Warning | The metadata entry declares an unknown field |
 | LOC0108 | Error | The file declares a culture its own name does not give it |
 | LOC0109 | Error | A text fills a hole its key does not name |
@@ -393,6 +393,7 @@ under 100, a file rule in the 100s, and a callsite rule in the 200s.
 | LOC0123 | Warning | A part of a locale file's name is a culture other than the file's own, and names no type |
 | LOC0124 | Error | A satellite assembly holds a locale file under a name whose culture is not the satellite's |
 | LOC0125 | Error | An entry is given a value that is neither text nor null |
+| LOC0126 | Error | The file's format finds something wrong with it that no rule of this release names |
 | LOC0200 | Error | A plural expression reads a name nothing supplies |
 | LOC0201 | Error | The value count does not match the key's distinct holes and expression arguments |
 | LOC0202 | Error | An expression naming no argument is given no value |
@@ -426,8 +427,8 @@ either project.
 | Engine | `Cli/` | Target resolution, the options a run takes, the shared glob matcher |
 | Engine | `Configuration/` | Reading `.locali.json` into the linting configuration a run applies, with the hints it states and those each library of the run carries, and `.locale.json` for the runtime's rule |
 | Engine | `Diagnostics/` | `LintingCode`, the `LintingCodes` catalogue, `LintingDiagnostic`, and what a run found and how far it checked its lookups |
-| Engine | `Documents/` | The locale format, `ILocaleFormat`, and its JSON implementation, which reads a locale file into ordered entries and sections with offsets |
-| Engine | `Linting/` | The services that drive file and schema linting |
+| Engine | `Documents/` | The locale format, `ILocaleFormat`, and `LocaleFormat`, which inspects a locale file through the runtime's own format into its ordered entries and sections with their places |
+| Engine | `Linting/` | The services that drive file and schema linting, and the rule each of a format's findings is reported under |
 | Engine | `Projects/` | MSBuild loading, the runtime's localization core each project compiles against, and the record of which release of Locali targets which version of it |
 | Engine | `Rules/` | Rule contracts, rule contexts, shared hole-name reading |
 | Engine | `Rules/Files/` | Rules over a locale file |
@@ -452,6 +453,10 @@ either project.
 3. Register it in `AddLocaliEngine`, and in the matching test factory under
    `tests/Forma.Locali.Engine.Tests/Support/`.
 4. Write its entry in `docs/linting-rules.md` and its row in the table above.
+
+What the runtime refuses a locale file for is its format's to find. A rule reporting a refusal
+maps the finding's identifier to its code in `Linting/FormatFindings.cs` in place of steps 2
+and 3, so it reports exactly what the runtime refuses, where the format places it.
 
 `LintCodesTests` fails if a rule reports under a code missing from the catalogue, if two codes
 share an id, if two rules in the same family report under the same code, or if a file or

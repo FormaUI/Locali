@@ -30,13 +30,13 @@ public sealed class DuplicateKeyChecker : ILocalizationFileRuleChecker
             {
                 context.Report(
                     Code,
-                    entry.NameOffset,
+                    entry.NamePosition,
                     $"The file declares '{entry.Name}' again, having already declared it on line {line}; only the last text survives.");
 
                 continue;
             }
 
-            seen[(entry.Section, entry.Name)] = context.Document.Map.Locate(entry.NameOffset).Line;
+            seen[(entry.Section, entry.Name)] = entry.NamePosition.Line;
         }
     }
 }

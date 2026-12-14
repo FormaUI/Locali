@@ -11,7 +11,7 @@ public sealed class SchemaLinterTests
             LocalizationFileFakeData.WithTrailingMarker("SchemaVersion: 1.0.0; Culture: he;"));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Equal([LintingCodes.MarkerNotFirst], diagnostics.Codes());
@@ -26,7 +26,7 @@ public sealed class SchemaLinterTests
             """{ "Widget": { "Today": "היום", "Tomorrow": "מחר" }, "$localization": "SchemaVersion: 1.0.0; Culture: he;" }""");
 
         // Act
-        var diagnostic = Assert.Single(SchemaLinterTestFactory.Create().Lint(document, "he"));
+        var diagnostic = Assert.Single(SchemaLinterTestFactory.Create().Lint(document));
 
         // Assert
         Assert.Contains("is entry 2;", diagnostic.Message, StringComparison.Ordinal);
@@ -41,7 +41,7 @@ public sealed class SchemaLinterTests
             """{ "Widget": { }, "$localization": "SchemaVersion: 1.0.0; Culture: he;" }""");
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Equal([LintingCodes.MarkerNotFirst], diagnostics.Codes());
@@ -62,7 +62,7 @@ public sealed class SchemaLinterTests
             """);
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Contains(LintingCodes.CultureMismatch, diagnostics.Codes());
@@ -83,7 +83,7 @@ public sealed class SchemaLinterTests
             """);
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Equal([LintingCodes.MarkerNotFirst, LintingCodes.DuplicateKey], diagnostics.Codes());
@@ -98,7 +98,7 @@ public sealed class SchemaLinterTests
             LocalizationFileFakeData.WithTrailingMarker("SchemaVersion: 1.0.0; Culture: he;"));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Equal(LintingSeverity.Warning, diagnostics.SoleSeverity());
@@ -113,7 +113,7 @@ public sealed class SchemaLinterTests
             LocalizationFileFakeData.WithMarker("SchemaVersion 1.0.0"));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Equal([LintingCodes.MalformedMetadata], diagnostics.Codes());
@@ -134,7 +134,7 @@ public sealed class SchemaLinterTests
             """);
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Equal([LintingCodes.MalformedMetadata, LintingCodes.DuplicateKey], diagnostics.Codes());
@@ -155,10 +155,10 @@ public sealed class SchemaLinterTests
             """);
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
-        Assert.Equal([LintingCodes.MarkerNotFirst, LintingCodes.MalformedMetadata, LintingCodes.DuplicateKey], diagnostics.Codes());
+        Assert.Equal([LintingCodes.MissingMarker, LintingCodes.InvalidEntryValue, LintingCodes.MarkerNotFirst, LintingCodes.DuplicateKey], diagnostics.Codes());
     }
 
     [Fact]
@@ -170,7 +170,7 @@ public sealed class SchemaLinterTests
             """{ "Today": "היום", "Today": "היום" }""");
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Equal([LintingCodes.MissingMarker], diagnostics.Codes());
@@ -185,7 +185,7 @@ public sealed class SchemaLinterTests
             LocalizationFileFakeData.WithMarker("SchemaVersion: 1.0.0;"));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Equal([LintingCodes.MissingRequiredField], diagnostics.Codes());
@@ -200,7 +200,7 @@ public sealed class SchemaLinterTests
             LocalizationFileFakeData.WithMarker("Culture: he; SchemaVersion: 1.0.0;"));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Equal([LintingCodes.RequiredFieldOutOfOrder], diagnostics.Codes());
@@ -215,7 +215,7 @@ public sealed class SchemaLinterTests
             LocalizationFileFakeData.WithMarker("Culture: he; SchemaVersion: 1.0.0;"));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Equal(LintingSeverity.Warning, diagnostics.SoleSeverity());
@@ -230,7 +230,7 @@ public sealed class SchemaLinterTests
             LocalizationFileFakeData.WithMarker("SchemaVersion: 1.1.0; Culture: he;"));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Equal([LintingCodes.SchemaVersionMismatch], diagnostics.Codes());
@@ -245,7 +245,7 @@ public sealed class SchemaLinterTests
             LocalizationFileFakeData.WithMarker("SchemaVersion: 1.1.0; Culture: he;"));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Equal(LintingSeverity.Warning, diagnostics.SoleSeverity());
@@ -260,7 +260,7 @@ public sealed class SchemaLinterTests
             LocalizationFileFakeData.WithMarker("SchemaVersion: 2.0.0; Culture: he;"));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Equal(LintingSeverity.Error, diagnostics.SoleSeverity());
@@ -275,7 +275,7 @@ public sealed class SchemaLinterTests
             LocalizationFileFakeData.WithMarker("SchemaVersion: 1.0.0; Culture: he; Translator: Dana;"));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Equal([LintingCodes.UnknownMetadataField], diagnostics.Codes());
@@ -293,7 +293,7 @@ public sealed class SchemaLinterTests
             LocalizationFileFakeData.WithMarker(marker));
 
         // Act
-        var diagnostic = Assert.Single(SchemaLinterTestFactory.Create().Lint(document, "he"));
+        var diagnostic = Assert.Single(SchemaLinterTestFactory.Create().Lint(document));
 
         // Assert
         Assert.True(diagnostic.IsUnrecognized);
@@ -308,7 +308,7 @@ public sealed class SchemaLinterTests
             LocalizationFileFakeData.WithMarker("SchemaVersion: 1.0.0; Culture: he; Translator: Dana;"));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Equal(LintingSeverity.Warning, diagnostics.SoleSeverity());
@@ -323,7 +323,7 @@ public sealed class SchemaLinterTests
             LocalizationFileFakeData.WithMarker("SchemaVersion: 1.0.0; Culture: he; Author: Dana; Revision: 3;"));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Empty(diagnostics);
@@ -338,7 +338,7 @@ public sealed class SchemaLinterTests
             LocalizationFileFakeData.WithMarker("SchemaVersion: 1.0.0; Culture: es;"));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Equal([LintingCodes.CultureMismatch], diagnostics.Codes());
@@ -353,7 +353,7 @@ public sealed class SchemaLinterTests
             LocalizationFileFakeData.WithMarker("SchemaVersion: 1.0.0; Culture: es;"));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Equal(LintingSeverity.Error, diagnostics.SoleSeverity());
@@ -368,7 +368,7 @@ public sealed class SchemaLinterTests
             LocalizationFileFakeData.WithMarker("SchemaVersion: 1.0.0; Culture: es;"));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Equal(2, diagnostics.Single().Line);
@@ -396,7 +396,7 @@ public sealed class SchemaLinterTests
             """{ "$localization": "SchemaVersion: 1.0.0; Culture: he;", "$fallback": { "Count": 5 } }""");
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Multiple(
@@ -413,7 +413,7 @@ public sealed class SchemaLinterTests
             """{ "$localization": "SchemaVersion: 1.0.0; Culture: he;", "$fallback": "en", "Count": 5 }""");
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.False(Assert.Single(diagnostics, diagnostic => diagnostic.Code == LintingCodes.InvalidEntryValue).IsUnrecognized);
@@ -428,7 +428,7 @@ public sealed class SchemaLinterTests
             LocalizationFileFakeData.WithMarker("SchemaVersion: 2.0.0; Culture: en;"));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Multiple(
@@ -445,7 +445,7 @@ public sealed class SchemaLinterTests
             """{ "$localization": "SchemaVersion: 2.0.0; Culture: he;", "Today": "ראשון", "Today": "אחרון" }""");
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.False(Assert.Single(diagnostics, diagnostic => diagnostic.Code == LintingCodes.DuplicateKey).IsUnrecognized);
@@ -460,7 +460,7 @@ public sealed class SchemaLinterTests
             LocalizationFileFakeData.WithMarker("SchemaVersion: 1.9.0; Culture: en;"));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.False(Assert.Single(diagnostics, diagnostic => diagnostic.Code == LintingCodes.CultureMismatch).IsUnrecognized);

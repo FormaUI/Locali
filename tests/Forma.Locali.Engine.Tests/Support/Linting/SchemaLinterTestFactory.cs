@@ -15,18 +15,13 @@ public static class SchemaLinterTestFactory
     public static IReadOnlyList<ILocalizationFileRuleChecker> Checkers()
         =>
         [
-            new RequiredFieldsChecker(),
             new RequiredFieldOrderChecker(),
             new UnknownFieldChecker(),
             new SchemaVersionChecker(),
-            new CultureMatchesChecker(),
             new LocalizedTextHolesChecker(),
             new LocalizedTextHoleShapeChecker(),
             new DuplicateKeyChecker(),
             new InconsistentLocalizationChecker(),
             new ReservedEntryOrderChecker(),
-            new ReservedKeyShapeChecker(),
-            new SharedEntryChecker(),
-            new EntryValueChecker(),
         ];
 }

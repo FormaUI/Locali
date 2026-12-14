@@ -24,20 +24,20 @@ public sealed class ReservedEntryOrderChecker : ILocalizationFileRuleChecker
         var sawUndefinedReservedName = false;
 
         // The top-level items in order, a section's entries standing for the section once.
-        foreach (var (name, offset) in GetTopLevelItems(context.Document))
+        foreach (var (name, position) in GetTopLevelItems(context.Document))
         {
             if (name == LocalizationSchema.SharedKey)
             {
                 var message = $"'{LocalizationSchema.SharedKey}' has to come before every entry and section, directly after '{LocalizationSchema.Marker}'.";
                 if (sawTopLevelItem)
                 {
-                    context.Report(Code, offset, message);
+                    context.Report(Code, position, message);
                 }
 
                 // A reserved entry the runtime does not define may be one another version defines to come first.
                 else if (sawUndefinedReservedName)
                 {
-                    context.ReportUnrecognized(Code, offset, message);
+                    context.ReportUnrecognized(Code, position, message);
                 }
             }
             else if (ReservedNames.IsUndefined(name))
@@ -51,7 +51,7 @@ public sealed class ReservedEntryOrderChecker : ILocalizationFileRuleChecker
         }
     }
 
-    private static IEnumerable<(string Name, int Offset)> GetTopLevelItems(LocalizationDocument document)
+    private static IEnumerable<(string Name, LocaleFilePosition Position)> GetTopLevelItems(LocalizationDocument document)
     {
         var lastSection = default(string);
         foreach (var entry in document.Entries)
@@ -59,7 +59,7 @@ public sealed class ReservedEntryOrderChecker : ILocalizationFileRuleChecker
             if (entry.IsTopLevel)
             {
                 lastSection = null;
-                yield return (entry.Name, entry.NameOffset);
+                yield return (entry.Name, entry.NamePosition);
             }
             else
             {
@@ -67,7 +67,7 @@ public sealed class ReservedEntryOrderChecker : ILocalizationFileRuleChecker
                 if (section != lastSection)
                 {
                     lastSection = section;
-                    yield return (section, entry.NameOffset);
+                    yield return (section, entry.NamePosition);
                 }
             }
         }

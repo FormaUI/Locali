@@ -11,7 +11,7 @@ public sealed class InconsistentLocalizationCheckerTests
             LocalizationFileFakeData.WithSections(("Widget", "Font Family", "גופן"), ("Gallery", "Font Family", "משפחת גופנים")));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Equal([LintingCodes.InconsistentLocalization], diagnostics.Codes());
@@ -26,7 +26,7 @@ public sealed class InconsistentLocalizationCheckerTests
             LocalizationFileFakeData.WithSections(("Widget", "Dismiss", "סגור"), ("Gallery", "Dismiss", "סגור")));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Empty(diagnostics);
@@ -41,7 +41,7 @@ public sealed class InconsistentLocalizationCheckerTests
             LocalizationFileFakeData.WithSections(("Widget", "Dismiss", "סגור"), ("Gallery", "Close", "סגירה")));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Empty(diagnostics);
@@ -56,7 +56,7 @@ public sealed class InconsistentLocalizationCheckerTests
             LocalizationFileFakeData.WithSections(("Widget", "Font Family", "גופן"), ("Gallery", "Font Family", "משפחת גופנים")));
 
         // Act
-        var diagnostic = Assert.Single(SchemaLinterTestFactory.Create().Lint(document, "he"));
+        var diagnostic = Assert.Single(SchemaLinterTestFactory.Create().Lint(document));
 
         // Assert
         Assert.Equal(4, diagnostic.Line);
@@ -71,7 +71,7 @@ public sealed class InconsistentLocalizationCheckerTests
             LocalizationFileFakeData.WithSections(("Widget", "Font Family", "גופן"), ("Gallery", "Font Family", "משפחת גופנים")));
 
         // Act
-        var diagnostic = Assert.Single(SchemaLinterTestFactory.Create().Lint(document, "he"));
+        var diagnostic = Assert.Single(SchemaLinterTestFactory.Create().Lint(document));
 
         // Assert
         Assert.Equal(
@@ -92,7 +92,7 @@ public sealed class InconsistentLocalizationCheckerTests
                 ("Editor", "Font Family", "סוג גופן")));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Equal([LintingCodes.InconsistentLocalization, LintingCodes.InconsistentLocalization], diagnostics.Codes());
@@ -112,7 +112,7 @@ public sealed class InconsistentLocalizationCheckerTests
         var document = LocalizationDocumentTestFactory.Read(LocalizationFileFakeData.HebrewName, content);
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Empty(diagnostics);
@@ -132,7 +132,7 @@ public sealed class InconsistentLocalizationCheckerTests
         var document = LocalizationDocumentTestFactory.Read(LocalizationFileFakeData.HebrewName, content);
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Equal([LintingCodes.InconsistentLocalization], diagnostics.Codes());
@@ -147,7 +147,7 @@ public sealed class InconsistentLocalizationCheckerTests
             LocalizationFileFakeData.WithSectionAndStray("Widget", "Dismiss", "סגור", "Dismiss", "בטל"));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Equal([LintingCodes.InconsistentLocalization], diagnostics.Codes());
@@ -167,7 +167,7 @@ public sealed class InconsistentLocalizationCheckerTests
         var document = LocalizationDocumentTestFactory.Read(LocalizationFileFakeData.HebrewName, content);
 
         // Act
-        var diagnostic = Assert.Single(SchemaLinterTestFactory.Create().Lint(document, "he"));
+        var diagnostic = Assert.Single(SchemaLinterTestFactory.Create().Lint(document));
 
         // Assert
         Assert.Equal(
@@ -189,7 +189,7 @@ public sealed class InconsistentLocalizationCheckerTests
         var document = LocalizationDocumentTestFactory.Read(LocalizationFileFakeData.HebrewName, content);
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Equal([LintingCodes.DuplicateKey], diagnostics.Codes());
@@ -204,7 +204,7 @@ public sealed class InconsistentLocalizationCheckerTests
             LocalizationFileFakeData.WithDuplicateKey("Dismiss"));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Equal([LintingCodes.DuplicateKey], diagnostics.Codes());
@@ -219,7 +219,7 @@ public sealed class InconsistentLocalizationCheckerTests
             LocalizationFileFakeData.WithSections(("Widget", "Dismiss", "סגור"), ("Gallery", "dismiss", "בטל")));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Empty(diagnostics);

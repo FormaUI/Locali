@@ -15,7 +15,7 @@ each CI run.
 | Feature | Stated in | State | Work that remains |
 | --- | --- | --- | --- |
 | Configuration rules, LOC0020 to LOC0099 | [Linting rules](linting-rules.md#linting-configuration-loc0020loc0099) | Implemented | None |
-| Locale file rules, LOC0100 to LOC0199 | [Linting rules](linting-rules.md#locale-files-loc0100loc0199) | Implemented | Reading files as the runtime does, as [below](#one-reader-of-the-format) |
+| Locale file rules, LOC0100 to LOC0199 | [Linting rules](linting-rules.md#locale-files-loc0100loc0199) | Implemented | Reading each file once for every rule, as [below](#one-reader-of-the-format) |
 | Callsite rules, LOC0200 to LOC0299 | [Linting rules](linting-rules.md#callsites-loc0200loc0299) | Implemented for C#, Visual Basic and Razor | F#, as [below](#f-callsites) |
 | Following a lookup to the type it reads | [How Callsites Are Found](../README.md#how-callsites-are-found) | Implemented | None |
 | Hints, in `.locali.json` and a library's `.locali-hints.json` | [How Callsites Are Found](../README.md#how-callsites-are-found) | Implemented | None |
@@ -27,13 +27,17 @@ each CI run.
 
 ### One reader of the format
 
-Locali reads a locale file for its file rules with a JSON reader of its own, held to what the runtime refuses. Its
-engine references Forma's localization core alone, and the tool carries the runtime's JSON backend.
-[D12](decisions.md#d12-one-reader-of-the-format-at-a-forma-release-locali-names) decided that Forma's parser reads for
-both and that a run loads each project's backend. A release is held to the Forma release it records, and a run lists
-each project's runtime. A version difference is a notice rather than an error, and a finding that rests on what
-Locali's runtime doesn't define, in a project on another version, is inconclusive. The [roadmap](roadmap.md) orders
-the rest.
+Locali inspects a locale file for its file rules through the runtime's own format, and reports what the format finds
+under the rule that names it. The project rules read each file again, through the runtime's read of the same parser.
+Its engine references Forma's localization core alone, and the tool carries the runtime's JSON backend, which reads
+every project's files. [D12](decisions.md#d12-one-reader-of-the-format-at-a-forma-release-locali-names) decided that a
+run reads each file once for every rule and loads each project's backend. A release is held to the Forma release it
+records, and a run lists each project's runtime. A version difference is a notice rather than an error, and a finding
+that rests on what Locali's runtime doesn't define, in a project on another version, is inconclusive. The
+[roadmap](roadmap.md) orders the rest.
+
+**Proposal:** measure in paired runs over Forma what handing the project rules the inspection saves, and take it only
+where it saves time; otherwise D12 holds the two reads to one parser rather than to one read.
 ### F# callsites
 
 Locali reads every language the runtime serves, as [D4](decisions.md#d4-locali-reads-every-language-the-runtime-serves)

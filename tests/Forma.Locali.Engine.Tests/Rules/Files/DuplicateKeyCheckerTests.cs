@@ -11,7 +11,7 @@ public sealed class DuplicateKeyCheckerTests
             LocalizationFileFakeData.WithDuplicateKey("Dismiss"));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Equal([LintingCodes.DuplicateKey], diagnostics.Codes());
@@ -26,7 +26,7 @@ public sealed class DuplicateKeyCheckerTests
             LocalizationFileFakeData.WithSections(("Widget", "Dismiss", "סגור"), ("Gallery", "Dismiss", "סגור")));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Empty(diagnostics);
@@ -41,7 +41,7 @@ public sealed class DuplicateKeyCheckerTests
             """{ "$localization": "SchemaVersion: 1.0.0; Culture: he;", "Widget": { "Dismiss": "ראשון", "Dismiss": "אחרון" } }""");
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Equal([LintingCodes.DuplicateKey], diagnostics.Codes());
@@ -56,7 +56,7 @@ public sealed class DuplicateKeyCheckerTests
             LocalizationFileFakeData.WithDuplicateKey("Dismiss"));
 
         // Act
-        var diagnostic = Assert.Single(SchemaLinterTestFactory.Create().Lint(document, "he"));
+        var diagnostic = Assert.Single(SchemaLinterTestFactory.Create().Lint(document));
 
         // Assert
         Assert.Equal(5, diagnostic.Line);
@@ -77,7 +77,7 @@ public sealed class DuplicateKeyCheckerTests
         var document = LocalizationDocumentTestFactory.Read(LocalizationFileFakeData.HebrewName, content);
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Equal([LintingCodes.DuplicateKey, LintingCodes.DuplicateKey], diagnostics.Codes());
@@ -92,7 +92,7 @@ public sealed class DuplicateKeyCheckerTests
             LocalizationFileFakeData.Valid);
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Empty(diagnostics);
@@ -112,7 +112,7 @@ public sealed class DuplicateKeyCheckerTests
         var document = LocalizationDocumentTestFactory.Read(LocalizationFileFakeData.HebrewName, content);
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Empty(diagnostics);

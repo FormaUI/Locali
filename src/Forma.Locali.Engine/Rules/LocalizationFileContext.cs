@@ -10,13 +10,11 @@ using Forma.Locali.Documents;
 /// <param name="marker">The metadata entry, already found.</param>
 /// <param name="metadata">The metadata fields, already parsed, or null where the entry does not parse.</param>
 /// <param name="metadataText">The metadata entry's text, which the parsed spans point into, or null where the entry does not parse.</param>
-/// <param name="expectedCulture">The culture the file's own name gives it, or null when its name carries none.</param>
 public sealed class LocalizationFileContext(
     LocalizationDocument document,
     LocalizationEntry marker,
     LocaleFieldResult? metadata,
-    string? metadataText,
-    string? expectedCulture)
+    string? metadataText)
 {
     private readonly List<LintingDiagnostic> _reported = [];
 
@@ -32,18 +30,21 @@ public sealed class LocalizationFileContext(
     /// <summary>The metadata entry's text, which the parsed spans point into, or null where the entry does not parse.</summary>
     public string? MetadataText { get; } = metadata is not null && metadataText is null ? throw new ArgumentNullException(nameof(metadataText)) : metadataText;
 
-    /// <summary>The culture the file's own name gives it, or null when its name carries none.</summary>
-    public string? ExpectedCulture { get; } = expectedCulture;
-
     /// <summary>Everything the rules reported.</summary>
     public IReadOnlyList<LintingDiagnostic> Reported
         => _reported;
 
-    /// <summary>Whether the metadata declares a schema of a major this build does not define, or a version that does not read as one.</summary>
+    /// <summary>Whether the metadata declares a schema version, three numbers, of a major this build does not define.</summary>
     /// <exception cref="InvalidOperationException">The metadata entry does not parse.</exception>
     public bool DeclaresAnotherSchemaMajor
-        => Field(LocalizationSchema.SchemaVersionField) is { } written
-            && !(Version.TryParse(written, out var schema) && schema.Major == LocalizationSchema.SupportedMajor);
+        => ReadSchemaVersion() is { } schema && schema.Major != LocalizationSchema.SupportedMajor;
+
+    /// <summary>The schema version the metadata declares, or null where it declares none or one that is not three numbers.</summary>
+    /// <exception cref="InvalidOperationException">The metadata entry does not parse.</exception>
+    public Version? ReadSchemaVersion()
+        => Field(LocalizationSchema.SchemaVersionField) is { } written && Version.TryParse(written, out var schema) && schema.Build >= 0 && schema.Revision < 0
+            ? schema
+            : null;
 
     /// <summary>The value a metadata field carries, or null when it declares none.</summary>
     /// <param name="name">The field to read.</param>
@@ -78,52 +79,52 @@ public sealed class LocalizationFileContext(
     /// <param name="code">The rule reporting.</param>
     /// <param name="message">What is wrong, in a sentence.</param>
     public void Report(LintingCode code, string message)
-        => Report(code, Marker.ValueOffset, message);
+        => Report(code, Marker.ValuePosition, message);
 
-    /// <summary>Reports against a byte offset in the file.</summary>
+    /// <summary>Reports against a place in the file.</summary>
     /// <param name="code">The rule reporting.</param>
-    /// <param name="offset">Where in the file the diagnostic belongs.</param>
+    /// <param name="position">Where in the file the diagnostic belongs.</param>
     /// <param name="message">What is wrong, in a sentence.</param>
-    public void Report(LintingCode code, int offset, string message)
+    public void Report(LintingCode code, LocaleFilePosition position, string message)
     {
         ArgumentNullException.ThrowIfNull(code);
 
-        _reported.Add(Document.Diagnose(offset, code, message, code.DefaultSeverity));
+        _reported.Add(Document.Diagnose(position, code, message, code.DefaultSeverity));
     }
 
-    /// <summary>Reports against a byte offset, overriding the rule's usual severity.</summary>
+    /// <summary>Reports against a place in the file, overriding the rule's usual severity.</summary>
     /// <param name="code">The rule reporting.</param>
-    /// <param name="offset">Where in the file the diagnostic belongs.</param>
+    /// <param name="position">Where in the file the diagnostic belongs.</param>
     /// <param name="message">What is wrong, in a sentence.</param>
     /// <param name="severity">How much this particular finding matters.</param>
-    public void Report(LintingCode code, int offset, string message, LintingSeverity severity)
+    public void Report(LintingCode code, LocaleFilePosition position, string message, LintingSeverity severity)
     {
         ArgumentNullException.ThrowIfNull(code);
 
-        _reported.Add(Document.Diagnose(offset, code, message, severity));
+        _reported.Add(Document.Diagnose(position, code, message, severity));
     }
 
-    /// <summary>Reports, against a byte offset, a construct the runtime Locali targets does not define, which a runtime of another version may.</summary>
+    /// <summary>Reports, against a place in the file, a construct the runtime Locali targets does not define, which a runtime of another version may.</summary>
     /// <param name="code">The rule reporting.</param>
-    /// <param name="offset">Where in the file the construct sits.</param>
+    /// <param name="position">Where in the file the construct sits.</param>
     /// <param name="message">What is wrong, in a sentence.</param>
-    public void ReportUnrecognized(LintingCode code, int offset, string message)
+    public void ReportUnrecognized(LintingCode code, LocaleFilePosition position, string message)
     {
         ArgumentNullException.ThrowIfNull(code);
 
-        ReportUnrecognized(code, offset, message, code.DefaultSeverity);
+        ReportUnrecognized(code, position, message, code.DefaultSeverity);
     }
 
-    /// <summary>Reports, against a byte offset, a construct the runtime Locali targets does not define, overriding the rule's usual severity.</summary>
+    /// <summary>Reports, against a place in the file, a construct the runtime Locali targets does not define, overriding the rule's usual severity.</summary>
     /// <param name="code">The rule reporting.</param>
-    /// <param name="offset">Where in the file the construct sits.</param>
+    /// <param name="position">Where in the file the construct sits.</param>
     /// <param name="message">What is wrong, in a sentence.</param>
     /// <param name="severity">How much this particular finding matters.</param>
-    public void ReportUnrecognized(LintingCode code, int offset, string message, LintingSeverity severity)
+    public void ReportUnrecognized(LintingCode code, LocaleFilePosition position, string message, LintingSeverity severity)
     {
         ArgumentNullException.ThrowIfNull(code);
 
-        _reported.Add(Document.Diagnose(offset, code, message, severity) with { IsUnrecognized = true });
+        _reported.Add(Document.Diagnose(position, code, message, severity) with { IsUnrecognized = true });
     }
 
     private (LocaleFieldResult Metadata, string Text) ReadMetadata()

@@ -26,15 +26,17 @@ A finding is inconclusive where it rests on:
 
 - a key of the runtime's config file the runtime doesn't read, or a path token it doesn't know,
   under LOC0022;
-- a `SchemaVersion` other than the one Locali's runtime defines, under LOC0106;
+- a `SchemaVersion` of three numbers other than the one Locali's runtime defines, under LOC0106;
 - a metadata field the schema doesn't define, under LOC0107;
 - a `$shared` that follows only reserved entries Locali's runtime doesn't define, under LOC0114;
 - a reserved entry or section Locali's runtime doesn't define, under LOC0115;
-- an expression's keyword or field Locali's runtime doesn't define, under LOC0203.
+- an expression's keyword or field Locali's runtime doesn't define, under LOC0203;
+- a finding of a file's format that no rule names, where the format says it rests on a construct
+  the runtime doesn't define or supports at another value, under LOC0126.
 
 A finding at a reserved entry or section Locali's runtime doesn't define, or beneath one, depends
-on it, and so does every finding in a file whose schema is of another major. A duplicate key,
-LOC0111, holds whatever the version. A project rule's finding may depend on any of the project's
+on it, and so does every finding in a file whose schema is of another major. JSON that stops
+parsing, under LOC0100, and a duplicate key, LOC0111, hold whatever the version. A project rule's finding may depend on any of the project's
 files and lookups, so it's inconclusive wherever they hold one of these constructs, except
 LOC0030, which is about the version itself.
 
@@ -417,10 +419,18 @@ repeating it is that culture again rather than part of the name. A locale file o
 `$localization` entries at the top level, the runtime reads the last, so the rules on the
 metadata check that one, and LOC0111 reports the repeat.
 
+A locale file is read through the runtime's own format, the parser the runtime reads it with,
+under the culture its name gives it. What the runtime refuses a file for is what its format
+finds, so a rule that reports a refusal reports exactly the format's finding, where the format
+places it: LOC0100, LOC0101, LOC0103, LOC0104, LOC0106 for another major or a version that is
+not three numbers, LOC0108, LOC0115, LOC0116 and LOC0125, and LOC0126 for a finding no rule
+names. The rest report what the runtime reads past.
+
 ### LOC0100 — Not readable JSON
 
 **Reports.** A file carrying `$localization`, or named as a locale file, that is not readable
-JSON, or that writes anything but a comment after its object.
+JSON, whose value is not an object, or that writes anything but a comment after its object: at
+the place parsing stops, or at the value after the object.
 
 **Why it matters.** The runtime refuses the file, and every type it would have localized falls
 back to the source text.
@@ -431,7 +441,8 @@ as the runtime's own reader accepts them.
 ### LOC0101 — No metadata entry
 
 **Reports.** A file named as a locale file, in a folder of locale files or with a file name
-ending in a culture, that carries no `$localization` entry.
+ending in a culture, that carries no `$localization` entry, or whose last `$localization` entry
+at the top level is given a value that is not text.
 
 **Why it matters.** The entry is what marks a file as a locale file; without it the build embeds
 the file in no assembly, a pack included, and the runtime reads nothing from it beside the
@@ -478,16 +489,17 @@ fields wait for them to parse, and the rules on the file's entries still run.
 
 ### LOC0106 — A schema this build does not define
 
-**Reports.** A `SchemaVersion` other than this build's: an error where its major differs, and a
-warning where only its minor or patch does.
+**Reports.** A `SchemaVersion` other than this build's: an error where its major differs or it
+is not three numbers separated by dots, and a warning where only its minor or patch does.
 
-**Why it matters.** The runtime refuses a differing major. A differing minor is accepted in
-either direction, and patch is ignored.
+**Why it matters.** The runtime refuses a differing major, and a version it can't read as three
+numbers. A differing minor is accepted in either direction, and patch is ignored.
 
 **What fixes it.** Write the file for the schema this build defines.
 
-**Silent where.** In a project on another version of the runtime, the finding is inconclusive,
-as [Projects on another version of the runtime](#projects-on-another-version-of-the-runtime) sets
+**Silent where.** In a project on another version of the runtime, a version of three numbers is
+inconclusive, as
+[Projects on another version of the runtime](#projects-on-another-version-of-the-runtime) sets
 out, since that version may define the schema.
 
 ### LOC0107 — An unknown metadata field
@@ -621,8 +633,8 @@ out, since that version may define the entry.
 
 ### LOC0116 — A malformed `$shared` entry
 
-**Reports.** A `$shared` that is not an object, or that nests a section, empty or not, or
-another `$shared`.
+**Reports.** A `$shared` that is not an object, at its value, or that nests a section, empty or
+not, or another `$shared`, once at its name, naming the first section it nests.
 
 **Why it matters.** The runtime refuses the file. `$shared` holds entries alone, which every
 type reached through its node gets unless a section of its own says otherwise.
@@ -786,8 +798,26 @@ back to the source text.
 **What fixes it.** Write the value as text, `"42"` rather than `42`, or as `null` to render the
 source text.
 
-**Silent where.** The entry is `$localization` at the top level, `$shared`, or a key shaped like
-a reserved entry the runtime does not define, which LOC0103, LOC0116 and LOC0115 report.
+**Silent where.** The entry is `$shared`, which LOC0116 reports. A `$localization` at the top level
+given such a value is LOC0101 as well, and a key shaped like a reserved entry the runtime does
+not define is LOC0115 as well.
+
+### LOC0126 — A finding no rule names
+
+**Reports.** Something a file's format finds wrong with it that no rule of this release of Locali
+names, in the format's own words: an error where the runtime refuses the file for it, and a
+warning where the runtime reads the file regardless.
+
+**Why it matters.** A format another release of Forma ships may find what this release of Locali
+has no rule for. Where the runtime refuses the file, every type it would have localized falls
+back to the source text.
+
+**What fixes it.** What the format's message says.
+
+**Silent where.** In a project on another version of the runtime, a finding the format says rests
+on a construct the runtime doesn't define, or supports at another value, is inconclusive, as
+[Projects on another version of the runtime](#projects-on-another-version-of-the-runtime) sets
+out.
 
 ## Callsites (LOC0200–LOC0299)
 

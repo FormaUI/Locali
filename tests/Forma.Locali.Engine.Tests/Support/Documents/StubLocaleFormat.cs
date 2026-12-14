@@ -3,7 +3,7 @@ namespace Forma.Locali.Tests.Support.Documents;
 using Forma.Framework.Localization.Files;
 using Forma.Locali.Documents;
 
-/// <summary>A locale format known only by its extension, which reads no file, so a test can tell which files a run takes for locale files.</summary>
+/// <summary>A locale format known only by its extension, which reads no file and inspects none, so a test can tell which files a run takes for locale files.</summary>
 /// <param name="extension">The extension the format's files carry, with its leading dot.</param>
 public sealed class StubLocaleFormat(string extension) : ILocaleFormat, ILocaleFileFormat
 {
@@ -19,11 +19,10 @@ public sealed class StubLocaleFormat(string extension) : ILocaleFormat, ILocaleF
         => throw new LocaleFileException($"'{fileName}' is not read by a stub format.");
 
     /// <inheritdoc />
-    public bool TryRead(string path, byte[] content, out LocalizationDocument? document, out string? error)
+    public LocalizationDocument Inspect(string path, byte[] content, string? culture)
     {
-        document = null;
-        error = "a stub format reads no file";
+        var refusal = new LocaleFileFinding("Stub.Unread", LocaleFileFindingKind.Unreadable, RefusesFile: true, $"'{Path.GetFileName(path)}' is not read by a stub format.", default);
 
-        return false;
+        return new LocalizationDocument(path, culture, new LocaleFileInspection([], [refusal], IsComplete: false, LocaleFileAcceptance.Refused, File: null));
     }
 }

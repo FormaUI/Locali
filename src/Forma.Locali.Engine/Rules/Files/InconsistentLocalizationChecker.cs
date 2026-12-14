@@ -68,7 +68,7 @@ public sealed class InconsistentLocalizationChecker : ILocalizationFileRuleCheck
 
             context.Report(
                 Code,
-                entry.NameOffset,
+                entry.NamePosition,
                 $"The key '{entry.Name}' has the text '{text}' here and '{referenceText}' {Place(reference)}, so the same source text reads two ways at run time.");
         }
     }

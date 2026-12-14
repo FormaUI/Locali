@@ -49,7 +49,7 @@ public sealed class LocalizedTextHolesChecker : ILocalizationFileRuleChecker
             {
                 context.Report(
                     Code,
-                    entry.ValueOffset,
+                    entry.ValuePosition,
                     $"The text of '{entry.Name}' fills '{hole}', which the key does not name, so it renders as written.");
             }
         }

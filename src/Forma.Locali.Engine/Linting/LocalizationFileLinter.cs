@@ -8,9 +8,9 @@ using Forma.Locali.Configuration;
 using Forma.Locali.Diagnostics;
 using Forma.Locali.Documents;
 
-/// <summary>Reads a file and runs the schema rules over it, or holds a <c>.locale.json</c> among the files to the runtime's own rule.</summary>
-/// <param name="schema">Runs the rules once the file is readable.</param>
-/// <param name="localeFormat">Reads the file into its entries.</param>
+/// <summary>Inspects a file and runs the schema rules over it, or holds a <c>.locale.json</c> among the files to the runtime's own rule.</summary>
+/// <param name="schema">Runs the rules over the inspected file.</param>
+/// <param name="localeFormat">Inspects the file through the runtime's own parser.</param>
 public sealed class LocalizationFileLinter(ISchemaLinter schema, ILocaleFormat localeFormat) : ILocalizationFileLinter
 {
     private static readonly byte[] MarkerUtf8 = Encoding.UTF8.GetBytes(LocalizationSchema.Marker);
@@ -50,19 +50,14 @@ public sealed class LocalizationFileLinter(ISchemaLinter schema, ILocaleFormat l
         // Without the marker, a file claims to be a locale file by sitting in a folder of locale files, or by a file name ending in a culture.
         var isNamedAsLocaleFile = fileName is { IsInLocalesDir: true } || LocalizationFileName.Read(Path.GetFileName(filePath), extension, LocaleConfig.DefaultLocalesDir) is not null;
 
-        if (!_localeFormat.TryRead(filePath, content, out var document, out var error))
-        {
-            return HasMarker(content) || isNamedAsLocaleFile
-                ? [Unreadable(filePath, error ?? "the file is not readable JSON")]
-                : [];
-        }
+        var document = _localeFormat.Inspect(filePath, content, fileName?.Culture);
 
-        if (!document!.Entries.Any(static entry => entry.IsTopLevel && entry.Name == LocalizationSchema.Marker) && !isNamedAsLocaleFile)
-        {
-            return [];
-        }
+        // A file whose members the format read carries the marker at its top level; one it read none of, anywhere in its text.
+        var carriesMarker = document.Inspection is { IsComplete: true, Members.Count: > 0 }
+            ? document.Entries.Any(static entry => entry.IsTopLevel && entry.Name == LocalizationSchema.Marker)
+            : HasMarker(content);
 
-        return _schema.Lint(document, fileName?.Culture);
+        return carriesMarker || isNamedAsLocaleFile ? _schema.Lint(document) : [];
     }
 
     // The runtime refuses a config file it cannot read and passes over a key it does not know; both are reported here.

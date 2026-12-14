@@ -11,7 +11,7 @@ public sealed class ReservedEntryOrderCheckerTests
         var document = LocalizationDocumentTestFactory.Read(LocalizationFileFakeData.HebrewName, LocalizationFileFakeData.WithReservedOrder(order));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.DoesNotContain(LintingCodes.ReservedEntryOutOfOrder, diagnostics.Codes());
@@ -24,7 +24,7 @@ public sealed class ReservedEntryOrderCheckerTests
         var document = LocalizationDocumentTestFactory.Read(LocalizationFileFakeData.HebrewName, LocalizationFileFakeData.WithReservedOrder("$localization", "$fallback", "$shared", "Widget"));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.True(Assert.Single(diagnostics, diagnostic => diagnostic.Code == LintingCodes.ReservedEntryOutOfOrder).IsUnrecognized);
@@ -37,7 +37,7 @@ public sealed class ReservedEntryOrderCheckerTests
         var document = LocalizationDocumentTestFactory.Read(LocalizationFileFakeData.HebrewName, LocalizationFileFakeData.WithReservedOrder("$localization", "$fallback", "Widget", "$shared"));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.False(Assert.Single(diagnostics, diagnostic => diagnostic.Code == LintingCodes.ReservedEntryOutOfOrder).IsUnrecognized);
@@ -51,7 +51,7 @@ public sealed class ReservedEntryOrderCheckerTests
         var document = LocalizationDocumentTestFactory.Read(LocalizationFileFakeData.HebrewName, LocalizationFileFakeData.WithReservedOrder(order));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Contains(LintingCodes.ReservedEntryOutOfOrder, diagnostics.Codes());

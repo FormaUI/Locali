@@ -45,6 +45,7 @@ public static class LintingCodes
             SecondCultureInName,
             CultureOutsideSatellite,
             InvalidEntryValue,
+            UnknownFormatFinding,
             UnsuppliedPluralArgument,
             ValueCountMismatch,
             SoleArgumentExpected,
@@ -133,11 +134,11 @@ public static class LintingCodes
         LintingSeverity.Error,
         "A project takes a package of Forma's localization runtime at a version other than the one Locali targets, so Locali reads its files and lookups as a runtime the project does not run.");
 
-    /// <summary>The file is not readable JSON.</summary>
+    /// <summary>The file is not one readable JSON object.</summary>
     public static LintingCode InvalidJson { get; } = new(
         "LOC0100",
         LintingSeverity.Error,
-        "A file that claims to be a locale file is not readable JSON.");
+        "A file that claims to be a locale file is not one readable JSON object, so the file does not load.");
 
     /// <summary>The file carries no metadata entry.</summary>
     public static LintingCode MissingMarker { get; } = new(
@@ -173,7 +174,7 @@ public static class LintingCodes
     public static LintingCode SchemaVersionMismatch { get; } = new(
         "LOC0106",
         LintingSeverity.Error,
-        "A file is written for a schema this build does not define.");
+        "A file is written for a schema this build does not define, or declares a version that is not three numbers.");
 
     /// <summary>The metadata entry declares a field the schema does not define.</summary>
     public static LintingCode UnknownMetadataField { get; } = new(
@@ -282,6 +283,12 @@ public static class LintingCodes
         "LOC0125",
         LintingSeverity.Error,
         "An entry is given a value that is neither text nor null, so the file does not load.");
+
+    /// <summary>The file's format finds something wrong with it that no rule of this release names.</summary>
+    public static LintingCode UnknownFormatFinding { get; } = new(
+        "LOC0126",
+        LintingSeverity.Error,
+        "A file's format finds something wrong with it that this release of Locali has no rule for: an error where the runtime refuses the file for it, a warning where the runtime reads the file regardless.");
 
     /// <summary>A plural expression names an argument the lookup never supplies.</summary>
     public static LintingCode UnsuppliedPluralArgument { get; } = new(

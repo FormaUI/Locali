@@ -11,7 +11,7 @@ public sealed class LocalizedTextHolesCheckerTests
             LocalizationFileFakeData.WithLocalizationEntry("Stored {stored} of {total}.", "מתוך {total} נשמרו {totl}."));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Equal([LintingCodes.UnknownLocalizedTextHole], diagnostics.Codes());
@@ -26,7 +26,7 @@ public sealed class LocalizedTextHolesCheckerTests
             LocalizationFileFakeData.WithLocalizationEntry("Stored {stored} of {total}.", "מתוך {total} נשמרו {stored}."));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Empty(diagnostics);
@@ -41,7 +41,7 @@ public sealed class LocalizedTextHolesCheckerTests
             LocalizationFileFakeData.WithLocalizationEntry("Stored {stored} of {total}.", "נשמרו {stored}."));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Empty(diagnostics);
@@ -56,7 +56,7 @@ public sealed class LocalizedTextHolesCheckerTests
             LocalizationFileFakeData.WithNullLocalizationEntry("Stored {stored} of {total}."));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Empty(diagnostics);
@@ -71,7 +71,7 @@ public sealed class LocalizedTextHolesCheckerTests
             LocalizationFileFakeData.WithBracedMarker);
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Empty(diagnostics);
@@ -88,7 +88,7 @@ public sealed class LocalizedTextHolesCheckerTests
                 "[$ [selected] plural; one: נבחר אחד; other: # נבחרו; $]"));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Empty(diagnostics);
@@ -105,7 +105,7 @@ public sealed class LocalizedTextHolesCheckerTests
                 "[$ [selectd] plural; one: נבחר אחד; other: # נבחרו; $]"));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Equal([LintingCodes.UnknownLocalizedTextHole], diagnostics.Codes());
@@ -122,7 +122,7 @@ public sealed class LocalizedTextHolesCheckerTests
                 "{count} קבצים"));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Empty(diagnostics);
@@ -137,7 +137,7 @@ public sealed class LocalizedTextHolesCheckerTests
             LocalizationFileFakeData.WithLocalizationEntry("Stored {stored}.", "{totl} נשמרו {totl}."));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Equal([LintingCodes.UnknownLocalizedTextHole], diagnostics.Codes());
@@ -152,7 +152,7 @@ public sealed class LocalizedTextHolesCheckerTests
             LocalizationFileFakeData.WithLocalizationEntry("Use {{curly}} braces.", "השתמשו בסוגריים {{מסולסלים}}."));
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
         Assert.Empty(diagnostics);
@@ -167,7 +167,7 @@ public sealed class LocalizedTextHolesCheckerTests
             LocalizationFileFakeData.WithLocalizationEntry("Stored {stored} of {total}.", "נשמרו {totl}."));
 
         // Act
-        var diagnostic = SchemaLinterTestFactory.Create().Lint(document, "he").Single();
+        var diagnostic = SchemaLinterTestFactory.Create().Lint(document).Single();
 
         // Assert
         Assert.Equal(4, diagnostic.Line);

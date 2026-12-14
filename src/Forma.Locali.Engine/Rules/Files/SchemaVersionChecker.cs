@@ -3,7 +3,7 @@ namespace Forma.Locali.Rules.Files;
 using Forma.Framework.Localization.Files;
 using Forma.Locali.Diagnostics;
 
-/// <summary>Checks that the file declares the schema this build defines.</summary>
+/// <summary>Checks that a file of the schema major this build defines declares the very version it defines, since the runtime reads another minor or patch as its own.</summary>
 public sealed class SchemaVersionChecker : ILocalizationFileRuleChecker
 {
     /// <inheritdoc />
@@ -19,19 +19,19 @@ public sealed class SchemaVersionChecker : ILocalizationFileRuleChecker
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        if (context.Field(LocalizationSchema.SchemaVersionField) is not { } written
+        // The runtime refuses another major, or a version that is not three numbers, and the file's format reports that.
+        if (context.ReadSchemaVersion() is not { } schema
+            || schema.Major != LocalizationSchema.SupportedMajor
+            || context.Field(LocalizationSchema.SchemaVersionField) is not { } written
             || string.Equals(written, LocalizationSchema.CurrentVersion, StringComparison.Ordinal))
         {
             return;
         }
 
-        // The runtime rejects only a differing major; a differing minor or patch still loads.
-        var severity = context.DeclaresAnotherSchemaMajor ? LintingSeverity.Error : LintingSeverity.Warning;
-
         context.ReportUnrecognized(
             Code,
-            context.Marker.ValueOffset,
+            context.Marker.ValuePosition,
             $"The file declares schema {written}; this build defines {LocalizationSchema.CurrentVersion}.",
-            severity);
+            LintingSeverity.Warning);
     }
 }

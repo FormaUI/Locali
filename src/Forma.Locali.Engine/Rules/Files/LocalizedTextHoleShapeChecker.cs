@@ -30,7 +30,7 @@ public sealed class LocalizedTextHoleShapeChecker : ILocalizationFileRuleChecker
             {
                 context.Report(
                     Code,
-                    entry.ValueOffset,
+                    entry.ValuePosition,
                     $"The text of '{entry.Name}' writes '{{{suspect}}}', which is not a name a value can be read by, so it renders as written.");
             }
         }
