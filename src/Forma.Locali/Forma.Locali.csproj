@@ -45,4 +45,10 @@
         <ProjectReference Include="..\Forma.Locali.Engine\Forma.Locali.Engine.csproj" />
     </ItemGroup>
 
+    <!-- JSON is the format the tool carries built in, read by the runtime's own backend. -->
+    <ItemGroup>
+        <ProjectReference Include="..\..\..\formaui-net\src\Framework\Forma.Framework.Localization\Forma.Framework.Localization.csproj" />
+        <ProjectReference Include="..\..\..\formaui-net\src\Framework\Forma.Framework.Localization.Json\Forma.Framework.Localization.Json.csproj" />
+    </ItemGroup>
+
 </Project>

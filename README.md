@@ -352,8 +352,10 @@ under 100, a file rule in the 100s, and a callsite rule in the 200s.
 ### Layout
 
 The engine, `src/Forma.Locali.Engine`, holds everything a run does and registers it through
-`AddLocaliEngine`; the tool, `src/Forma.Locali`, is the `locali` command around it. Both have the
-root namespace `Forma.Locali`, so a folder's namespace is the same in either project.
+`AddLocaliEngine`, referencing Forma's localization core alone. The tool, `src/Forma.Locali`, is
+the `locali` command around it, and carries JSON, the format built in, as the runtime's own JSON
+backend. Both have the root namespace `Forma.Locali`, so a folder's namespace is the same in
+either project.
 
 | Project | Folder | Holds |
 |---------|--------|-------|

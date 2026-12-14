@@ -1,5 +1,7 @@
 namespace Forma.Locali;
 
+using Forma.Framework.Localization.Files;
+using Forma.Framework.Localization.Json;
 using Forma.Locali.Cli;
 using Forma.Locali.Configuration;
 using Forma.Locali.Projects;
@@ -79,6 +81,9 @@ internal static class Program
         // One instance for the whole run, so a glob's usage tracked while excluding files is the same
         // tracking read back while deciding what a file's own configuration leaves out.
         builder.Services.AddSingleton<ILintingConfiguration>(_ => new LintingConfiguration(options.Path, options.Excludes));
+
+        // JSON is the format built in, read by the runtime's own backend.
+        builder.Services.AddSingleton<ILocaleFileFormat, JsonLocaleFileFormat>();
         builder.Services.AddLocaliEngine();
 
         builder.Services.AddSingleton<IDiagnosticReporter>(_ => new ConsoleDiagnosticReporter(Console.Out));

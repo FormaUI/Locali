@@ -13,7 +13,7 @@ public sealed class JsonLocaleFormatTests
         var content = Encoding.UTF8.GetBytes(LocalizationFileFakeData.WithSections(("Widget", "Today", "היום"), ("Bars.Toolbar", "Bold", "מודגש")));
 
         // Act
-        var read = new JsonLocaleFormat().TryRead("Scratch.he.json", content, out var document, out _);
+        var read = LocaleFormatTestFactory.Json.TryRead("Scratch.he.json", content, out var document, out _);
 
         // Assert
         Assert.True(read);
@@ -29,7 +29,7 @@ public sealed class JsonLocaleFormatTests
         var content = Encoding.UTF8.GetBytes("""{ "$localization": "SchemaVersion: 1.0.0; Culture: he;", "Bars": { "Toolbar": { "Bold": "מודגש" } } }""");
 
         // Act
-        new JsonLocaleFormat().TryRead("Scratch.he.json", content, out var document, out _);
+        LocaleFormatTestFactory.Json.TryRead("Scratch.he.json", content, out var document, out _);
 
         // Assert
         var entry = Assert.Single(document!.Entries, entry => !entry.IsTopLevel);
@@ -47,7 +47,7 @@ public sealed class JsonLocaleFormatTests
         var content = Encoding.UTF8.GetBytes("""{ "$localization": "SchemaVersion: 1.0.0; Culture: he;", "Bars": { "Toolbar": { "Bold": "מודגש" } }, "Empty": {} }""");
 
         // Act
-        new JsonLocaleFormat().TryRead("Scratch.he.json", content, out var document, out _);
+        LocaleFormatTestFactory.Json.TryRead("Scratch.he.json", content, out var document, out _);
 
         // Assert
         Assert.Equal(
@@ -62,7 +62,7 @@ public sealed class JsonLocaleFormatTests
         var content = Encoding.UTF8.GetBytes(LocalizationFileFakeData.WithSections(("Widget", "Today", "היום"), ("Gallery", "Bold", "מודגש")));
 
         // Act
-        new JsonLocaleFormat().TryRead("Scratch.he.json", content, out var document, out _);
+        LocaleFormatTestFactory.Json.TryRead("Scratch.he.json", content, out var document, out _);
 
         // Assert
         Assert.Equal([0, 1, 2], document!.Entries.Select(entry => entry.PropertyIndex));
@@ -82,7 +82,7 @@ public sealed class JsonLocaleFormatTests
             """);
 
         // Act
-        var read = new JsonLocaleFormat().TryRead("Scratch.he.json", content, out var document, out _);
+        var read = LocaleFormatTestFactory.Json.TryRead("Scratch.he.json", content, out var document, out _);
 
         // Assert
         Assert.True(read);
@@ -96,7 +96,7 @@ public sealed class JsonLocaleFormatTests
         var content = Encoding.UTF8.GetBytes("""{ "$localization": "SchemaVersion: 1.0.0; Culture: he;", "Today": "היום", }""");
 
         // Act
-        var read = new JsonLocaleFormat().TryRead("Scratch.he.json", content, out var document, out _);
+        var read = LocaleFormatTestFactory.Json.TryRead("Scratch.he.json", content, out var document, out _);
 
         // Assert
         Assert.True(read);
@@ -113,7 +113,7 @@ public sealed class JsonLocaleFormatTests
         var content = Encoding.UTF8.GetBytes($$"""{ "$localization": "SchemaVersion: 1.0.0; Culture: he;", "Today": "היום" } {{after}}""");
 
         // Act
-        var read = new JsonLocaleFormat().TryRead("Scratch.he.json", content, out var document, out var error);
+        var read = LocaleFormatTestFactory.Json.TryRead("Scratch.he.json", content, out var document, out var error);
 
         // Assert
         Assert.Multiple(
@@ -129,7 +129,7 @@ public sealed class JsonLocaleFormatTests
         var content = Encoding.UTF8.GetBytes("""{ "$localization": "SchemaVersion: 1.0.0; Culture: he;", "Today": "היום" } // the end""");
 
         // Act
-        var read = new JsonLocaleFormat().TryRead("Scratch.he.json", content, out _, out _);
+        var read = LocaleFormatTestFactory.Json.TryRead("Scratch.he.json", content, out _, out _);
 
         // Assert
         Assert.True(read);
@@ -142,7 +142,7 @@ public sealed class JsonLocaleFormatTests
         var content = Encoding.UTF8.GetBytes(LocalizationFileFakeData.Valid);
 
         // Act
-        new JsonLocaleFormat().TryRead("Scratch.he.json", content, out var document, out _);
+        LocaleFormatTestFactory.Json.TryRead("Scratch.he.json", content, out var document, out _);
 
         // Assert
         Assert.True(document!.Entries[0].IsTopLevel);
@@ -155,7 +155,7 @@ public sealed class JsonLocaleFormatTests
         var content = Encoding.UTF8.GetBytes("""{ "$localization": "SchemaVersion: 1.0.0; Culture: he;", "Widget": { "list": ["first", "second"], "mixed": ["first", 1], "next": "x" } }""");
 
         // Act
-        new JsonLocaleFormat().TryRead("Scratch.he.json", content, out var document, out _);
+        LocaleFormatTestFactory.Json.TryRead("Scratch.he.json", content, out var document, out _);
 
         // Assert
         var entries = document!.Entries.Where(entry => entry.Section == "Widget").ToList();
@@ -165,5 +165,25 @@ public sealed class JsonLocaleFormatTests
             () => Assert.False(entries[0].IsText),
             () => Assert.Null(entries[1].Items),
             () => Assert.Equal(("next", "x"), (entries[2].Name, entries[2].Value)));
+    }
+
+    [Fact]
+    public void Should_take_the_runtimes_reader_for_json_files()
+    {
+        // Arrange
+        var runtimeFormat = new StubLocaleFormat(".JSON");
+
+        // Act
+        var format = new JsonLocaleFormat(runtimeFormat);
+
+        // Assert
+        Assert.Same(runtimeFormat, format.RuntimeFormat);
+    }
+
+    [Fact]
+    public void Should_refuse_the_runtimes_reader_for_another_format()
+    {
+        // Act & Assert
+        Assert.Throws<ArgumentException>(() => new JsonLocaleFormat(new StubLocaleFormat(".yaml")));
     }
 }

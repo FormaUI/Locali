@@ -3,10 +3,10 @@ namespace Forma.Locali.Documents;
 using System.Text.Json;
 
 using Forma.Framework.Localization.Files;
-using Forma.Framework.Localization.Json;
 
-/// <summary>Locale files written in JSON, read by the runtime's <see cref="JsonLocaleFileFormat"/>.</summary>
-public sealed class JsonLocaleFormat : ILocaleFormat
+/// <summary>Locale files written in JSON, read by the runtime's JSON format, which the host supplies.</summary>
+/// <param name="runtimeFormat">The runtime's reader for JSON locale files.</param>
+public sealed class JsonLocaleFormat(ILocaleFileFormat runtimeFormat) : ILocaleFormat
 {
     private static readonly JsonReaderOptions ReaderOptions = new()
     {
@@ -15,7 +15,7 @@ public sealed class JsonLocaleFormat : ILocaleFormat
     };
 
     /// <inheritdoc />
-    public ILocaleFileFormat RuntimeFormat { get; } = new JsonLocaleFileFormat();
+    public ILocaleFileFormat RuntimeFormat { get; } = RequireJson(runtimeFormat);
 
     /// <inheritdoc />
     public bool TryRead(string path, byte[] content, out LocalizationDocument? document, out string? error)
@@ -64,6 +64,15 @@ public sealed class JsonLocaleFormat : ILocaleFormat
     }
 
     // An object is a section holding the entries beneath it, named for the path of keys above them, and kept whether it holds any or not.
+    private static ILocaleFileFormat RequireJson(ILocaleFileFormat runtimeFormat)
+    {
+        ArgumentNullException.ThrowIfNull(runtimeFormat);
+
+        return string.Equals(runtimeFormat.Extension, ".json", StringComparison.OrdinalIgnoreCase)
+            ? runtimeFormat
+            : throw new ArgumentException($"The runtime's reader for '{runtimeFormat.Extension}' files cannot read JSON locale files.", nameof(runtimeFormat));
+    }
+
     private static void ReadEntries(ref Utf8JsonReader reader, string section, int property, List<LocalizationEntry> entries, List<LocalizationSection> sections)
     {
         for (var position = 0; reader.Read() && reader.TokenType == JsonTokenType.PropertyName; position++)

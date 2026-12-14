@@ -27,10 +27,11 @@ each CI run.
 
 ### One reader of the format
 
-Locali reads a locale file for its file rules with a JSON reader of its own, held to what the runtime refuses, and its
-engine references the JSON backend. [D12](decisions.md#d12-one-reader-of-the-format-at-a-forma-release-locali-names)
-decided that Forma's parser reads for both and that a run loads each project's backend. Its matching versions are
-built: a release is held to the Forma release it records, and a run reports a project on another under
+Locali reads a locale file for its file rules with a JSON reader of its own, held to what the runtime refuses. Its
+engine references Forma's localization core alone, and the tool carries the runtime's JSON backend.
+[D12](decisions.md#d12-one-reader-of-the-format-at-a-forma-release-locali-names) decided that Forma's parser reads for
+both and that a run loads each project's backend. Its matching versions are built: a release is held to the Forma
+release it records, and a run reports a project on another under
 [LOC0030](linting-rules.md#loc0030--a-runtime-locali-does-not-target). The [roadmap](roadmap.md) orders the rest, and
 [L1](requests.md#l1-an-inspection-of-a-locale-file-through-the-runtimes-own-parser) asks Forma for its part.
 
