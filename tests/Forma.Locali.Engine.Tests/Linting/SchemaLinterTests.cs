@@ -48,6 +48,48 @@ public sealed class SchemaLinterTests
     }
 
     [Fact]
+    public void Should_check_the_last_of_two_markers_as_the_runtime_reads_it()
+    {
+        // Arrange
+        var document = LocalizationDocumentTestFactory.Read(
+            LocalizationFileFakeData.HebrewName,
+            """
+            {
+              "$localization": "SchemaVersion: 1.0.0; Culture: he;",
+              "Today": "היום",
+              "$localization": "SchemaVersion: 1.0.0; Culture: es;"
+            }
+            """);
+
+        // Act
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+
+        // Assert
+        Assert.Contains(LintingCodes.CultureMismatch, diagnostics.Codes());
+    }
+
+    [Fact]
+    public void Should_leave_alone_a_first_marker_the_runtime_does_not_read()
+    {
+        // Arrange
+        var document = LocalizationDocumentTestFactory.Read(
+            LocalizationFileFakeData.HebrewName,
+            """
+            {
+              "$localization": "SchemaVersion: 9; Culture: es;",
+              "Today": "היום",
+              "$localization": "SchemaVersion: 1.0.0; Culture: he;"
+            }
+            """);
+
+        // Act
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+
+        // Assert
+        Assert.Equal([LintingCodes.MarkerNotFirst, LintingCodes.DuplicateKey], diagnostics.Codes());
+    }
+
+    [Fact]
     public void Should_treat_a_marker_out_of_first_place_as_a_warning()
     {
         // Arrange

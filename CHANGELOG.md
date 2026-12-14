@@ -12,6 +12,8 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   list the project, as an `ignoreDiagnostics` line for it already wasn't.
 - A locale file writing anything but a comment after its object is
   [LOC0100](docs/linting-rules.md#loc0100--not-readable-json), as the runtime refuses it.
+- Of two `$localization` entries in a file, the rules on its metadata check the last, which the runtime reads, rather
+  than the first.
 
 ## `1.0.0-preview.29`
 

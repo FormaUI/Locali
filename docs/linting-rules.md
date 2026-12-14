@@ -302,7 +302,9 @@ folder at the project's root.
 Its culture is read as the runtime reads it, from the project's folder down: the first part of
 its name, folders included, that is a culture written exactly as .NET names it, and a part
 repeating it is that culture again rather than part of the name. A locale file opens with
-`$localization`, then `$shared` where it carries one, then its entries and sections.
+`$localization`, then `$shared` where it carries one, then its entries and sections. Of two
+`$localization` entries at the top level, the runtime reads the last, so the rules on the
+metadata check that one, and LOC0111 reports the repeat.
 
 ### LOC0028 — A hint names what is not there
 

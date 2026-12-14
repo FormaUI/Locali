@@ -85,9 +85,10 @@ public sealed class SchemaLinter(IEnumerable<ILocalizationFileRuleChecker> check
         return new LocalizationFileContext(document, marker, parsed, value, expectedCulture);
     }
 
+    // Of two markers at the top level the runtime reads the last, so that is the one checked.
     private static int IndexOfMarker(LocalizationDocument document)
     {
-        for (var index = 0; index < document.Entries.Count; index++)
+        for (var index = document.Entries.Count - 1; index >= 0; index--)
         {
             if (document.Entries[index].IsTopLevel && string.Equals(document.Entries[index].Name, LocalizationSchema.Marker, StringComparison.Ordinal))
             {
