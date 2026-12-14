@@ -466,6 +466,10 @@ work, and leaves Locali to state:
   filed as a nightly issue. Locali takes such a change in a commit of its own,
   `build: take Forma <commit>`, which moves `forma-commit.txt` with what the change needs. On the
   machine, the gates build against the sibling checkout as it stands.
+- **A release is built against a Forma release**, which its line in
+  [`forma-targets.json`](forma-targets.json) records. `./build.ps1 -Part Release` holds a release to
+  it: the record's last line must name Locali's version, and `forma-commit.txt` the commit that
+  Forma's tag for the line's Forma version points to. `ci.yml` runs it on a push to `candidate`.
 - **A change's affected set** is the parts it reaches, run before it's pushed to `dev`, where CI
   runs nothing: a change to the documents alone runs `./build.ps1 -Part Documents`, a change to the
   source, the tests or the build runs `./build.ps1`, and a change to what the package holds or how
@@ -500,11 +504,11 @@ A commit's message follows Dev Workflows' [commits](https://github.com/AlonSoft-
 A release follows Dev Workflows'
 [releases](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.17/docs/releases.md):
 
-1. The version and the changelog entry's date are set on `dev`, and
-   [`forma-targets.json`](forma-targets.json) gains the release's line,
-   `{ "locali": "<version>", "forma": "<Forma's version>" }`, naming the Forma release it targets.
-   A later release of Locali carries the line, and names the release to a project on that Forma
-   release under LOC0030.
+1. The version and the changelog entry's date are set on `dev`, `forma-commit.txt` moves to the
+   commit of the Forma release it targets, and [`forma-targets.json`](forma-targets.json) gains the
+   release's line, `{ "locali": "<version>", "forma": "<Forma's version>" }`. A later release of
+   Locali carries the line, and names the release to a project on that Forma release under
+   LOC0030. `./build.ps1 -Part Release` checks the two agree with Forma's tag.
 2. `candidate` fast-forwards to `dev`'s tip, so `ci.yml` runs the full gate on it.
 3. A pull request from `candidate` into `main` passes the promotion check, and `main`
    fast-forwards to it.

@@ -2,7 +2,8 @@
 # release branch, the nightly schedule where dev moved since the gate last passed on it, and a dispatch with its reason;
 # an outside contributor's pull request runs the fast gate. A push to dev or to a fix or feature branch runs nothing here, since its gate ran before
 # the push. The code builds and tests on Linux and Windows against the Forma commit forma-commit.txt names, then lints
-# Forma there, which lints clean, so anything reported there is a regression; Linux packs and verifies the package. Its
+# Forma there, which lints clean, so anything reported there is a regression; Linux packs and verifies the package, and
+# on a push to candidate holds the release to the Forma release it records. Its
 # passing run on a push to candidate is the one the promotion and release checks look for on the exact commit, and the
 # packages it keeps are the ones the release publishes. Each scheduled and dispatched run also builds dev against the
 # tip of Forma's dev, outside the gate, so a change there Locali has to follow is found within a day. A nightly failure
@@ -134,6 +135,12 @@ jobs:
         run: |
           dotnet restore ../formaui-net/Forma.slnx
           dotnet run --project src/Forma.Locali --no-build -- --path ../formaui-net/Forma.slnx --exclude "*/Fixtures/*"
+
+      # A candidate is a release, built against the Forma release it records.
+      - name: Hold the release to the Forma release it records
+        if: runner.os == 'Linux' && github.event_name == 'push' && github.ref == 'refs/heads/candidate'
+        working-directory: Forma.Locali
+        run: pwsh ./build.ps1 -Part Release
 
       # The release publishes the package candidate's run verified.
       - name: Keep the verified packages

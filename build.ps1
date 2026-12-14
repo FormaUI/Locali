@@ -6,7 +6,9 @@ how long it took.
 
 .PARAMETER Part
 The parts of the fast gate it runs, every part unless named: Documents, that every link and anchor the repository's
-documents give resolves, and Code, the build, the tests and the format check.
+documents give resolves, and Code, the build, the tests and the format check. Release, which runs only where named,
+holds a release to the Forma release it records: forma-targets.json's last line must name Locali's version, and
+forma-commit.txt the commit of Forma's tag for the version that line names.
 
 .PARAMETER Clean
 Removes every build output first, and the temporary folders runs left in .sandbox/tmp, so the build starts from
@@ -27,6 +29,9 @@ states. The documents part runs on the machine.
 ./build.ps1 -Part Documents
 
 .EXAMPLE
+./build.ps1 -Part Release
+
+.EXAMPLE
 ./build.ps1 -Clean
 
 .EXAMPLE
@@ -40,7 +45,7 @@ states. The documents part runs on the machine.
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('Documents', 'Code')] [string[]] $Part = @('Documents', 'Code'),
+    [ValidateSet('Documents', 'Code', 'Release')] [string[]] $Part = @('Documents', 'Code'),
     [switch] $Clean,
     [switch] $Full,
     [switch] $Linux
@@ -87,6 +92,38 @@ if ($Part -contains 'Documents') {
     & $documentCheck -Root $root -Exclude '.git', '.sandbox', 'artifacts', 'bin', 'obj'
     if ($LASTEXITCODE -ne 0) {
         throw 'The documents give links that don''t resolve.'
+    }
+}
+
+if ($Part -contains 'Release') {
+    # A release is built against the Forma release it records: forma-targets.json's last line pairs Locali's version with
+    # Forma's, and forma-commit.txt names the commit Forma's tag of that version names.
+    Start-GateStep 'Holding the release to the Forma release it records'
+    $localiVersion = "$(dotnet msbuild (Join-Path $root 'src/Forma.Locali/Forma.Locali.csproj') -getProperty:Version)".Trim()
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Locali''s version couldn''t be read from its project.'
+    }
+
+    $recorded = @((Get-Content -Raw -LiteralPath (Join-Path $root 'forma-targets.json') | ConvertFrom-Json).releases) | Select-Object -Last 1
+    if (-not $recorded -or $recorded.locali -cne $localiVersion) {
+        throw "forma-targets.json's last line names no Forma release for Locali $localiVersion; add { ""locali"": ""$localiVersion"", ""forma"": ""<Forma's version>"" }."
+    }
+
+    # An annotated tag lists its own object, then the commit it tags, peeled.
+    $tag = "v$($recorded.forma)"
+    $refs = @(git ls-remote --tags https://github.com/FormaUI/Forma.git "refs/tags/$tag" "refs/tags/$tag^{}")
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Forma''s tags couldn''t be read from GitHub.'
+    }
+    $tagged = @($refs | Where-Object { $_ -like '*^{}' }) + @($refs) | Select-Object -First 1
+    if (-not $tagged) {
+        throw "Forma has no tag $tag, so forma-targets.json names no Forma release for Locali $localiVersion."
+    }
+
+    $taggedCommit = ($tagged -split '\s+')[0]
+    $pinnedCommit = (Get-Content -LiteralPath (Join-Path $root 'forma-commit.txt') -TotalCount 1).Trim()
+    if ($pinnedCommit -ne $taggedCommit) {
+        throw "Forma's $tag tags $taggedCommit, and forma-commit.txt names $pinnedCommit; move it to $taggedCommit."
     }
 }
 
