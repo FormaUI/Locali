@@ -102,7 +102,52 @@ public sealed class FormatFindingsTests
         var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
+        Assert.Multiple(
+            () => Assert.Equal([LintingCodes.MalformedShared], diagnostics.Codes()),
+            () => Assert.Contains("nests '$shared'", diagnostics[0].Message, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Should_report_an_empty_shared_section_nested_inside_another()
+    {
+        // Arrange
+        var document = LocalizationDocumentTestFactory.Read(
+            LocalizationFileFakeData.HebrewName,
+            """{ "$localization": "SchemaVersion: 1.0.0; Culture: he;", "$shared": { "$shared": {} } }""");
+
+        // Act
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
+
+        // Assert
         Assert.Equal([LintingCodes.MalformedShared], diagnostics.Codes());
+    }
+
+    [Fact]
+    public void Should_report_each_section_a_shared_section_nests_at_its_own_name()
+    {
+        // Arrange
+        var content = """
+            {
+              "$localization": "SchemaVersion: 1.0.0; Culture: he;",
+              "$shared": {
+                "Toolbar": { "Bold": "מודגש" },
+                "Save": "שמור",
+                "Menu": {}
+              }
+            }
+            """;
+        var document = LocalizationDocumentTestFactory.Read(LocalizationFileFakeData.HebrewName, content);
+
+        // Act
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
+
+        // Assert
+        Assert.Equal(
+            [
+                (LintingCodes.MalformedShared, 4, 5, "'$shared' nests 'Toolbar', so the file does not load; a shared section holds entries alone."),
+                (LintingCodes.MalformedShared, 6, 5, "'$shared' nests 'Menu', so the file does not load; a shared section holds entries alone."),
+            ],
+            diagnostics.Select(static diagnostic => (diagnostic.Code, diagnostic.Line, diagnostic.Column, diagnostic.Message)));
     }
 
     [Fact]
@@ -414,19 +459,25 @@ public sealed class FormatFindingsTests
         Assert.Equal([LintingCodes.MalformedShared], diagnostics.Codes());
     }
 
-    [Fact]
-    public void Should_report_a_marker_given_a_value_that_is_not_text_as_both_a_missing_marker_and_a_value_the_runtime_refuses()
+    [Theory]
+    [InlineData("1")]
+    [InlineData("true")]
+    [InlineData("null")]
+    [InlineData("[]")]
+    [InlineData("{}")]
+    [InlineData("""{ "Culture": "he" }""")]
+    public void Should_report_a_marker_given_a_value_that_is_not_text_as_malformed_metadata_alone(string value)
     {
         // Arrange
-        var document = LocalizationDocumentTestFactory.Read(LocalizationFileFakeData.HebrewName, """{ "$localization": 1 }""");
+        var document = LocalizationDocumentTestFactory.Read(LocalizationFileFakeData.HebrewName, $$"""{ "$localization": {{value}}, "Save": "שמור" }""");
 
         // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
+        var diagnostic = Assert.Single(SchemaLinterTestFactory.Create().Lint(document));
 
         // Assert
         Assert.Multiple(
-            () => Assert.Equal([LintingCodes.MissingMarker, LintingCodes.InvalidEntryValue], diagnostics.Codes()),
-            () => Assert.Equal("'$localization' is given a value that is not text, so the file cannot be read as a localization file.", diagnostics[0].Message));
+            () => Assert.Equal((LintingCodes.MalformedMetadata, 1, 20), (diagnostic.Code, diagnostic.Line, diagnostic.Column)),
+            () => Assert.Equal("'$localization' is given a value that is not text, so the file cannot be read as a localization file.", diagnostic.Message));
     }
 
     [Fact]
@@ -513,21 +564,6 @@ public sealed class FormatFindingsTests
 
         // Assert
         Assert.Equal((LintingCodes.SchemaVersionMismatch, LintingSeverity.Error, false), (diagnostic.Code, diagnostic.Severity, diagnostic.IsUnrecognized));
-    }
-
-    [Fact]
-    public void Should_report_an_empty_section_a_shared_section_nests()
-    {
-        // Arrange
-        var document = LocalizationDocumentTestFactory.Read(
-            LocalizationFileFakeData.HebrewName,
-            """{ "$localization": "SchemaVersion: 1.0.0; Culture: he;", "$shared": { "Toolbar": {} } }""");
-
-        // Act
-        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
-
-        // Assert
-        Assert.Equal([LintingCodes.MalformedShared], diagnostics.Codes());
     }
 
     [Fact]

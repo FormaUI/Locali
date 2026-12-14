@@ -369,9 +369,9 @@ under 100, a file rule in the 100s, and a callsite rule in the 200s.
 | LOC0029 | Error | A hint disagrees with another written for the same member, or with the type the flow reaches on its own |
 | LOC0030 | Error | Under `--strict-runtime`, a project takes a package of Forma's localization runtime at a version other than the one Locali targets |
 | LOC0100 | Error | The file is not one readable JSON object |
-| LOC0101 | Error | The file carries no `$localization` entry, or its last one is not text |
+| LOC0101 | Error | The file carries no `$localization` entry |
 | LOC0102 | Warning | The metadata entry is not the file's first property |
-| LOC0103 | Error | The metadata entry does not follow the field grammar |
+| LOC0103 | Error | The metadata entry is not text, or does not follow the field grammar |
 | LOC0104 | Error | The metadata entry omits a required field |
 | LOC0105 | Warning | The metadata entry declares its required fields out of order |
 | LOC0106 | Error | The file is written for a schema this build does not define, or declares a version that is not three numbers |

@@ -441,8 +441,7 @@ as the runtime's own reader accepts them.
 ### LOC0101 — No metadata entry
 
 **Reports.** A file named as a locale file, in a folder of locale files or with a file name
-ending in a culture, that carries no `$localization` entry, or whose last `$localization` entry
-at the top level is given a value that is not text.
+ending in a culture, that carries no `$localization` entry.
 
 **Why it matters.** The entry is what marks a file as a locale file; without it the build embeds
 the file in no assembly, a pack included, and the runtime reads nothing from it beside the
@@ -464,7 +463,8 @@ looks last.
 
 ### LOC0103 — Malformed metadata
 
-**Reports.** A `$localization` value that does not follow the `Name: value;` field grammar.
+**Reports.** A `$localization` value that is not text, or that does not follow the `Name: value;`
+field grammar.
 
 **Why it matters.** The runtime cannot read the fields, so it refuses the file. The rules on the
 fields wait for them to parse, and the rules on the file's entries still run.
@@ -633,8 +633,8 @@ out, since that version may define the entry.
 
 ### LOC0116 — A malformed `$shared` entry
 
-**Reports.** A `$shared` that is not an object, at its value, or that nests a section, empty or
-not, or another `$shared`, once at its name, naming the first section it nests.
+**Reports.** A `$shared` that is not an object, at its value, and each section a `$shared` nests,
+empty or not, another `$shared` among them, at the section's name.
 
 **Why it matters.** The runtime refuses the file. `$shared` holds entries alone, which every
 type reached through its node gets unless a section of its own says otherwise.
@@ -798,9 +798,9 @@ back to the source text.
 **What fixes it.** Write the value as text, `"42"` rather than `42`, or as `null` to render the
 source text.
 
-**Silent where.** The entry is `$shared`, which LOC0116 reports. A `$localization` at the top level
-given such a value is LOC0101 as well, and a key shaped like a reserved entry the runtime does
-not define is LOC0115 as well.
+**Silent where.** The entry is `$shared` or a `$localization` at the top level, which LOC0116 and
+LOC0103 report. A key shaped like a reserved entry the runtime does not define is LOC0115 as
+well.
 
 ### LOC0126 — A finding no rule names
 

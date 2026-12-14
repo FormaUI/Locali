@@ -19,8 +19,7 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
 - An empty section inside `$shared` is
   [LOC0116](docs/linting-rules.md#loc0116--a-malformed-shared-entry), and an empty section named like a reserved entry
   is [LOC0115](docs/linting-rules.md#loc0115--a-key-shaped-like-a-reserved-entry-the-runtime-does-not-define), as the
-  runtime refuses both. LOC0115 reports each section at its own key, rather than at its first entry, and LOC0116
-  reports a `$shared` once, at its key, naming the first section it nests.
+  runtime refuses both. Each section either rule reports is reported at its own key, rather than at its first entry.
 - [LOC0125](docs/linting-rules.md#loc0125--a-value-that-is-neither-text-nor-null), an error, reports an entry given a
   value that is neither text nor null, a number, `true` or `false`, or an array, as the runtime refuses the file.
 - The JSON report names the version of Forma's localization runtime Locali targets, as `localizationRuntime`, and lists
@@ -55,10 +54,8 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
 - A `SchemaVersion` that isn't three numbers, such as `1.0`, is
   [LOC0106](docs/linting-rules.md#loc0106--a-schema-this-build-does-not-define) as an error rather than a warning, as
   the runtime refuses it.
-- A `$localization` at the top level given a value that isn't text is
-  [LOC0101](docs/linting-rules.md#loc0101--no-metadata-entry) rather than LOC0103, and
-  [LOC0125](docs/linting-rules.md#loc0125--a-value-that-is-neither-text-nor-null) as well where it isn't null. A key
-  shaped like a reserved entry given such a value is LOC0125 as well as LOC0115.
+- A key shaped like a reserved entry given a value that is neither text nor null is
+  [LOC0125](docs/linting-rules.md#loc0125--a-value-that-is-neither-text-nor-null) as well as LOC0115.
 - [LOC0126](docs/linting-rules.md#loc0126--a-finding-no-rule-names) reports, in the format's own words, what a file's
   format finds wrong with it that no rule of this release names: an error where the runtime refuses the file for it,
   and a warning where the runtime reads the file regardless.

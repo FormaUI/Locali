@@ -158,7 +158,7 @@ public sealed class SchemaLinterTests
         var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
 
         // Assert
-        Assert.Equal([LintingCodes.MissingMarker, LintingCodes.InvalidEntryValue, LintingCodes.MarkerNotFirst, LintingCodes.DuplicateKey], diagnostics.Codes());
+        Assert.Equal([LintingCodes.MalformedMetadata, LintingCodes.MarkerNotFirst, LintingCodes.DuplicateKey], diagnostics.Codes());
     }
 
     [Fact]

@@ -29,6 +29,7 @@ internal static class FormatFindings
         ["Json.ValueNotText"] = LintingCodes.InvalidEntryValue,
         ["Json.ReservedShape"] = LintingCodes.ReservedShapedKey,
         ["Metadata.Missing"] = LintingCodes.MissingMarker,
+        ["Metadata.NotText"] = LintingCodes.MalformedMetadata,
         [MalformedMetadataId] = LintingCodes.MalformedMetadata,
         ["Metadata.SchemaVersionMissing"] = LintingCodes.MissingRequiredField,
         ["Metadata.SchemaVersionInvalid"] = LintingCodes.SchemaVersionMismatch,
@@ -97,9 +98,8 @@ internal static class FormatFindings
     private static string? Describe(LocalizationDocument document, LocaleFileFinding finding, Func<string, string?> field)
         => finding.Id switch
         {
-            "Metadata.Missing" => document.FindMember(finding.Span) is { Name: LocalizationSchema.Marker }
-                ? $"'{LocalizationSchema.Marker}' is given a value that is not text, so the file cannot be read as a localization file."
-                : $"The file carries no '{LocalizationSchema.Marker}' entry, so it cannot be read as a localization file.",
+            "Metadata.Missing" => $"The file carries no '{LocalizationSchema.Marker}' entry, so it cannot be read as a localization file.",
+            "Metadata.NotText" => $"'{LocalizationSchema.Marker}' is given a value that is not text, so the file cannot be read as a localization file.",
             MalformedMetadataId => $"'{LocalizationSchema.Marker}' is malformed; expected '{LocalizationSchema.SchemaVersionField}: {LocalizationSchema.CurrentVersion}; {LocalizationSchema.CultureField}: {document.Culture ?? "<culture>"};'.",
             "Metadata.SchemaVersionMissing" => $"'{LocalizationSchema.Marker}' does not declare '{LocalizationSchema.SchemaVersionField}'.",
             "Metadata.CultureMissing" => $"'{LocalizationSchema.Marker}' does not declare '{LocalizationSchema.CultureField}'.",
@@ -110,8 +110,8 @@ internal static class FormatFindings
                 ? $"The file declares '{LocalizationSchema.CultureField}: {culture}' but is named for '{expected}'."
                 : null,
             "Json.SharedNotObject" => $"'{LocalizationSchema.SharedKey}' is given a value that is not an object, {SharedExplanation}",
-            "Json.SharedNested" => document.FindMember(finding.Span) is { } shared
-                ? $"'{LocalizationSchema.SharedKey}' nests '{NestedName(shared)}', {SharedExplanation}"
+            "Json.SharedNested" => document.FindMember(finding.Span) is { } nested
+                ? $"'{LocalizationSchema.SharedKey}' nests '{nested.Name}', {SharedExplanation}"
                 : null,
             "Json.ValueNotText" => document.FindMember(finding.Span) is { } member
                 ? $"'{member.Name}' is given a value that is neither text nor null, so the file does not load."
@@ -121,11 +121,4 @@ internal static class FormatFindings
                 : null,
             _ => null,
         };
-
-    // A shared section names the first section it nests, or the shared section it nests where it nests no other.
-    private static string NestedName(LocaleFileMember shared)
-        => shared.Name != LocalizationSchema.SharedKey
-            ? shared.Name
-            : shared.Members.FirstOrDefault(static member => member.Kind == LocaleFileValueKind.Section && member.Name != LocalizationSchema.SharedKey)?.Name
-                ?? LocalizationSchema.SharedKey;
 }

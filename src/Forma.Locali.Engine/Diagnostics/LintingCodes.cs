@@ -156,7 +156,7 @@ public static class LintingCodes
     public static LintingCode MalformedMetadata { get; } = new(
         "LOC0103",
         LintingSeverity.Error,
-        "A metadata entry does not follow the field grammar.");
+        "A metadata entry is not text, or does not follow the field grammar.");
 
     /// <summary>The metadata entry omits a field the schema requires.</summary>
     public static LintingCode MissingRequiredField { get; } = new(
