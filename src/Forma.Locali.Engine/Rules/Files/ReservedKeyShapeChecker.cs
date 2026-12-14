@@ -1,7 +1,6 @@
 namespace Forma.Locali.Rules.Files;
 
 using Forma.Locali.Diagnostics;
-using Forma.Locali.Documents;
 
 /// <summary>Checks that no key or section is shaped like a reserved entry the runtime does not define, allowing for the doubled dollar sign that escapes the shape.</summary>
 public sealed class ReservedKeyShapeChecker : ILocalizationFileRuleChecker
@@ -21,42 +20,23 @@ public sealed class ReservedKeyShapeChecker : ILocalizationFileRuleChecker
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        var reportedSections = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var section in context.Document.Sections)
+        {
+            if (IsUndefinedReservedName(section.Name))
+            {
+                context.Report(Code, section.NameOffset, $"Section '{section.Name}' {Explanation}");
+            }
+        }
 
         foreach (var entry in context.Document.Entries)
         {
-            CheckSections(context, entry, reportedSections);
-
-            if (ReservedNames.IsShaped(entry.Name) && !ReservedNames.IsDefined(entry.Name))
+            if (IsUndefinedReservedName(entry.Name))
             {
                 context.Report(Code, entry.NameOffset, $"The key '{entry.Name}' {Explanation}");
             }
         }
     }
 
-    // A section is reported once, at its first entry, under the path that reaches it.
-    private void CheckSections(LocalizationFileContext context, LocalizationEntry entry, HashSet<string> reportedSections)
-    {
-        if (entry.IsTopLevel)
-        {
-            return;
-        }
-
-        var segments = entry.Section.Split('.');
-
-        for (var index = 0; index < segments.Length; index++)
-        {
-            var segment = segments[index];
-
-            if (!ReservedNames.IsShaped(segment) || ReservedNames.IsDefined(segment))
-            {
-                continue;
-            }
-
-            if (reportedSections.Add(string.Join('.', segments[..(index + 1)])))
-            {
-                context.Report(Code, entry.NameOffset, $"Section '{segment}' {Explanation}");
-            }
-        }
-    }
+    private static bool IsUndefinedReservedName(string name)
+        => ReservedNames.IsShaped(name) && !ReservedNames.IsDefined(name);
 }

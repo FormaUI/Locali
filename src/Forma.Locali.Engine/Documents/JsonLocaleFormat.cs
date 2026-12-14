@@ -32,6 +32,7 @@ public sealed class JsonLocaleFormat : ILocaleFormat
             : content;
 
         var entries = new List<LocalizationEntry>();
+        var sections = new List<LocalizationSection>();
 
         try
         {
@@ -43,7 +44,7 @@ public sealed class JsonLocaleFormat : ILocaleFormat
                 return false;
             }
 
-            ReadEntries(ref reader, string.Empty, 0, entries);
+            ReadEntries(ref reader, string.Empty, 0, entries, sections);
 
             // The runtime refuses a file holding anything after its object, so what follows is read only to be refused.
             while (reader.Read())
@@ -57,13 +58,13 @@ public sealed class JsonLocaleFormat : ILocaleFormat
             return false;
         }
 
-        document = new LocalizationDocument(path, new TextMap(utf8), entries);
+        document = new LocalizationDocument(path, new TextMap(utf8), entries, sections);
 
         return true;
     }
 
-    // An object is a section holding the entries beneath it, named for the path of keys above them.
-    private static void ReadEntries(ref Utf8JsonReader reader, string section, int property, List<LocalizationEntry> entries)
+    // An object is a section holding the entries beneath it, named for the path of keys above them, and kept whether it holds any or not.
+    private static void ReadEntries(ref Utf8JsonReader reader, string section, int property, List<LocalizationEntry> entries, List<LocalizationSection> sections)
     {
         for (var position = 0; reader.Read() && reader.TokenType == JsonTokenType.PropertyName; position++)
         {
@@ -80,7 +81,8 @@ public sealed class JsonLocaleFormat : ILocaleFormat
 
             if (reader.TokenType == JsonTokenType.StartObject)
             {
-                ReadEntries(ref reader, section.Length == 0 ? name : $"{section}.{name}", propertyIndex, entries);
+                sections.Add(new LocalizationSection(section, name, nameOffset));
+                ReadEntries(ref reader, section.Length == 0 ? name : $"{section}.{name}", propertyIndex, entries, sections);
                 continue;
             }
 

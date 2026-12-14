@@ -66,6 +66,25 @@ public sealed class SharedEntryCheckerTests
     }
 
     [Fact]
+    public void Should_report_an_empty_section_nested_inside_a_shared_section()
+    {
+        // Arrange
+        var content = """
+            {
+              "$localization": "SchemaVersion: 1.0.0; Culture: he;",
+              "$shared": { "Toolbar": {} }
+            }
+            """;
+        var document = LocalizationDocumentTestFactory.Read(LocalizationFileFakeData.HebrewName, content);
+
+        // Act
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+
+        // Assert
+        Assert.Equal([LintingCodes.MalformedShared], diagnostics.Codes());
+    }
+
+    [Fact]
     public void Should_report_a_shared_section_nested_inside_another()
     {
         // Arrange

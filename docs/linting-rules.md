@@ -525,8 +525,8 @@ why the rule is a warning.
 
 ### LOC0115 — A key shaped like a reserved entry the runtime does not define
 
-**Reports.** A key or section, at any level, that is `$` followed by one lowercase word and
-nothing else — `$import`, `$shraed` — which the runtime does not define.
+**Reports.** A key or section, at any level and empty or not, that is `$` followed by one
+lowercase word and nothing else — `$import`, `$shraed` — which the runtime does not define.
 
 **Why it matters.** The runtime refuses the file rather than read the key as text.
 
@@ -539,7 +539,8 @@ breaks the shape. LOC0212 is the same rule at a callsite.
 
 ### LOC0116 — A malformed `$shared` entry
 
-**Reports.** A `$shared` that is not an object, or that nests a section or another `$shared`.
+**Reports.** A `$shared` that is not an object, or that nests a section, empty or not, or
+another `$shared`.
 
 **Why it matters.** The runtime refuses the file. `$shared` holds entries alone, which every
 type reached through its node gets unless a section of its own says otherwise.

@@ -16,6 +16,10 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   than the first.
 - A locale file whose `$localization` entry doesn't parse, [LOC0103](docs/linting-rules.md#loc0103--malformed-metadata),
   is still checked by the rules on its entries, LOC0111, LOC0115 and LOC0116 among them.
+- An empty section inside `$shared` is
+  [LOC0116](docs/linting-rules.md#loc0116--a-malformed-shared-entry), and an empty section named like a reserved entry
+  is [LOC0115](docs/linting-rules.md#loc0115--a-key-shaped-like-a-reserved-entry-the-runtime-does-not-define), as the
+  runtime refuses both. Each section either rule reports is reported at its own key, rather than at its first entry.
 
 ## `1.0.0-preview.29`
 

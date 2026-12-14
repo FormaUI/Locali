@@ -41,6 +41,21 @@ public sealed class JsonLocaleFormatTests
     }
 
     [Fact]
+    public void Should_keep_every_section_with_the_sections_above_it()
+    {
+        // Arrange
+        var content = Encoding.UTF8.GetBytes("""{ "$localization": "SchemaVersion: 1.0.0; Culture: he;", "Bars": { "Toolbar": { "Bold": "מודגש" } }, "Empty": {} }""");
+
+        // Act
+        new JsonLocaleFormat().TryRead("Scratch.he.json", content, out var document, out _);
+
+        // Assert
+        Assert.Equal(
+            [("", "Bars"), ("Bars", "Toolbar"), ("", "Empty")],
+            document!.Sections.Select(section => (section.Section, section.Name)));
+    }
+
+    [Fact]
     public void Should_number_an_entry_by_the_top_level_property_it_sits_under()
     {
         // Arrange — the section is the file's second property, however many entries it holds.

@@ -348,7 +348,7 @@ root namespace `Forma.Locali`, so a folder's namespace is the same in either pro
 | Engine | `Cli/` | Target resolution, the options a run takes, the shared glob matcher |
 | Engine | `Configuration/` | Reading `.locali.json` into the linting configuration a run applies, with the hints it states and those each library of the run carries, and `.locale.json` for the runtime's rule |
 | Engine | `Diagnostics/` | `LintingCode`, the `LintingCodes` catalogue, `LintingDiagnostic`, and what a run found and how far it checked its lookups |
-| Engine | `Documents/` | The locale format, `ILocaleFormat`, and its JSON implementation, which reads a locale file into ordered entries with offsets |
+| Engine | `Documents/` | The locale format, `ILocaleFormat`, and its JSON implementation, which reads a locale file into ordered entries and sections with offsets |
 | Engine | `Linting/` | The services that drive file and schema linting |
 | Engine | `Projects/` | MSBuild loading |
 | Engine | `Rules/` | Rule contracts, rule contexts, shared hole-name reading |

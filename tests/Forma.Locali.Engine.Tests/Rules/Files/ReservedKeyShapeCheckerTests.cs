@@ -81,6 +81,25 @@ public sealed class ReservedKeyShapeCheckerTests
     }
 
     [Fact]
+    public void Should_report_an_empty_section_shaped_like_a_reserved_entry()
+    {
+        // Arrange
+        var content = """
+            {
+              "$localization": "SchemaVersion: 1.0.0; Culture: he;",
+              "$foo": {}
+            }
+            """;
+        var document = LocalizationDocumentTestFactory.Read(LocalizationFileFakeData.HebrewName, content);
+
+        // Act
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+
+        // Assert
+        Assert.Equal([LintingCodes.ReservedShapedKey], diagnostics.Codes());
+    }
+
+    [Fact]
     public void Should_report_a_section_once_however_many_entries_it_holds()
     {
         // Arrange
