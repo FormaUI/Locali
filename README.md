@@ -317,6 +317,7 @@ under 100, a file rule in the 100s, and a callsite rule in the 200s.
 | LOC0122 | Warning | A part of a locale file's name is a culture written in another case than .NET names it, and names no type |
 | LOC0123 | Warning | A part of a locale file's name is a culture other than the file's own, and names no type |
 | LOC0124 | Error | A satellite assembly holds a locale file under a name whose culture is not the satellite's |
+| LOC0125 | Error | An entry is given a value that is neither text nor null |
 | LOC0200 | Error | A plural expression reads a name nothing supplies |
 | LOC0201 | Error | The value count does not match the key's distinct holes and expression arguments |
 | LOC0202 | Error | An expression naming no argument is given no value |

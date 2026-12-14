@@ -20,6 +20,8 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   [LOC0116](docs/linting-rules.md#loc0116--a-malformed-shared-entry), and an empty section named like a reserved entry
   is [LOC0115](docs/linting-rules.md#loc0115--a-key-shaped-like-a-reserved-entry-the-runtime-does-not-define), as the
   runtime refuses both. Each section either rule reports is reported at its own key, rather than at its first entry.
+- [LOC0125](docs/linting-rules.md#loc0125--a-value-that-is-neither-text-nor-null), an error, reports an entry given a
+  value that is neither text nor null, a number, `true` or `false`, or an array, as the runtime refuses the file.
 
 ## `1.0.0-preview.29`
 

@@ -27,5 +27,6 @@ public static class SchemaLinterTestFactory
             new ReservedEntryOrderChecker(),
             new ReservedKeyShapeChecker(),
             new SharedEntryChecker(),
+            new EntryValueChecker(),
         ];
 }

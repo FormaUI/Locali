@@ -693,6 +693,20 @@ under its path, or give the item a `LogicalName` holding the satellite's culture
 satellite's culture into; the build keeps the file in the assembly itself; or the project's items
 could not be read.
 
+### LOC0125 — A value that is neither text nor null
+
+**Reports.** An entry, at any level and in `$shared` too, given a value that is neither text nor
+null: a number, `true` or `false`, or an array.
+
+**Why it matters.** The runtime refuses the file, and every type it would have localized falls
+back to the source text.
+
+**What fixes it.** Write the value as text, `"42"` rather than `42`, or as `null` to render the
+source text.
+
+**Silent where.** The entry is `$localization` at the top level, `$shared`, or a key shaped like
+a reserved entry the runtime does not define, which LOC0103, LOC0116 and LOC0115 report.
+
 ## Callsites (LOC0200–LOC0299)
 
 Callsites are found semantically where the compilation binds `IStringLocale`, and syntactically

@@ -43,6 +43,7 @@ public static class LintingCodes
             CultureInAnotherCase,
             SecondCultureInName,
             CultureOutsideSatellite,
+            InvalidEntryValue,
             UnsuppliedPluralArgument,
             ValueCountMismatch,
             SoleArgumentExpected,
@@ -268,6 +269,12 @@ public static class LintingCodes
         "LOC0124",
         LintingSeverity.Error,
         "A satellite assembly holds a locale file under a name whose culture is not the satellite's, so the runtime reads none of its entries.");
+
+    /// <summary>An entry is given a value that is neither text nor null.</summary>
+    public static LintingCode InvalidEntryValue { get; } = new(
+        "LOC0125",
+        LintingSeverity.Error,
+        "An entry is given a value that is neither text nor null, so the file does not load.");
 
     /// <summary>A plural expression names an argument the lookup never supplies.</summary>
     public static LintingCode UnsuppliedPluralArgument { get; } = new(

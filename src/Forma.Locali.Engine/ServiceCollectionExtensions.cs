@@ -41,6 +41,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ILocalizationFileRuleChecker, ReservedEntryOrderChecker>();
         services.AddSingleton<ILocalizationFileRuleChecker, ReservedKeyShapeChecker>();
         services.AddSingleton<ILocalizationFileRuleChecker, SharedEntryChecker>();
+        services.AddSingleton<ILocalizationFileRuleChecker, EntryValueChecker>();
 
         services.AddSingleton<ICallsiteRuleChecker, MalformedExpressionChecker>();
         services.AddSingleton<ICallsiteRuleChecker, ValueCountChecker>();
