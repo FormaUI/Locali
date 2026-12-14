@@ -26,11 +26,9 @@ public sealed class SchemaVersionChecker : ILocalizationFileRuleChecker
         }
 
         // The runtime rejects only a differing major; a differing minor or patch still loads.
-        var severity = Version.TryParse(written, out var schema) && schema.Major == LocalizationSchema.SupportedMajor
-            ? LintingSeverity.Warning
-            : LintingSeverity.Error;
+        var severity = context.DeclaresAnotherSchemaMajor ? LintingSeverity.Error : LintingSeverity.Warning;
 
-        context.Report(
+        context.ReportUnrecognized(
             Code,
             context.Marker.ValueOffset,
             $"The file declares schema {written}; this build defines {LocalizationSchema.CurrentVersion}.",

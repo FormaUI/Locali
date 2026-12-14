@@ -45,7 +45,7 @@ public sealed class ConsoleDiagnosticReporterTests
 
         // Assert
         var lines = writer.ToString().TrimEnd().Split(Environment.NewLine);
-        Assert.Equal(["Linted 2 file(s); no diagnostics.", "3 of 10 lookup(s) went unchecked; pass --report to list each and why."], lines);
+        Assert.Equal(["Linted 2 file(s); no diagnostics.", "3 of 10 lookup(s) went unchecked; pass --verbose or --report to list each and why."], lines);
     }
 
     [Fact]
@@ -86,7 +86,7 @@ public sealed class ConsoleDiagnosticReporterTests
             [
                 new("Alpha.csproj", LocalizationRuntimeSource.Package, LocalizationRuntime.Version, RuntimeCompatibilityStatus.Matched),
                 new("Beta.csproj", LocalizationRuntimeSource.Project, LocalizationRuntime.Version, RuntimeCompatibilityStatus.Unverified),
-                new("Gamma.csproj", LocalizationRuntimeSource.Assembly, null, RuntimeCompatibilityStatus.Unverified),
+                new("Gamma.csproj", LocalizationRuntimeSource.Assembly, LocalizationRuntime.Version, RuntimeCompatibilityStatus.Unverified),
             ],
         };
 
@@ -99,6 +99,88 @@ public sealed class ConsoleDiagnosticReporterTests
             [
                 "Linted 2 file(s); no diagnostics.",
                 $"2 project(s) compile against a build of Forma's localization runtime Locali cannot hold to the {LocalizationRuntime.Version} it targets; pass --report to list each.",
+            ],
+            lines);
+    }
+
+    [Fact]
+    public async Task Should_say_once_for_each_version_projects_of_the_run_take_that_Locali_does_not_target()
+    {
+        // Arrange — two projects take one version, a release of Locali targeting it, and another takes one whose version cannot be read.
+        await using var writer = new StringWriter();
+        var reporter = new ConsoleDiagnosticReporter(writer);
+        var result = new LintingResult([], 2, [], 0)
+        {
+            RuntimeCompatibility =
+            [
+                new("Alpha.csproj", LocalizationRuntimeSource.Package, "0.0.1", RuntimeCompatibilityStatus.Mismatched) { LocaliRelease = "1.0.0-preview.40" },
+                new("Beta.csproj", LocalizationRuntimeSource.Package, "0.0.1", RuntimeCompatibilityStatus.Mismatched) { LocaliRelease = "1.0.0-preview.40" },
+                new("Gamma.csproj", LocalizationRuntimeSource.Assembly, null, RuntimeCompatibilityStatus.Unverified),
+            ],
+        };
+
+        // Act
+        await reporter.ReportAsync(result, TestContext.Current.CancellationToken);
+
+        // Assert
+        var lines = writer.ToString().TrimEnd().Split(Environment.NewLine);
+        Assert.Equal(
+            [
+                "Linted 2 file(s); no diagnostics.",
+                $"2 project(s) take 0.0.1 of Forma's localization runtime while Locali targets {LocalizationRuntime.Version}, so a finding resting on what Locali's runtime does not define there is inconclusive; Locali 1.0.0-preview.40 targets 0.0.1.",
+                "1 project(s) take a build of Forma's localization runtime whose version cannot be read, so a finding resting on what Locali's runtime does not define there is inconclusive.",
+            ],
+            lines);
+    }
+
+    [Fact]
+    public async Task Should_count_each_inconclusive_finding_once_after_the_summary()
+    {
+        // Arrange — two projects on another version read the one file.
+        await using var writer = new StringWriter();
+        var reporter = new ConsoleDiagnosticReporter(writer);
+        var finding = new LintingDiagnostic("he.json", 3, 3, LintingSeverity.Error, LintingCodes.ReservedShapedKey, "Unknown.") { IsUnrecognized = true };
+        var result = new LintingResult([], 1, [], 0) { Inconclusive = [new("Alpha.csproj", finding), new("Beta.csproj", finding)] };
+
+        // Act
+        await reporter.ReportAsync(result, TestContext.Current.CancellationToken);
+
+        // Assert
+        var lines = writer.ToString().TrimEnd().Split(Environment.NewLine);
+        Assert.Equal(
+            [
+                "Linted 1 file(s); no diagnostics.",
+                "1 finding(s) were inconclusive, since they rest on what Locali's runtime does not define in a project on another version; pass --verbose or --report to list each.",
+            ],
+            lines);
+    }
+
+    [Fact]
+    public async Task Should_list_each_inconclusive_finding_and_unchecked_lookup_before_the_summary_when_verbose()
+    {
+        // Arrange
+        await using var writer = new StringWriter();
+        var reporter = new ConsoleDiagnosticReporter(writer, verbose: true);
+        var finding = new LintingDiagnostic("he.json", 3, 3, LintingSeverity.Error, LintingCodes.ReservedShapedKey, "Unknown.") { IsUnrecognized = true };
+        var coverage = LookupCoverage.None with { Lookups = 1, Unchecked = 1 };
+        var result = new LintingResult([], 2, [], 0)
+        {
+            Inconclusive = [new("Alpha.csproj", finding)],
+            Coverage = coverage with { UncheckedLookups = [new UncheckedLookup("Widget.cs", 4, 9, ["customFactory"], "No path reaches the type.")] },
+        };
+
+        // Act
+        await reporter.ReportAsync(result, TestContext.Current.CancellationToken);
+
+        // Assert
+        var lines = writer.ToString().TrimEnd().Split(Environment.NewLine);
+        Assert.Equal(
+            [
+                "he.json(3,3): inconclusive LOC0115: Unknown.",
+                "Widget.cs(4,9): unchecked lookup: No path reaches the type.",
+                "Linted 2 file(s); no diagnostics.",
+                "1 of 1 lookup(s) went unchecked; each is listed above with why.",
+                "1 finding(s) were inconclusive, since they rest on what Locali's runtime does not define in a project on another version; each is listed above.",
             ],
             lines);
     }

@@ -5,9 +5,24 @@ using System.Text;
 using Forma.Locali.Projects;
 using Forma.Locali.Rules.Projects;
 
+using Microsoft.Extensions.Options;
+
 public sealed class RuntimeVersionCheckerTests
 {
     private const string Project = "Contoso.App.csproj";
+
+    [Fact]
+    public void Should_leave_alone_a_package_of_another_version_where_the_run_does_not_require_the_match()
+    {
+        // Arrange
+        var project = Loaded(LocalizationRuntimeSource.Package, "0.0.1");
+
+        // Act
+        var diagnostics = Check(project, strictRuntime: false);
+
+        // Assert
+        Assert.Empty(diagnostics);
+    }
 
     [Fact]
     public void Should_report_a_project_taking_a_package_of_another_version_at_the_project()
@@ -124,6 +139,9 @@ public sealed class RuntimeVersionCheckerTests
         return LocaliReleases.Read(stream);
     }
 
-    private static IReadOnlyList<LintingDiagnostic> Check(LoadedProject project, LocaliReleases? releases = null)
-        => ProjectLinterTestFactory.Check(new RuntimeVersionChecker(releases ?? Releases("""{ "releases": [] }""")), project, []);
+    private static IReadOnlyList<LintingDiagnostic> Check(LoadedProject project, LocaliReleases? releases = null, bool strictRuntime = true)
+        => ProjectLinterTestFactory.Check(
+            new RuntimeVersionChecker(releases ?? Releases("""{ "releases": [] }"""), Options.Create(new LinterOptions { StrictRuntime = strictRuntime })),
+            project,
+            []);
 }

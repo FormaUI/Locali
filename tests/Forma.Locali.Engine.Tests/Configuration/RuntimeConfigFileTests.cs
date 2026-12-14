@@ -50,6 +50,39 @@ public sealed class RuntimeConfigFileTests
     }
 
     [Fact]
+    public void Should_flag_a_key_the_runtime_does_not_read_as_one_another_version_may_read()
+    {
+        // Arrange
+        var file = RuntimeConfigFileTestFactory.Read("""{ "fallbackCulture": "en" }""");
+
+        // Assert
+        Assert.True(Assert.Single(file.MalformedValues).IsUnrecognized);
+    }
+
+    [Fact]
+    public void Should_flag_a_path_token_the_runtime_does_not_define_as_one_another_version_may_define()
+    {
+        // Arrange
+        var file = RuntimeConfigFileTestFactory.Read("""{ "paths": ["$RootDir/$Folder.$Culture$Extension"] }""");
+
+        // Assert
+        Assert.True(Assert.Single(file.MalformedValues).IsUnrecognized);
+    }
+
+    [Theory]
+    [InlineData("""{ "paths": ["$RootDir/$Culture.$Culture$Extension"] }""")]
+    [InlineData("""{ "paths": [] }""")]
+    [InlineData("""{ "rootDir": "/strings" }""")]
+    public void Should_flag_a_value_the_runtime_refuses_as_one_every_version_refuses(string json)
+    {
+        // Arrange
+        var file = RuntimeConfigFileTestFactory.Read(json);
+
+        // Assert
+        Assert.False(Assert.Single(file.MalformedValues).IsUnrecognized);
+    }
+
+    [Fact]
     public void Should_flag_a_malformed_path_where_its_token_is_written()
     {
         // Arrange

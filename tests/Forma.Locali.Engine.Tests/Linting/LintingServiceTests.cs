@@ -671,6 +671,127 @@ public sealed class LintingServiceTests
     }
 
     [Fact]
+    public async Task Should_hold_what_a_project_on_another_version_may_define_inconclusive()
+    {
+        // Arrange — another version may define '$fallback'.
+        using var directory = new TempDirectory();
+        var project = directory.Write(Path.Combine("Widgets", "Scratch.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var file = directory.Write(Path.Combine("Widgets", ".locales", LocalizationFileFakeData.HebrewName), LocalizationFileFakeData.WithLocalizationEntry("$fallback", "en"));
+        var loader = new StubProjectLoader(OnRuntime(project, "0.0.1"));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, projectLoader: loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Empty(result.Diagnostics),
+            () => Assert.Equal([(project, file, LintingCodes.ReservedShapedKey)], result.Inconclusive.Select(finding => (finding.Project, finding.Diagnostic.Path, finding.Diagnostic.Code))));
+    }
+
+    [Fact]
+    public async Task Should_report_what_Locali_does_not_define_in_a_project_on_the_version_it_targets()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var project = directory.Write(Path.Combine("Widgets", "Scratch.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        directory.Write(Path.Combine("Widgets", ".locales", LocalizationFileFakeData.HebrewName), LocalizationFileFakeData.WithLocalizationEntry("$fallback", "en"));
+        var loader = new StubProjectLoader(OnRuntime(project, LocalizationRuntime.Version));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, projectLoader: loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal([LintingCodes.ReservedShapedKey], result.Diagnostics.Codes()),
+            () => Assert.Empty(result.Inconclusive));
+    }
+
+    [Fact]
+    public async Task Should_report_what_holds_whatever_the_version_in_a_project_on_another()
+    {
+        // Arrange — a key declared twice loses its first text in every version.
+        using var directory = new TempDirectory();
+        var project = directory.Write(Path.Combine("Widgets", "Scratch.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        directory.Write(
+            Path.Combine("Widgets", ".locales", LocalizationFileFakeData.HebrewName),
+            """{ "$localization": "SchemaVersion: 1.0.0; Culture: he;", "$fallback": "en", "Today": "ראשון", "Today": "אחרון" }""");
+        var loader = new StubProjectLoader(OnRuntime(project, "0.0.1"));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal([LintingCodes.DuplicateKey], result.Diagnostics.Codes()),
+            () => Assert.Contains(result.Inconclusive, finding => finding.Diagnostic.Code == LintingCodes.ReservedShapedKey));
+    }
+
+    [Fact]
+    public async Task Should_hold_a_locale_config_key_a_project_on_another_version_may_read_inconclusive()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var project = directory.Write("Scratch.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var config = directory.Write(".locale.json", """{ "fallbackCulture": "en" }""");
+        var resourceNames = new Dictionary<string, string> { [Path.GetFullPath(config)] = "Scratch/.locale.json" };
+        var compilation = CompilationTestFactory.Unreferenced("namespace Scratch; public sealed class Widget;");
+        var loader = new StubProjectLoader(new LoadedProject(project, compilation, false, false, EmbeddedResourceNames: resourceNames) { LocalizationRuntime = new(LocalizationRuntimeSource.Package, "0.0.1") });
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, projectLoader: loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Empty(result.Diagnostics),
+            () => Assert.Equal([LintingCodes.MalformedLocaleConfig], result.Inconclusive.Select(finding => finding.Diagnostic.Code)));
+    }
+
+    [Fact]
+    public async Task Should_hold_what_a_project_rule_finds_inconclusive_where_the_projects_files_hold_what_its_version_may_define()
+    {
+        // Arrange — a config beneath the project's root is reported by a rule reading the project's files, one of which holds '$fallback'.
+        using var directory = new TempDirectory();
+        var project = directory.Write("Scratch.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var config = directory.Write(Path.Combine("Components", ".locale.json"), "{}");
+        var file = directory.Write(Path.Combine("Components", ".locales", "Widget.he.json"), LocalizationFileFakeData.WithLocalizationEntry("$fallback", "en"));
+        var resourceNames = new Dictionary<string, string>
+        {
+            [Path.GetFullPath(config)] = "Scratch/Components/.locale.json",
+            [Path.GetFullPath(file)] = "Scratch/Components/.locales/Widget.he.json",
+        };
+        var compilation = CompilationTestFactory.Unreferenced("namespace Scratch.Components; public sealed class Widget;");
+        var loader = new StubProjectLoader(new LoadedProject(project, compilation, false, false, EmbeddedResourceNames: resourceNames) { LocalizationRuntime = new(LocalizationRuntimeSource.Package, "0.0.1") });
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, projectLoader: loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Empty(result.Diagnostics),
+            () => Assert.Contains(result.Inconclusive, finding => finding.Diagnostic.Code == LintingCodes.MalformedLocaleConfig && finding.Diagnostic.Path == config));
+    }
+
+    [Fact]
+    public async Task Should_report_what_a_project_rule_finds_in_a_project_on_another_version_whose_files_hold_nothing_it_may_define()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var project = directory.Write("Scratch.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var config = directory.Write(Path.Combine("Components", ".locale.json"), "{}");
+        var resourceNames = new Dictionary<string, string> { [Path.GetFullPath(config)] = "Scratch/Components/.locale.json" };
+        var compilation = CompilationTestFactory.Unreferenced("namespace Scratch.Components; public sealed class Widget;");
+        var loader = new StubProjectLoader(new LoadedProject(project, compilation, false, false, EmbeddedResourceNames: resourceNames) { LocalizationRuntime = new(LocalizationRuntimeSource.Package, "0.0.1") });
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, projectLoader: loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal([LintingCodes.MalformedLocaleConfig], result.Diagnostics.Codes()),
+            () => Assert.Empty(result.Inconclusive));
+    }
+
+    [Fact]
     public async Task Should_read_the_files_of_every_project_a_solution_run_loads()
     {
         // Arrange — a tree never built loads the projects a solution's projects reference, which the solution need not list.
@@ -1232,4 +1353,8 @@ public sealed class LintingServiceTests
 
         return (compilation, new LoadedProject(path, compilation, false, false));
     }
+
+    // A project building nothing, taking the given version of the runtime's localization core as a package.
+    private static LoadedProject OnRuntime(string path, string version)
+        => new(path, CompilationTestFactory.Building("Scratch"), false, false) { LocalizationRuntime = new(LocalizationRuntimeSource.Package, version) };
 }

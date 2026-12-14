@@ -89,6 +89,34 @@ public sealed class CallsiteRuleTests
         Assert.Equal([LintingCodes.SoleArgumentExpected], diagnostics.Codes());
     }
 
+    [Theory]
+    [InlineData("[$ ordinal; one: #st; other: #th; $]")]
+    [InlineData("[$ plural; one: # file; some: # files; other: # files; $]")]
+    public void Should_report_a_keyword_or_a_field_the_runtime_does_not_define_as_one_another_version_may(string key)
+    {
+        // Act
+        var diagnostic = Assert.Single(SourceLinterTestFactory.Lint(
+            $$"""public string Read() => locale["{{key}}", 1];"""));
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal(LintingCodes.MalformedSourceExpression, diagnostic.Code),
+            () => Assert.True(diagnostic.IsUnrecognized));
+    }
+
+    [Fact]
+    public void Should_report_an_expression_written_against_the_grammar_as_one_every_version_refuses()
+    {
+        // Act
+        var diagnostic = Assert.Single(SourceLinterTestFactory.Lint(
+            """public string Read() => locale["[$ plural; one: # file; other: # files $]", 1];"""));
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal(LintingCodes.MalformedSourceExpression, diagnostic.Code),
+            () => Assert.False(diagnostic.IsUnrecognized));
+    }
+
     [Fact]
     public void Should_accept_an_expression_naming_no_argument_when_one_value_is_supplied()
     {

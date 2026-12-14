@@ -21,16 +21,28 @@ public sealed class ReservedEntryOrderChecker : ILocalizationFileRuleChecker
         ArgumentNullException.ThrowIfNull(context);
 
         var sawTopLevelItem = false;
+        var sawUndefinedReservedName = false;
 
         // The top-level items in order, a section's entries standing for the section once.
         foreach (var (name, offset) in GetTopLevelItems(context.Document))
         {
             if (name == LocalizationSchema.SharedKey)
             {
+                var message = $"'{LocalizationSchema.SharedKey}' has to come before every entry and section, directly after '{LocalizationSchema.Marker}'.";
                 if (sawTopLevelItem)
                 {
-                    context.Report(Code, offset, $"'{LocalizationSchema.SharedKey}' has to come before every entry and section, directly after '{LocalizationSchema.Marker}'.");
+                    context.Report(Code, offset, message);
                 }
+
+                // A reserved entry the runtime does not define may be one another version defines to come first.
+                else if (sawUndefinedReservedName)
+                {
+                    context.ReportUnrecognized(Code, offset, message);
+                }
+            }
+            else if (ReservedNames.IsUndefined(name))
+            {
+                sawUndefinedReservedName = true;
             }
             else if (name != LocalizationSchema.Marker)
             {

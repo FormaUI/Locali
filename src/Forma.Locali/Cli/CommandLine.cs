@@ -12,22 +12,32 @@ public static class CommandLine
         => """
            Usage: locali --path <file-or-directory> [--report [<path>]] [--exclude <glob>]
                          [--severity <level>] [--property <name>=<value>]
+                         [--strict-runtime] [--verbose]
 
-             --path     The file or directory to lint. A directory is searched recursively.
-             --report   Write a JSON report. Defaults to localization-report.json in the
-                        current directory; a path ending in .json names the file, and any
-                        other path names the directory to write the default name into.
-             --exclude  Leave every file whose path matches the glob unread. May be given
-                        more than once. Matching is case-insensitive against the whole
-                        path written with forward slashes, and '*' spans separators, so
-                        '*/Fixtures/*' skips a folder wherever it sits.
-             --severity The lowest severity to report: 'error' or 'warning'. 'warning'
-                        includes both warnings and errors. Defaults to 'error'; omitted
-                        warnings do not fail the run, and the summary briefs them by rule.
-             --property An MSBuild property every project is loaded with, written as
-                        'Configuration=Release'. May be given more than once. A project
-                        loads as its default build otherwise, so what it compiles or
-                        embeds only under another configuration goes unseen.
+             --path           The file or directory to lint. A directory is searched
+                              recursively.
+             --report         Write a JSON report. Defaults to localization-report.json in
+                              the current directory; a path ending in .json names the file,
+                              and any other path names the directory to write the default
+                              name into.
+             --exclude        Leave every file whose path matches the glob unread. May be
+                              given more than once. Matching is case-insensitive against the
+                              whole path written with forward slashes, and '*' spans
+                              separators, so '*/Fixtures/*' skips a folder wherever it sits.
+             --severity       The lowest severity to report: 'error' or 'warning'. 'warning'
+                              includes both warnings and errors. Defaults to 'error'; omitted
+                              warnings do not fail the run, and the summary briefs them by
+                              rule.
+             --property       An MSBuild property every project is loaded with, written as
+                              'Configuration=Release'. May be given more than once. A
+                              project loads as its default build otherwise, so what it
+                              compiles or embeds only under another configuration goes
+                              unseen.
+             --strict-runtime Report a project taking a package of Forma's localization
+                              runtime at another version than Locali targets as an error.
+                              Without it, the run says so once for each version it finds.
+             --verbose        List each inconclusive finding and each unchecked lookup,
+                              rather than counting them. The run's outcome is the same.
            """;
 
     /// <summary>Reads the arguments, reporting the reason rather than throwing when they do not make sense.</summary>
@@ -44,6 +54,8 @@ public static class CommandLine
         var excludes = new List<string>();
         var properties = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var severity = LintingSeverity.Error;
+        var strictRuntime = false;
+        var verbose = false;
 
         for (var index = 0; index < args.Length; index++)
         {
@@ -123,6 +135,16 @@ public static class CommandLine
 
                     break;
 
+                case "--strict-runtime":
+                    strictRuntime = true;
+
+                    break;
+
+                case "--verbose":
+                    verbose = true;
+
+                    break;
+
                 default:
                     error = $"'{args[index]}' is not an argument the linter takes.";
 
@@ -144,6 +166,8 @@ public static class CommandLine
             Excludes = excludes,
             Properties = properties,
             MinimumSeverity = severity,
+            StrictRuntime = strictRuntime,
+            Verbose = verbose,
         };
 
         return true;

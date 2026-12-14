@@ -281,6 +281,24 @@ public sealed class SchemaLinterTests
         Assert.Equal([LintingCodes.UnknownMetadataField], diagnostics.Codes());
     }
 
+    [Theory]
+    [InlineData("SchemaVersion: 1.1.0; Culture: he;")]
+    [InlineData("SchemaVersion: 2.0.0; Culture: he;")]
+    [InlineData("SchemaVersion: 1.0.0; Culture: he; Fallback: en;")]
+    public void Should_report_a_schema_version_or_a_field_this_build_does_not_define_as_one_another_version_may(string marker)
+    {
+        // Arrange
+        var document = LocalizationDocumentTestFactory.Read(
+            LocalizationFileFakeData.HebrewName,
+            LocalizationFileFakeData.WithMarker(marker));
+
+        // Act
+        var diagnostic = Assert.Single(SchemaLinterTestFactory.Create().Lint(document, "he"));
+
+        // Assert
+        Assert.True(diagnostic.IsUnrecognized);
+    }
+
     [Fact]
     public void Should_treat_an_unknown_field_as_a_warning()
     {
@@ -367,5 +385,84 @@ public sealed class SchemaLinterTests
 
         // Assert
         Assert.Equal("C:/x/Colocated.he.json(2,20): error LOC0108: Wrong.", written);
+    }
+
+    [Fact]
+    public void Should_count_what_a_rule_finds_beneath_a_reserved_entry_the_runtime_does_not_define_as_resting_on_it()
+    {
+        // Arrange — another version may define what '$fallback' holds, numbers among it.
+        var document = LocalizationDocumentTestFactory.Read(
+            LocalizationFileFakeData.HebrewName,
+            """{ "$localization": "SchemaVersion: 1.0.0; Culture: he;", "$fallback": { "Count": 5 } }""");
+
+        // Act
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal([LintingCodes.ReservedShapedKey, LintingCodes.InvalidEntryValue], diagnostics.Codes().OrderBy(code => code.Id, StringComparer.Ordinal)),
+            () => Assert.All(diagnostics, diagnostic => Assert.True(diagnostic.IsUnrecognized)));
+    }
+
+    [Fact]
+    public void Should_count_what_a_rule_finds_beside_a_reserved_entry_the_runtime_does_not_define_as_its_own()
+    {
+        // Arrange
+        var document = LocalizationDocumentTestFactory.Read(
+            LocalizationFileFakeData.HebrewName,
+            """{ "$localization": "SchemaVersion: 1.0.0; Culture: he;", "$fallback": "en", "Count": 5 }""");
+
+        // Act
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+
+        // Assert
+        Assert.False(Assert.Single(diagnostics, diagnostic => diagnostic.Code == LintingCodes.InvalidEntryValue).IsUnrecognized);
+    }
+
+    [Fact]
+    public void Should_count_what_a_rule_finds_in_a_file_of_another_schema_major_as_resting_on_it()
+    {
+        // Arrange — the file's culture differs from its name's, which the schema it declares may not hold it to.
+        var document = LocalizationDocumentTestFactory.Read(
+            LocalizationFileFakeData.HebrewName,
+            LocalizationFileFakeData.WithMarker("SchemaVersion: 2.0.0; Culture: en;"));
+
+        // Act
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal([LintingCodes.SchemaVersionMismatch, LintingCodes.CultureMismatch], diagnostics.Codes().OrderBy(code => code.Id, StringComparer.Ordinal)),
+            () => Assert.All(diagnostics, diagnostic => Assert.True(diagnostic.IsUnrecognized)));
+    }
+
+    [Fact]
+    public void Should_count_a_key_declared_twice_as_its_own_whatever_the_schema()
+    {
+        // Arrange — the file reads as JSON whatever schema it declares, and keeps its last text.
+        var document = LocalizationDocumentTestFactory.Read(
+            LocalizationFileFakeData.HebrewName,
+            """{ "$localization": "SchemaVersion: 2.0.0; Culture: he;", "Today": "ראשון", "Today": "אחרון" }""");
+
+        // Act
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+
+        // Assert
+        Assert.False(Assert.Single(diagnostics, diagnostic => diagnostic.Code == LintingCodes.DuplicateKey).IsUnrecognized);
+    }
+
+    [Fact]
+    public void Should_count_what_a_rule_finds_in_a_file_of_another_schema_minor_as_its_own()
+    {
+        // Arrange — the runtime loads a file of another minor.
+        var document = LocalizationDocumentTestFactory.Read(
+            LocalizationFileFakeData.HebrewName,
+            LocalizationFileFakeData.WithMarker("SchemaVersion: 1.9.0; Culture: en;"));
+
+        // Act
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document, "he");
+
+        // Assert
+        Assert.False(Assert.Single(diagnostics, diagnostic => diagnostic.Code == LintingCodes.CultureMismatch).IsUnrecognized);
     }
 }

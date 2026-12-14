@@ -72,6 +72,8 @@ internal static class Program
                 bound.Excludes = options.Excludes;
                 bound.Properties = options.Properties;
                 bound.MinimumSeverity = options.MinimumSeverity;
+                bound.StrictRuntime = options.StrictRuntime;
+                bound.Verbose = options.Verbose;
             })
             .Validate(
                 bound => File.Exists(bound.Path) || Directory.Exists(bound.Path),
@@ -86,7 +88,7 @@ internal static class Program
         builder.Services.AddSingleton<ILocaleFileFormat, JsonLocaleFileFormat>();
         builder.Services.AddLocaliEngine();
 
-        builder.Services.AddSingleton<IDiagnosticReporter>(_ => new ConsoleDiagnosticReporter(Console.Out));
+        builder.Services.AddSingleton<IDiagnosticReporter>(_ => new ConsoleDiagnosticReporter(Console.Out, options.Verbose));
 
         // The report writer only exists when one was asked for, so nothing has to check for a missing path later.
         if (options.ReportPath is { } report)

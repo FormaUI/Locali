@@ -1,6 +1,9 @@
 namespace Forma.Locali.Tests.Sources;
 
 using Forma.Locali.Projects;
+using Forma.Locali.Rules.Projects;
+
+using Microsoft.Extensions.Options;
 
 public sealed class ProjectLinterTests
 {
@@ -22,12 +25,46 @@ public sealed class ProjectLinterTests
         var project = new LoadedProject(projectPath, CompilationTestFactory.Unreferenced("namespace Scratch.Components; public sealed class Widget;"), false, false, EmbeddedResourceNames: resourceNames);
 
         // Act
-        var diagnostics = new ProjectLinter(ProjectLinterTestFactory.Checkers()).Lint(project, [first, second, file], [], [], RunLocalizations.Resolve(LocaleFormatTestFactory.Json.RuntimeFormat, [project], _ => [first, second, file], [], []));
+        var diagnostics = new ProjectLinter(ProjectLinterTestFactory.Checkers()).Lint(project, [first, second, file], [], [], RunLocalizations.Resolve(LocaleFormatTestFactory.Json.RuntimeFormat, [project], _ => [first, second, file], [], []), restsOnUnrecognized: false);
 
         // Assert
         Assert.Multiple(
             () => Assert.Equal([LintingCodes.MalformedLocaleConfig, LintingCodes.MalformedLocaleConfig], diagnostics.Codes()),
             () => Assert.Single(diagnostics, diagnostic => diagnostic.Path == projectPath),
             () => Assert.Single(diagnostics, diagnostic => diagnostic.Path == second));
+    }
+
+    [Fact]
+    public void Should_count_what_a_rule_reading_the_files_finds_as_resting_on_what_they_hold_where_told_so()
+    {
+        // Arrange — the config sits beneath the project's root, which a rule reading the files reports.
+        using var directory = new TempDirectory();
+        var config = directory.Write(Path.Combine("Components", ".locale.json"), "{}");
+        var project = new LoadedProject(
+            Path.Combine(directory.Root, "Scratch.csproj"),
+            CompilationTestFactory.Unreferenced("namespace Scratch.Components; public sealed class Widget;"),
+            false,
+            false,
+            EmbeddedResourceNames: new Dictionary<string, string> { [Path.GetFullPath(config)] = "Scratch/Components/.locale.json" });
+
+        // Act
+        var diagnostics = new ProjectLinter(ProjectLinterTestFactory.Checkers()).Lint(project, [config], [], [], RunLocalizations.Resolve(LocaleFormatTestFactory.Json.RuntimeFormat, [project], _ => [config], [], []), restsOnUnrecognized: true);
+
+        // Assert
+        Assert.True(Assert.Single(diagnostics).IsUnrecognized);
+    }
+
+    [Fact]
+    public void Should_count_what_the_version_rule_finds_as_its_own_wherever_the_files_stand()
+    {
+        // Arrange — the version a project takes is read off its reference, not its files.
+        var project = new LoadedProject("Scratch.csproj", null, false, false) { LocalizationRuntime = new(LocalizationRuntimeSource.Package, "0.0.1") };
+        var checker = new RuntimeVersionChecker(LocaliReleases.ReadShipped(), Options.Create(new LinterOptions { StrictRuntime = true }));
+
+        // Act
+        var diagnostics = new ProjectLinter([checker]).Lint(project, [], [], [], RunLocalizations.Resolve(LocaleFormatTestFactory.Json.RuntimeFormat, [project], _ => [], [], []), restsOnUnrecognized: true);
+
+        // Assert
+        Assert.False(Assert.Single(diagnostics).IsUnrecognized);
     }
 }

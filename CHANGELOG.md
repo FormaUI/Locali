@@ -26,9 +26,18 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   each project's reference to the runtime's core, with how it stands to that version, under `runtimeCompatibility`. A
   line after the summary counts the projects that take the core from its source or as a bare assembly, which Locali
   can't hold to a release.
-- [LOC0030](docs/linting-rules.md#loc0030--a-runtime-locali-does-not-target), an error, reports a project that takes
-  a package of Forma's localization runtime at a version other than the one Locali targets, naming the release of
+- A run over a project on another version of Forma's localization runtime than the one Locali targets says so once
+  for each version, naming the release of Locali that targets it where Locali records one, and fails for none of it.
+  A finding there that rests on what Locali's runtime doesn't define, such as a reserved entry, a metadata field or
+  an expression's keyword of a later version, is inconclusive: the summary counts them, and the JSON report lists
+  them for each project under `inconclusive`, with each project's `analysis`, as
+  [Projects on another version of the runtime](docs/linting-rules.md#projects-on-another-version-of-the-runtime)
+  sets out. Every other finding is reported as before.
+- `--strict-runtime` holds every project to the version Locali targets: a project that takes a package of another
+  is [LOC0030](docs/linting-rules.md#loc0030--a-runtime-locali-does-not-target), an error, naming the release of
   Locali that targets the project's where Locali records one.
+- `--verbose` lists each inconclusive finding and each unchecked lookup before the summary, in the navigable shape
+  of a diagnostic, rather than counting them. The run's outcome is the same.
 
 ## `1.0.0-preview.29`
 

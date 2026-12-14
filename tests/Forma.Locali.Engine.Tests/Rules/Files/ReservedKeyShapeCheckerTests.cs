@@ -20,6 +20,21 @@ public sealed class ReservedKeyShapeCheckerTests
         Assert.Equal([LintingCodes.ReservedShapedKey], diagnostics.Codes());
     }
 
+    [Fact]
+    public void Should_report_a_key_shaped_like_a_reserved_entry_as_one_another_version_may_define()
+    {
+        // Arrange
+        var document = LocalizationDocumentTestFactory.Read(
+            LocalizationFileFakeData.HebrewName,
+            LocalizationFileFakeData.WithLocalizationEntry("$fallback", "en"));
+
+        // Act
+        var diagnostic = Assert.Single(SchemaLinterTestFactory.Create().Lint(document, "he"));
+
+        // Assert
+        Assert.True(diagnostic.IsUnrecognized);
+    }
+
     [Theory]
     [InlineData("$")]
     [InlineData("$ per month")]

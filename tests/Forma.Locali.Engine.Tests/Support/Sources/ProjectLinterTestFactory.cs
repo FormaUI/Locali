@@ -6,6 +6,8 @@ using Forma.Locali.Rules;
 using Forma.Locali.Rules.Projects;
 using Forma.Locali.Sources;
 
+using Microsoft.Extensions.Options;
+
 /// <summary>Builds the project rules the linter ships with, and runs one over a project.</summary>
 public static class ProjectLinterTestFactory
 {
@@ -29,7 +31,7 @@ public static class ProjectLinterTestFactory
             new LocalePackAssemblyChecker(),
             new LocaleSourceChecker(lintingConfiguration ?? new LintingConfiguration(Path.GetTempPath()), LocaleFormatTestFactory.Json),
             new CultureInRootNamespaceChecker(),
-            new RuntimeVersionChecker(LocaliReleases.ReadShipped()),
+            new RuntimeVersionChecker(LocaliReleases.ReadShipped(), Options.Create(new LinterOptions())),
         ];
 
     /// <summary>What one project rule reports over a project's files, resolved as the linter resolves them.</summary>
@@ -53,6 +55,6 @@ public static class ProjectLinterTestFactory
 
         var run = RunLocalizations.Resolve(LocaleFormatTestFactory.Json.RuntimeFormat, [project], _ => localizationFiles, packs ?? [], builtAssemblies ?? []);
 
-        return new ProjectLinter([checker]).Lint(project, localizationFiles, callsites ?? [], packs ?? [], run);
+        return new ProjectLinter([checker]).Lint(project, localizationFiles, callsites ?? [], packs ?? [], run, restsOnUnrecognized: false);
     }
 }

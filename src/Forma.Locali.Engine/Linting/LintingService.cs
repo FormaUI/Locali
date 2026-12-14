@@ -21,6 +21,7 @@ using Microsoft.Extensions.Options;
 /// <param name="projectLinter">Checks a project's locale files read whole.</param>
 /// <param name="lintingConfiguration">The one <c>.locali.json</c> the run applies.</param>
 /// <param name="localeFormat">Reads a locale pack's files as the runtime reads them.</param>
+/// <param name="releases">The earlier releases of Locali, which name the one targeting a project's version.</param>
 public sealed class LintingService(
     IOptions<LinterOptions> options,
     ILintingTargetResolver resolver,
@@ -29,7 +30,8 @@ public sealed class LintingService(
     ISourceLinter sourcesLinter,
     IProjectLinter projectLinter,
     ILintingConfiguration lintingConfiguration,
-    ILocaleFormat localeFormat) : ILintingService
+    ILocaleFormat localeFormat,
+    LocaliReleases releases) : ILintingService
 {
     private static readonly IReadOnlySet<LintingCode> NoConfigIgnores = new HashSet<LintingCode>();
 
@@ -41,6 +43,7 @@ public sealed class LintingService(
     private readonly IProjectLinter _projects = projectLinter ?? throw new ArgumentNullException(nameof(projectLinter));
     private readonly ILintingConfiguration _lintingConfiguration = lintingConfiguration ?? throw new ArgumentNullException(nameof(lintingConfiguration));
     private readonly ILocaleFormat _localeFormat = localeFormat ?? throw new ArgumentNullException(nameof(localeFormat));
+    private readonly LocaliReleases _releases = releases ?? throw new ArgumentNullException(nameof(releases));
 
     /// <inheritdoc />
     public async ValueTask<LintingResult> RunAsync(CancellationToken cancellationToken = default)
@@ -67,11 +70,36 @@ public sealed class LintingService(
                 }
             }).ConfigureAwait(false);
 
-        var (projectDiagnostics, coverage) = LintProjects(target, wanted, linted, cancellationToken);
-        foreach (var diagnostic in projectDiagnostics)
+        // A project on another version of the runtime, or one whose version cannot be read, may define what Locali's runtime does not.
+        RuntimeCompatibility[] compatibility =
+        [
+            .. linted
+                .Select(entry => RuntimeCompatibility.Of(entry.Project))
+                .OfType<RuntimeCompatibility>()
+                .Select(entry => entry is { Analysis: RuntimeAnalysis.Partial, Version: { } version } ? entry with { LocaliRelease = _releases.FindTargeting(version) } : entry)
+                .OrderBy(entry => entry.Project, StringComparer.Ordinal),
+        ];
+        var partial = compatibility
+            .Where(entry => entry.Analysis == RuntimeAnalysis.Partial)
+            .ToDictionary(entry => Path.GetFullPath(entry.Project), entry => entry.Project, StringComparer.OrdinalIgnoreCase);
+
+        // A locale file is read by each project owning it, and any other file by the nearest project above it.
+        var readers = target.LocalizationFilesByProject
+            .SelectMany(pair => pair.Value.Select(file => (File: Path.GetFullPath(file), Project: pair.Key)))
+            .GroupBy(pair => pair.File, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => (IReadOnlyList<string>)[.. group.Select(pair => pair.Project)], StringComparer.OrdinalIgnoreCase);
+
+        IReadOnlyList<string> ReadersOf(string path)
         {
-            diagnostics.Add(diagnostic);
+            var fullPath = Path.GetFullPath(path);
+
+            return readers.TryGetValue(fullPath, out var projects) ? projects
+                : found.ProjectsByFile.TryGetValue(fullPath, out var project) ? [project]
+                : [];
         }
+
+        var holding = diagnostics.Where(diagnostic => diagnostic.IsUnrecognized).SelectMany(diagnostic => ReadersOf(diagnostic.Path)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var (projectDiagnostics, coverage) = LintProjects(target, wanted, linted, partial.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase), holding, ReadersOf, cancellationToken);
 
         // The linting configuration is asked about every file beneath the path, even one with nothing to report or one the run
         // leaves unread, such as another solution's in the same folder, so a glob matching only those is not mistaken for one
@@ -113,25 +141,37 @@ public sealed class LintingService(
             }
         }
 
-        var all = diagnostics.ToArray();
+        (LintingDiagnostic Diagnostic, string? Project)[] all = [.. diagnostics.Select(Unowned), .. projectDiagnostics];
 
         bool IsIgnored(LintingDiagnostic diagnostic)
         {
             return configIgnores.GetValueOrDefault(Path.GetFullPath(diagnostic.Path), NoConfigIgnores).Contains(diagnostic.Code);
         }
 
-        // What the linting configuration leaves out never reaches the result, whatever the severity.
-        LintingDiagnostic[] reported =
-        [
-            .. all
-                .Where(diagnostic => !IsIgnored(diagnostic) && diagnostic.Severity >= _options.MinimumSeverity)
-                .OrderBy(diagnostic => diagnostic.Path, StringComparer.Ordinal)
-                .ThenBy(diagnostic => diagnostic.Line)
-                .ThenBy(diagnostic => diagnostic.Column),
-        ];
+        bool IsLeftOut(LintingDiagnostic diagnostic)
+        {
+            return IsIgnored(diagnostic) || diagnostic.Severity < _options.MinimumSeverity;
+        }
+
+        // What the linting configuration leaves out never reaches the result, whatever the severity. A finding resting on what Locali's
+        // runtime does not define is inconclusive where every project reading it may define it, and is listed under each rather than reported.
+        var reported = new List<LintingDiagnostic>();
+        var inconclusiveFindings = new List<InconclusiveFinding>();
+        foreach (var (diagnostic, project) in all.Where(entry => !IsLeftOut(entry.Diagnostic)))
+        {
+            IReadOnlyList<string> owners = project is { } owner ? [owner] : ReadersOf(diagnostic.Path);
+            if (diagnostic.IsUnrecognized && owners.Count > 0 && owners.All(partial.ContainsKey))
+            {
+                inconclusiveFindings.AddRange(owners.Select(reader => new InconclusiveFinding(partial[reader], diagnostic)));
+            }
+            else
+            {
+                reported.Add(diagnostic);
+            }
+        }
 
         // What was left out is still counted per rule, whether the severity or the linting configuration is why.
-        var leftOut = all.Where(diagnostic => IsIgnored(diagnostic) || diagnostic.Severity < _options.MinimumSeverity).ToArray();
+        var leftOut = all.Select(entry => entry.Diagnostic).Where(IsLeftOut).ToArray();
 
         SuppressedRule[] suppressed =
         [
@@ -141,20 +181,33 @@ public sealed class LintingService(
                 .OrderBy(rule => rule.Code.Id, StringComparer.Ordinal),
         ];
 
-        return new LintingResult(reported, target.FileCount, suppressed, leftOut.Count(IsIgnored))
+        LintingDiagnostic[] ordered =
+        [
+            .. reported
+                .OrderBy(diagnostic => diagnostic.Path, StringComparer.Ordinal)
+                .ThenBy(diagnostic => diagnostic.Line)
+                .ThenBy(diagnostic => diagnostic.Column),
+        ];
+
+        return new LintingResult(ordered, target.FileCount, suppressed, leftOut.Count(IsIgnored))
         {
             Coverage = coverage,
             ReferencesReadFromBuiltAssembly = ReferencedProjects(linted, project => project.ReferencesReadFromBuiltAssembly),
             ReferencesCompiledFromSource = ReferencedProjects(linted, project => project.ReferencesCompiledFromSource),
-            RuntimeCompatibility =
+            RuntimeCompatibility = compatibility,
+            Inconclusive =
             [
-                .. linted
-                    .Select(entry => RuntimeCompatibility.Of(entry.Project))
-                    .OfType<RuntimeCompatibility>()
-                    .OrderBy(compatibility => compatibility.Project, StringComparer.Ordinal),
+                .. inconclusiveFindings
+                    .OrderBy(finding => finding.Project, StringComparer.Ordinal)
+                    .ThenBy(finding => finding.Diagnostic.Path, StringComparer.Ordinal)
+                    .ThenBy(finding => finding.Diagnostic.Line)
+                    .ThenBy(finding => finding.Diagnostic.Column),
             ],
         };
     }
+
+    private static (LintingDiagnostic Diagnostic, string? Project) Unowned(LintingDiagnostic diagnostic)
+        => (diagnostic, null);
 
     private static string[] ReferencedProjects(List<(LoadedProject Project, SourceLintResult Sources)> linted, Func<LoadedProject, IReadOnlyList<string>> referencesOf)
         => [.. linted.SelectMany(entry => referencesOf(entry.Project)).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.Ordinal)];
@@ -187,10 +240,14 @@ public sealed class LintingService(
             .Where(Path.IsPathFullyQualified)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-    private (IReadOnlyList<LintingDiagnostic> Diagnostics, LookupCoverage Coverage) LintProjects(
+    // Each finding comes with the project it was found for, where it is one project's rather than its file's.
+    private (IReadOnlyList<(LintingDiagnostic Diagnostic, string? Project)> Diagnostics, LookupCoverage Coverage) LintProjects(
         LintingTarget target,
         HashSet<string> wanted,
         List<(LoadedProject Project, SourceLintResult Sources)> linted,
+        HashSet<string> partial,
+        HashSet<string> holding,
+        Func<string, IReadOnlyList<string>> readersOf,
         CancellationToken cancellationToken)
     {
         if (target.Projects.Count == 0)
@@ -198,7 +255,7 @@ public sealed class LintingService(
             return ([], LookupCoverage.None);
         }
 
-        var diagnostics = new List<LintingDiagnostic>();
+        var diagnostics = new List<(LintingDiagnostic Diagnostic, string? Project)>();
 
         // The project rules wait for every project, since a locale pack's folders are resolved against the whole run and read for the projects they name.
         var projects = new LoadedProjects([.. linted.Select(entry => entry.Project)], target.IsSolution);
@@ -236,19 +293,30 @@ public sealed class LintingService(
             return [.. forwarded.ByProject.GetValueOrDefault(project.Path, []).Where(site => wanted.Contains(site.Key.Location.Path))];
         }
 
-        diagnostics.AddRange(_sources.Lint([.. linted.SelectMany(entry => Forwarded(entry.Project))]));
+        var forwardedDiagnostics = _sources.Lint([.. linted.SelectMany(entry => Forwarded(entry.Project))]);
+        diagnostics.AddRange(forwardedDiagnostics.Select(Unowned));
+
+        // A project rule reads the project's files and lookups together, so in a project on another version, a construct Locali's
+        // runtime does not define anywhere among them leaves what the rule finds resting on it.
+        holding.UnionWith(forwardedDiagnostics.Where(diagnostic => diagnostic.IsUnrecognized).SelectMany(diagnostic => readersOf(diagnostic.Path)));
+        holding.UnionWith(linted.Where(entry => entry.Sources.Diagnostics.Any(diagnostic => diagnostic.IsUnrecognized)).Select(entry => Path.GetFullPath(entry.Project.Path)));
 
         var resolved = new List<LocalizerLookup>();
         foreach (var (project, sources) in linted)
         {
+            var projectPath = Path.GetFullPath(project.Path);
             IReadOnlyList<LocalizerLookup> callsites = [.. flow.Resolve(project, sources.Callsites), .. Forwarded(project)];
             resolved.AddRange(callsites);
-            diagnostics.AddRange(sources.Diagnostics);
-            diagnostics.AddRange(_projects.Lint(project, target.LocalizationFilesOf(project.Path), callsites, packs, localizations));
+            diagnostics.AddRange(sources.Diagnostics.Select(diagnostic => (diagnostic, (string?)projectPath)));
+
+            var restsOnUnrecognized = partial.Contains(projectPath) && holding.Contains(projectPath);
+            diagnostics.AddRange(_projects
+                .Lint(project, target.LocalizationFilesOf(project.Path), callsites, packs, localizations, restsOnUnrecognized)
+                .Select(diagnostic => (diagnostic, (string?)projectPath)));
         }
 
-        diagnostics.AddRange(hints.Diagnostics);
-        diagnostics.AddRange(flow.GetDiagnostics());
+        diagnostics.AddRange(hints.Diagnostics.Select(Unowned));
+        diagnostics.AddRange(flow.GetDiagnostics().Select(Unowned));
 
         var coverage = LookupCoverages.Of(
             resolved,

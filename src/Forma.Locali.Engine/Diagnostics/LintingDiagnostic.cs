@@ -9,6 +9,9 @@ namespace Forma.Locali.Diagnostics;
 /// <param name="Message">What is wrong, in a sentence.</param>
 public sealed record LintingDiagnostic(string Path, int Line, int Column, LintingSeverity Severity, LintingCode Code, string Message)
 {
+    /// <summary>Whether the finding rests on a construct the runtime Locali targets does not define, which a runtime of another version may.</summary>
+    public bool IsUnrecognized { get; init; }
+
     /// <summary>The severity as a build log writes it.</summary>
     public string SeverityLabel
         => Severity == LintingSeverity.Error ? "error" : "warning";

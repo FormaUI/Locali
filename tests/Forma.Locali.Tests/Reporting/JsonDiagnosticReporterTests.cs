@@ -126,10 +126,40 @@ public sealed class JsonDiagnosticReporterTests
             () => Assert.Equal(LocalizationRuntime.Version, written.LocalizationRuntime),
             () => Assert.Equal(
                 [
-                    new RuntimeCompatibilityEntry("Alpha.csproj", "package", "0.0.1", "mismatched"),
-                    new RuntimeCompatibilityEntry("Beta.csproj", "assembly", null, "unverified"),
+                    ("Alpha.csproj", "package", "0.0.1", "mismatched", "partial"),
+                    ("Beta.csproj", "assembly", null, "unverified", "partial"),
                 ],
-                written.RuntimeCompatibility));
+                written.RuntimeCompatibility.Select(entry => (entry.Project, entry.Source, entry.Version, entry.Status, entry.Analysis))));
+    }
+
+    [Fact]
+    public async Task Should_write_each_inconclusive_finding_under_each_project_it_was_held_inconclusive_in()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var report = Path.Combine(directory.Root, "report.json");
+        var finding = new LintingDiagnostic("he.json", 3, 3, LintingSeverity.Error, LintingCodes.ReservedShapedKey, "Unknown.") { IsUnrecognized = true };
+        var result = new LintingResult([], 1, [], 0)
+        {
+            RuntimeCompatibility =
+            [
+                new("Alpha.csproj", LocalizationRuntimeSource.Package, "0.0.1", RuntimeCompatibilityStatus.Mismatched) { LocaliRelease = "1.0.0-preview.40" },
+                new("Beta.csproj", LocalizationRuntimeSource.Package, LocalizationRuntime.Version, RuntimeCompatibilityStatus.Matched),
+            ],
+            Inconclusive = [new("Alpha.csproj", finding)],
+        };
+
+        // Act
+        await new JsonDiagnosticReporter(report).ReportAsync(result, TestContext.Current.CancellationToken);
+
+        // Assert
+        var written = LintReportTestReader.Read(await File.ReadAllTextAsync(report, TestContext.Current.CancellationToken));
+        var (alpha, beta) = (written.RuntimeCompatibility[0], written.RuntimeCompatibility[1]);
+        Assert.Multiple(
+            () => Assert.Equal(1, written.InconclusiveCount),
+            () => Assert.Equal([LintReportEntry.From(finding)], alpha.Inconclusive),
+            () => Assert.Equal("1.0.0-preview.40", alpha.LocaliRelease),
+            () => Assert.Equal(("full", 0), (beta.Analysis, beta.Inconclusive.Count)));
     }
 
     [Fact]

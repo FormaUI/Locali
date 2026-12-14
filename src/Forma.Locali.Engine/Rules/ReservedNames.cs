@@ -18,4 +18,9 @@ internal static class ReservedNames
     /// <param name="name">The key to read.</param>
     public static bool IsShaped(string name)
         => LocalizationSchema.IsReservedShape(name);
+
+    /// <summary>Whether the key is shaped like a reserved entry the runtime does not define.</summary>
+    /// <param name="name">The key to read.</param>
+    public static bool IsUndefined(string name)
+        => IsShaped(name) && !IsDefined(name);
 }

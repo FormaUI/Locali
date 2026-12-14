@@ -31,9 +31,9 @@ Locali reads a locale file for its file rules with a JSON reader of its own, hel
 engine references Forma's localization core alone, and the tool carries the runtime's JSON backend.
 [D12](decisions.md#d12-one-reader-of-the-format-at-a-forma-release-locali-names) decided that Forma's parser reads for
 both and that a run loads each project's backend. A release is held to the Forma release it records, and a run lists
-each project's runtime. D12's amendment, not built yet, makes a version difference a notice rather than an error, and
-a finding that rests on what Locali's runtime doesn't define, in a project on another version, inconclusive. The
-[roadmap](roadmap.md) orders the rest, and
+each project's runtime. A version difference is a notice rather than an error, and a finding that rests on what
+Locali's runtime doesn't define, in a project on another version, is inconclusive. The [roadmap](roadmap.md) orders
+the rest, and
 [L1](requests.md#l1-an-inspection-of-a-locale-file-through-the-runtimes-own-parser) asks Forma for its part.
 
 ### Notices that never fail a run

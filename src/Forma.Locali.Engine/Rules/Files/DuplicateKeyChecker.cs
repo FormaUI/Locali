@@ -14,6 +14,10 @@ public sealed class DuplicateKeyChecker : ILocalizationFileRuleChecker
         => false;
 
     /// <inheritdoc />
+    public bool HoldsAcrossVersions
+        => true;
+
+    /// <inheritdoc />
     public void Check(LocalizationFileContext context)
     {
         ArgumentNullException.ThrowIfNull(context);

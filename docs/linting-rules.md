@@ -8,6 +8,34 @@ the range names the family.
 An **error** is something the runtime will get wrong; a **warning** is something worth changing
 that still loads. A default run reports errors; `--severity warning` reports both.
 
+Only a diagnostic fails a run. A run also says what it couldn't verify, as the next section sets
+out, which never fails it.
+
+## Projects on another version of the runtime
+
+A project that takes another version of Forma's localization runtime than the one Locali targets
+may define what Locali's runtime doesn't. In such a project, a finding that rests on a construct
+Locali's runtime doesn't define, or supports at another value, is **inconclusive**, and so is
+every finding that depends on that construct. An inconclusive finding never fails a run: the
+summary counts them, `--verbose` lists each under its code, and the JSON report lists them for
+each project. Every other finding is reported at its severity, whatever the version.
+
+A finding is inconclusive where it rests on:
+
+- a key of the runtime's config file the runtime doesn't read, or a path token it doesn't know,
+  under LOC0022;
+- a `SchemaVersion` other than the one Locali's runtime defines, under LOC0106;
+- a metadata field the schema doesn't define, under LOC0107;
+- a `$shared` that follows only reserved entries Locali's runtime doesn't define, under LOC0114;
+- a reserved entry or section Locali's runtime doesn't define, under LOC0115;
+- an expression's keyword or field Locali's runtime doesn't define, under LOC0203.
+
+A finding at a reserved entry or section Locali's runtime doesn't define, or beneath one, depends
+on it, and so does every finding in a file whose schema is of another major. A duplicate key,
+LOC0111, holds whatever the version. A project rule's finding may depend on any of the project's
+files and lookups, so it's inconclusive wherever they hold one of these constructs, except
+LOC0030, which is about the version itself.
+
 ## Linting configuration (LOC0020–LOC0099)
 
 Two files configure two things. `.locali.json` is the linter's own, and a run reads one: the
@@ -178,7 +206,10 @@ as the runtime spells it; a malformed path is reported at the token that is wron
 file, at the project's root, and lay none in a host's folder or a locale pack.
 
 **Silent where.** The file reads cleanly and sits where it belongs. The type-bound rules then
-read the project's files through it, as the runtime does.
+read the project's files through it, as the runtime does. In a project on another version of
+the runtime, a key the runtime doesn't read and a path token it doesn't know are inconclusive, as
+[Projects on another version of the runtime](#projects-on-another-version-of-the-runtime) sets
+out.
 
 ### LOC0023 — The root namespace holds none of the project's types
 
@@ -340,23 +371,28 @@ may.
 
 ### LOC0030 — A runtime Locali does not target
 
-**Reports.** A project that takes Forma's localization core, `Forma.Framework.Localization`, as
-a package at a version other than the one the release of Locali targets, which the JSON report
-names as `localizationRuntime`. It is reported at the project, naming both versions and, where
-Locali records one, the release of Locali that targets the project's.
+**Reports.** Under `--strict-runtime`, a project that takes Forma's localization core,
+`Forma.Framework.Localization`, as a package at a version other than the one the release of
+Locali targets, which the JSON report names as `localizationRuntime`. It is reported at the
+project, naming both versions and, where Locali records one, the release of Locali that targets
+the project's.
 
 **Why it matters.** Locali reads a project's files and lookups through the core it was built
 against: its parser, its plural and gender rules, its expressions and its naming. Where the
-project runs another version, a rule can pass what that version refuses, or report what it
-accepts.
+project runs another version, Locali may not understand everything that version defines. A
+version difference is uncertainty rather than a fault, so a run without `--strict-runtime`
+reports no diagnostic for it. It says once for each version it finds that Locali targets another,
+and holds a finding that rests on what Locali's runtime doesn't define there inconclusive, as
+[Projects on another version of the runtime](#projects-on-another-version-of-the-runtime) sets
+out. `--strict-runtime` is for a host that requires the match.
 
 **What fixes it.** Take the release of Locali that targets the project's version, or move the
 project to the version Locali targets.
 
-**Silent where.** The project takes the core from its source or as an assembly named by its
-path, or takes a package whose version can't be read, since nothing then ties the core to a
-release, and the JSON report lists it under `runtimeCompatibility` as `unverified` instead; or
-the project compiles against no core.
+**Silent where.** The run doesn't pass `--strict-runtime`. The project takes the core from its
+source or as an assembly named by its path, or takes a package whose version can't be read,
+since nothing then ties the core to a release, and the JSON report lists it under
+`runtimeCompatibility` as `unverified` instead. The project compiles against no core.
 
 ## Locale files (LOC0100–LOC0199)
 
@@ -433,12 +469,17 @@ fields wait for them to parse, and the rules on the file's entries still run.
 
 ### LOC0106 — A schema this build does not define
 
-**Reports.** A `SchemaVersion` whose major differs from this build's.
+**Reports.** A `SchemaVersion` other than this build's: an error where its major differs, and a
+warning where only its minor or patch does.
 
 **Why it matters.** The runtime refuses a differing major. A differing minor is accepted in
 either direction, and patch is ignored.
 
 **What fixes it.** Write the file for the schema this build defines.
+
+**Silent where.** In a project on another version of the runtime, the finding is inconclusive,
+as [Projects on another version of the runtime](#projects-on-another-version-of-the-runtime) sets
+out, since that version may define the schema.
 
 ### LOC0107 — An unknown metadata field
 
@@ -448,6 +489,10 @@ either direction, and patch is ignored.
 newer minor schema defines is the one case the warning excuses on purpose.
 
 **What fixes it.** Spell the field as the schema does, or drop it.
+
+**Silent where.** In a project on another version of the runtime, the finding is inconclusive,
+as [Projects on another version of the runtime](#projects-on-another-version-of-the-runtime) sets
+out, since that version may define the field.
 
 ### LOC0108 — The culture disagrees with the file's name
 
@@ -543,6 +588,11 @@ why the rule is a warning.
 
 **What fixes it.** `$localization`, then `$shared`, then the rest.
 
+**Silent where.** In a project on another version of the runtime, a `$shared` that follows only
+reserved entries the runtime doesn't define is inconclusive, as
+[Projects on another version of the runtime](#projects-on-another-version-of-the-runtime) sets
+out, since that version may define one to come first.
+
 ### LOC0115 — A key shaped like a reserved entry the runtime does not define
 
 **Reports.** A key or section, at any level and empty or not, that is `$` followed by one
@@ -555,7 +605,10 @@ doubled sign: `$$price` is the text `$price`.
 
 **Silent where.** Anything else starting with `$` is prose: `$`, `$ per month`, `$5 off`,
 `$USD`, `$camelCase`, `$price/month`, because an uppercase letter, a digit, a dot or a space
-breaks the shape. LOC0212 is the same rule at a callsite.
+breaks the shape. LOC0212 is the same rule at a callsite. In a project on another version of the
+runtime, the finding is inconclusive, as
+[Projects on another version of the runtime](#projects-on-another-version-of-the-runtime) sets
+out, since that version may define the entry.
 
 ### LOC0116 — A malformed `$shared` entry
 
@@ -845,6 +898,12 @@ keyword or a field the runtime does not define.
 **What fixes it.** Write `[$ [Name] plural; category: text; …; $]` or `[$ [Name] gender; female:
 text; male: text; other: text; $]`, with fields the keyword defines and the trailing `;`
 included.
+
+**Silent where.** In a project on another version of the runtime, a keyword or a field the
+runtime doesn't define is inconclusive, as
+[Projects on another version of the runtime](#projects-on-another-version-of-the-runtime) sets
+out, since that version may define it. An expression that doesn't parse is reported whatever the
+version.
 
 ### LOC0204 — A plural expression without `other`
 

@@ -5,6 +5,7 @@ using System.Text.Json;
 
 using Forma.Framework.Localization.Files;
 using Forma.Framework.Localization.Parser;
+using Forma.Framework.Localization.Parser.Syntax;
 
 using Forma.Locali.Diagnostics;
 using Forma.Locali.Documents;
@@ -151,7 +152,7 @@ public sealed class RuntimeConfigFile
                     ReadSetting(ref reader, name, malformedValues);
                     break;
                 default:
-                    malformedValues.Add(new ConfigMalformedValue(nameOffset, $"'{name}' is not a key the runtime reads; it reads {FormatKeys()}."));
+                    malformedValues.Add(new ConfigMalformedValue(nameOffset, $"'{name}' is not a key the runtime reads; it reads {FormatKeys()}.", IsUnrecognized: true));
                     reader.Skip();
                     break;
             }
@@ -211,7 +212,7 @@ public sealed class RuntimeConfigFile
                     ? offset
                     : offset + 1 + Encoding.UTF8.GetByteCount(text.AsSpan(0, diagnostic.Span.Start));
 
-                malformedValues.Add(new ConfigMalformedValue(place, LocalePath.FormatProblem(text, diagnostic)));
+                malformedValues.Add(new ConfigMalformedValue(place, LocalePath.FormatProblem(text, diagnostic), diagnostic.Kind == LocaleDiagnosticKind.UnknownPathToken));
             }
         }
 

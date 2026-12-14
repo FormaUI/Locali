@@ -42,12 +42,25 @@ public sealed class CallsiteContext(LocalizerLookup lookup, LocaleParseResult ex
     {
         ArgumentNullException.ThrowIfNull(code);
 
-        _reported.Add(new LintingDiagnostic(
+        _reported.Add(Diagnose(code, message));
+    }
+
+    /// <summary>Reports, against the key, a construct the runtime Locali targets does not define, which a runtime of another version may.</summary>
+    /// <param name="code">The rule reporting.</param>
+    /// <param name="message">What is wrong, in a sentence.</param>
+    public void ReportUnrecognized(LintingCode code, string message)
+    {
+        ArgumentNullException.ThrowIfNull(code);
+
+        _reported.Add(Diagnose(code, message) with { IsUnrecognized = true });
+    }
+
+    private LintingDiagnostic Diagnose(LintingCode code, string message)
+        => new(
             Lookup.Key.Location.Path,
             Lookup.Key.Location.StartLinePosition.Line + 1,
             Lookup.Key.Location.StartLinePosition.Character + 1 + Lookup.Key.TextOffset,
             code.DefaultSeverity,
             code,
-            message));
-    }
+            message);
 }

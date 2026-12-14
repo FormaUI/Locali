@@ -1,5 +1,6 @@
 namespace Forma.Locali.Rules;
 
+using Forma.Framework.Localization.Files;
 using Forma.Framework.Localization.Parser.Syntax;
 using Forma.Locali.Diagnostics;
 using Forma.Locali.Documents;
@@ -37,6 +38,12 @@ public sealed class LocalizationFileContext(
     /// <summary>Everything the rules reported.</summary>
     public IReadOnlyList<LintingDiagnostic> Reported
         => _reported;
+
+    /// <summary>Whether the metadata declares a schema of a major this build does not define, or a version that does not read as one.</summary>
+    /// <exception cref="InvalidOperationException">The metadata entry does not parse.</exception>
+    public bool DeclaresAnotherSchemaMajor
+        => Field(LocalizationSchema.SchemaVersionField) is { } written
+            && !(Version.TryParse(written, out var schema) && schema.Major == LocalizationSchema.SupportedMajor);
 
     /// <summary>The value a metadata field carries, or null when it declares none.</summary>
     /// <param name="name">The field to read.</param>
@@ -94,6 +101,29 @@ public sealed class LocalizationFileContext(
         ArgumentNullException.ThrowIfNull(code);
 
         _reported.Add(Document.Diagnose(offset, code, message, severity));
+    }
+
+    /// <summary>Reports, against a byte offset, a construct the runtime Locali targets does not define, which a runtime of another version may.</summary>
+    /// <param name="code">The rule reporting.</param>
+    /// <param name="offset">Where in the file the construct sits.</param>
+    /// <param name="message">What is wrong, in a sentence.</param>
+    public void ReportUnrecognized(LintingCode code, int offset, string message)
+    {
+        ArgumentNullException.ThrowIfNull(code);
+
+        ReportUnrecognized(code, offset, message, code.DefaultSeverity);
+    }
+
+    /// <summary>Reports, against a byte offset, a construct the runtime Locali targets does not define, overriding the rule's usual severity.</summary>
+    /// <param name="code">The rule reporting.</param>
+    /// <param name="offset">Where in the file the construct sits.</param>
+    /// <param name="message">What is wrong, in a sentence.</param>
+    /// <param name="severity">How much this particular finding matters.</param>
+    public void ReportUnrecognized(LintingCode code, int offset, string message, LintingSeverity severity)
+    {
+        ArgumentNullException.ThrowIfNull(code);
+
+        _reported.Add(Document.Diagnose(offset, code, message, severity) with { IsUnrecognized = true });
     }
 
     private (LocaleFieldResult Metadata, string Text) ReadMetadata()

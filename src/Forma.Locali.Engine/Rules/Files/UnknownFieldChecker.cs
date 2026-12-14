@@ -28,7 +28,7 @@ public sealed class UnknownFieldChecker : ILocalizationFileRuleChecker
             }
 
             // The runtime ignores a name it does not know, for forward compatibility with a newer minor schema.
-            context.Report(Code, $"'{LocalizationSchema.Marker}' declares '{name}', which the schema does not define.");
+            context.ReportUnrecognized(Code, context.Marker.ValueOffset, $"'{LocalizationSchema.Marker}' declares '{name}', which the schema does not define.");
         }
     }
 }

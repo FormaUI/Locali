@@ -26,16 +26,54 @@ public sealed class SchemaLinter(IEnumerable<ILocalizationFileRuleChecker> check
             return diagnostics;
         }
 
+        // A file of a schema major this build does not define may follow rules another version defines, so whatever rests on the schema rests on that.
+        var isOfAnotherSchema = context.Metadata is not null && context.DeclaresAnotherSchemaMajor;
+        var unrecognized = UnrecognizedPositions(document);
+
+        LintingDiagnostic Settle(LintingDiagnostic diagnostic)
+        {
+            return isOfAnotherSchema || unrecognized.Contains((diagnostic.Line, diagnostic.Column))
+                ? diagnostic with { IsUnrecognized = true }
+                : diagnostic;
+        }
+
+        var found = diagnostics.ConvertAll(Settle);
+
         // Metadata that does not parse is reported once, rather than by each rule reading its fields.
         foreach (var checker in _checkers)
         {
             if (context.Metadata is not null || !checker.ReadsMetadata)
             {
+                var start = context.Reported.Count;
                 checker.Check(context);
+                found.AddRange(context.Reported.Skip(start).Select(diagnostic => checker.HoldsAcrossVersions ? diagnostic : Settle(diagnostic)));
             }
         }
 
-        return [.. diagnostics, .. context.Reported];
+        return found;
+    }
+
+    // Where a rule finds something at a key shaped like a reserved entry the runtime does not define, or beneath one, what it finds rests on what that entry means.
+    private static HashSet<(int Line, int Column)> UnrecognizedPositions(LocalizationDocument document)
+    {
+        static bool IsUnrecognized(string sections, string name)
+        {
+            return ReservedNames.IsUndefined(name) || (sections.Length > 0 && sections.Split('.').Any(ReservedNames.IsUndefined));
+        }
+
+        var positions = new HashSet<(int Line, int Column)>();
+        foreach (var section in document.Sections.Where(section => IsUnrecognized(section.Section, section.Name)))
+        {
+            positions.Add(document.Map.Locate(section.NameOffset));
+        }
+
+        foreach (var entry in document.Entries.Where(entry => IsUnrecognized(entry.Section, entry.Name)))
+        {
+            positions.Add(document.Map.Locate(entry.NameOffset));
+            positions.Add(document.Map.Locate(entry.ValueOffset));
+        }
+
+        return positions;
     }
 
     private static LocalizationFileContext? Establish(

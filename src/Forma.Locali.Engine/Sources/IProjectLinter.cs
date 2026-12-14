@@ -12,5 +12,6 @@ public interface IProjectLinter
     /// <param name="callsites">The callsites the source pass found in the project.</param>
     /// <param name="packs">Every locale pack of the run.</param>
     /// <param name="run">The locale files of every project of the run, resolved once.</param>
-    IReadOnlyList<LintingDiagnostic> Lint(LoadedProject project, IReadOnlyList<string> localizationFiles, IReadOnlyList<LocalizerLookup> callsites, IReadOnlyList<LocalePack> packs, RunLocalizations run);
+    /// <param name="restsOnUnrecognized">Whether the project's files or lookups hold a construct the runtime Locali targets does not define, which the project's runtime may, so what a rule reading them finds rests on it.</param>
+    IReadOnlyList<LintingDiagnostic> Lint(LoadedProject project, IReadOnlyList<string> localizationFiles, IReadOnlyList<LocalizerLookup> callsites, IReadOnlyList<LocalePack> packs, RunLocalizations run, bool restsOnUnrecognized);
 }

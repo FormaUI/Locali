@@ -31,6 +31,7 @@ public static class LintingServiceTestFactory
             new SourceLinter(SourceLinterTestFactory.Finders(), SourceLinterTestFactory.Checkers()),
             new ProjectLinter(ProjectLinterTestFactory.Checkers(lintingConfiguration)),
             lintingConfiguration,
-            LocaleFormatTestFactory.Json);
+            LocaleFormatTestFactory.Json,
+            LocaliReleases.ReadShipped());
     }
 }

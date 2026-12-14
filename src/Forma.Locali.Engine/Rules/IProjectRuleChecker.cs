@@ -8,6 +8,10 @@ public interface IProjectRuleChecker
     /// <summary>The rule this checker reports under.</summary>
     LintingCode Code { get; }
 
+    /// <summary>Whether what the checker finds holds whatever the project's files and lookups mean to the runtime the project takes, since it reads neither.</summary>
+    bool HoldsAcrossVersions
+        => false;
+
     /// <summary>Reads the context and reports whatever it finds wrong.</summary>
     /// <param name="context">What the checker reads, and what it reports through.</param>
     void Check(ProjectContext context);

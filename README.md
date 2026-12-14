@@ -92,22 +92,32 @@ layout; this document covers the linter.
 ```text
 Usage: locali --path <file-or-directory> [--report [<path>]] [--exclude <glob>]
               [--severity <level>] [--property <name>=<value>]
+              [--strict-runtime] [--verbose]
 
-  --path     The file or directory to lint. A directory is searched recursively.
-  --report   Write a JSON report. Defaults to localization-report.json in the
-             current directory; a path ending in .json names the file, and any
-             other path names the directory to write the default name into.
-  --exclude  Leave every file whose path matches the glob unread. May be given
-             more than once. Matching is case-insensitive against the whole
-             path written with forward slashes, and '*' spans separators, so
-             '*/Fixtures/*' skips a folder wherever it sits.
-  --severity The lowest severity to report: 'error' or 'warning'. 'warning'
-             includes both warnings and errors. Defaults to 'error'; omitted
-             warnings do not fail the run, and the summary briefs them by rule.
-  --property An MSBuild property every project is loaded with, written as
-             'Configuration=Release'. May be given more than once. A project
-             loads as its default build otherwise, so what it compiles or
-             embeds only under another configuration goes unseen.
+  --path           The file or directory to lint. A directory is searched
+                   recursively.
+  --report         Write a JSON report. Defaults to localization-report.json in
+                   the current directory; a path ending in .json names the file,
+                   and any other path names the directory to write the default
+                   name into.
+  --exclude        Leave every file whose path matches the glob unread. May be
+                   given more than once. Matching is case-insensitive against the
+                   whole path written with forward slashes, and '*' spans
+                   separators, so '*/Fixtures/*' skips a folder wherever it sits.
+  --severity       The lowest severity to report: 'error' or 'warning'. 'warning'
+                   includes both warnings and errors. Defaults to 'error'; omitted
+                   warnings do not fail the run, and the summary briefs them by
+                   rule.
+  --property       An MSBuild property every project is loaded with, written as
+                   'Configuration=Release'. May be given more than once. A
+                   project loads as its default build otherwise, so what it
+                   compiles or embeds only under another configuration goes
+                   unseen.
+  --strict-runtime Report a project taking a package of Forma's localization
+                   runtime at another version than Locali targets as an error.
+                   Without it, the run says so once for each version it finds.
+  --verbose        List each inconclusive finding and each unchecked lookup,
+                   rather than counting them. The run's outcome is the same.
 ```
 
 `--path` accepts a `.json` file, a `.cs`, `.vb` or `.razor` file, a `.csproj` or `.vbproj`, a
@@ -134,6 +144,17 @@ without a property that is its default build, so a locale file embedded only und
 reads as one the project does not embed. `--property Configuration=Release` loads the
 compilation and the embedded files alike under that build.
 
+`--strict-runtime` holds every project to the version of Forma's localization runtime Locali
+targets. A project that takes a package of another version may define what Locali's runtime
+doesn't, so by default the run says so once for each version and goes on, holding a finding that
+rests on what Locali's runtime doesn't define there inconclusive, as
+[Rules](docs/linting-rules.md#projects-on-another-version-of-the-runtime) sets out. Under
+`--strict-runtime`, each such project is
+[LOC0030](docs/linting-rules.md#loc0030--a-runtime-locali-does-not-target), an error.
+
+`--verbose` lists in the console what the summary otherwise counts, in the same navigable shape.
+It changes nothing about which diagnostics a run reports or how it exits.
+
 ## Output
 
 Console output is MSBuild-formatted, so an editor can navigate it:
@@ -148,7 +169,7 @@ nothing disappears without a trace:
 
 ```text
 Linted 658 file(s); 6 diagnostic(s).
-12 of 840 lookup(s) went unchecked; pass --report to list each and why.
+12 of 840 lookup(s) went unchecked; pass --verbose or --report to list each and why.
 
 8 diagnostic(s) not shown:
   - LOC0106 (1)
@@ -159,7 +180,24 @@ Pass --severity warning to read them.
 The brief names each rule and how many it contributed, a line per family. Its closing line only
 promises what raising `--severity` will reveal: where the linting configuration accounts for
 some or all of what is left out, it says so instead. A lookup the run could not check is no
-diagnostic, so the line after the summary counts those, and the JSON report lists each.
+diagnostic, so the line after the summary counts those, `--verbose` lists each before the
+summary, and the JSON report lists each.
+
+A run over a project on another version of Forma's localization runtime says so once for each
+version, and counts the findings it holds inconclusive there, which never fail it:
+
+```text
+2 project(s) take 1.0.0-preview.33 of Forma's localization runtime while Locali targets 1.0.0-preview.31, so a finding resting on what Locali's runtime does not define there is inconclusive.
+3 finding(s) were inconclusive, since they rest on what Locali's runtime does not define in a project on another version; pass --verbose or --report to list each.
+```
+
+`--verbose` lists each inconclusive finding and each unchecked lookup before the summary, in the
+navigable shape:
+
+```text
+path(line,col): inconclusive CODE: message
+path(line,col): unchecked lookup: explanation
+```
 
 | Exit code | Meaning |
 |-----------|---------|
@@ -169,7 +207,8 @@ diagnostic, so the line after the summary counts those, and the JSON report list
 
 `--report` writes a JSON report carrying `fileCount`, `diagnosticCount`, `suppressedCount`,
 `ignoredCount` — how many of the suppressed diagnostics the linting configuration left out
-rather than the severity — a `diagnostics` array of `path`, `line`, `column`, `severity`,
+rather than the severity — `inconclusiveCount`, how many findings the run held inconclusive,
+each counted once, a `diagnostics` array of `path`, `line`, `column`, `severity`,
 `code`, `message`, and a `coverage` object for the lookups the run found in the files it linted:
 `lookups`, among them those writing their key as an expression and those taking it from a
 parameter some call writes otherwise; `fullyChecked`, `partiallyChecked` and `unchecked`, as
@@ -193,10 +232,15 @@ release of Locali targets, and lists under `runtimeCompatibility` each project o
 compiles against the runtime's core, `Forma.Framework.Localization`, with its `project`, the
 `source` it takes the core from, `package`, `project` or `assembly`, the `version` it resolves,
 and a `status`. A package is `matched` where its version is the one Locali targets, and
-`mismatched`, which [LOC0030](docs/linting-rules.md#loc0030--a-runtime-locali-does-not-target)
-reports, where it's another. A reference to the core's project or to its bare assembly, or to
-a package whose version can't be read, is `unverified`, since nothing then ties that code to a
-release, and a line after the summary counts those projects.
+`mismatched` where it's another, which
+[LOC0030](docs/linting-rules.md#loc0030--a-runtime-locali-does-not-target) reports under
+`--strict-runtime`. A reference to the core's project or to its bare assembly, or to a package
+whose version can't be read, is `unverified`, since nothing then ties that code to a release,
+and a line after the summary counts those projects of the version Locali targets. Each entry's
+`analysis` is `full` where the project's version is the one Locali targets and `partial`
+otherwise; a partial entry names, as `localiRelease`, the latest release of Locali that targets
+its version where Locali records one, and lists under `inconclusive` each finding the run held
+inconclusive in the project, in the shape of a diagnostic.
 
 What Locali cannot check before the app runs, Forma's runtime checks while it runs. From Forma
 `1.0.0-preview.9`, `LocalizationOptions.Diagnostics`, set to `new() { Cultures = ["he", "es"] }`

@@ -12,7 +12,7 @@ public sealed class ProjectLinter(IEnumerable<IProjectRuleChecker> checkers) : I
     private readonly IEnumerable<IProjectRuleChecker> _checkers = checkers ?? throw new ArgumentNullException(nameof(checkers));
 
     /// <inheritdoc />
-    public IReadOnlyList<LintingDiagnostic> Lint(LoadedProject project, IReadOnlyList<string> localizationFiles, IReadOnlyList<LocalizerLookup> callsites, IReadOnlyList<LocalePack> packs, RunLocalizations run)
+    public IReadOnlyList<LintingDiagnostic> Lint(LoadedProject project, IReadOnlyList<string> localizationFiles, IReadOnlyList<LocalizerLookup> callsites, IReadOnlyList<LocalePack> packs, RunLocalizations run, bool restsOnUnrecognized)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(localizationFiles);
@@ -28,10 +28,12 @@ public sealed class ProjectLinter(IEnumerable<IProjectRuleChecker> checkers) : I
             packs.FirstOrDefault(pack => pack.Project == project),
             run);
 
+        var found = new List<LintingDiagnostic>();
         var refusal = default(LocaleConfigException);
 
         foreach (var checker in _checkers)
         {
+            var start = context.Reported.Count;
             try
             {
                 checker.Check(context);
@@ -40,11 +42,14 @@ public sealed class ProjectLinter(IEnumerable<IProjectRuleChecker> checkers) : I
             {
                 refusal ??= exception;
             }
+
+            var settles = restsOnUnrecognized && !checker.HoldsAcrossVersions;
+            found.AddRange(context.Reported.Skip(start).Select(diagnostic => settles ? diagnostic with { IsUnrecognized = true } : diagnostic));
         }
 
         // The runtime refuses every lookup in an assembly whose embedded config it cannot place, so the refusal is reported once, at the project.
         return refusal is null
-            ? context.Reported
-            : [.. context.Reported, new LintingDiagnostic(project.Path, 1, 1, LintingCodes.MalformedLocaleConfig.DefaultSeverity, LintingCodes.MalformedLocaleConfig, refusal.Message)];
+            ? found
+            : [.. found, new LintingDiagnostic(project.Path, 1, 1, LintingCodes.MalformedLocaleConfig.DefaultSeverity, LintingCodes.MalformedLocaleConfig, refusal.Message)];
     }
 }

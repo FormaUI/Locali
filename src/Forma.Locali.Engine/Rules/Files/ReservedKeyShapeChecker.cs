@@ -22,21 +22,18 @@ public sealed class ReservedKeyShapeChecker : ILocalizationFileRuleChecker
 
         foreach (var section in context.Document.Sections)
         {
-            if (IsUndefinedReservedName(section.Name))
+            if (ReservedNames.IsUndefined(section.Name))
             {
-                context.Report(Code, section.NameOffset, $"Section '{section.Name}' {Explanation}");
+                context.ReportUnrecognized(Code, section.NameOffset, $"Section '{section.Name}' {Explanation}");
             }
         }
 
         foreach (var entry in context.Document.Entries)
         {
-            if (IsUndefinedReservedName(entry.Name))
+            if (ReservedNames.IsUndefined(entry.Name))
             {
-                context.Report(Code, entry.NameOffset, $"The key '{entry.Name}' {Explanation}");
+                context.ReportUnrecognized(Code, entry.NameOffset, $"The key '{entry.Name}' {Explanation}");
             }
         }
     }
-
-    private static bool IsUndefinedReservedName(string name)
-        => ReservedNames.IsShaped(name) && !ReservedNames.IsDefined(name);
 }

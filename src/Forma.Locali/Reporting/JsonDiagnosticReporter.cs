@@ -37,12 +37,17 @@ public sealed class JsonDiagnosticReporter(string path) : IDiagnosticReporter
             result.Diagnostics.Count,
             result.SuppressedCount,
             result.IgnoredCount,
+            result.InconclusiveFindings.Count,
             [.. result.Diagnostics.Select(LintReportEntry.From)],
             result.Coverage,
             result.ReferencesReadFromBuiltAssembly,
             result.ReferencesCompiledFromSource,
             LocalizationRuntime.Version,
-            [.. result.RuntimeCompatibility.Select(RuntimeCompatibilityEntry.From)]);
+            [
+                .. result.RuntimeCompatibility.Select(compatibility => RuntimeCompatibilityEntry.From(
+                    compatibility,
+                    result.Inconclusive.Where(finding => finding.Project == compatibility.Project).Select(finding => finding.Diagnostic))),
+            ]);
 
         var stream = File.Create(_path);
         await using (stream.ConfigureAwait(false))

@@ -60,6 +60,39 @@ public sealed class RuntimeCompatibilityTests
         Assert.Equal(RuntimeCompatibilityStatus.Unverified, compatibility?.Status);
     }
 
+    [Theory]
+    [InlineData(LocalizationRuntimeSource.Package)]
+    [InlineData(LocalizationRuntimeSource.Project)]
+    [InlineData(LocalizationRuntimeSource.Assembly)]
+    public void Should_analyse_a_project_on_the_version_Locali_targets_fully_however_it_takes_the_core(LocalizationRuntimeSource source)
+    {
+        // Arrange
+        var project = Loaded(new LocalizationRuntimeReference(source, LocalizationRuntime.Version));
+
+        // Act
+        var compatibility = RuntimeCompatibility.Of(project);
+
+        // Assert
+        Assert.Equal(RuntimeAnalysis.Full, compatibility?.Analysis);
+    }
+
+    [Theory]
+    [InlineData(LocalizationRuntimeSource.Package, "0.0.1")]
+    [InlineData(LocalizationRuntimeSource.Project, "0.0.1")]
+    [InlineData(LocalizationRuntimeSource.Package, null)]
+    [InlineData(LocalizationRuntimeSource.Assembly, null)]
+    public void Should_analyse_a_project_on_another_version_or_one_that_cannot_be_read_partially(LocalizationRuntimeSource source, string? version)
+    {
+        // Arrange
+        var project = Loaded(new LocalizationRuntimeReference(source, version));
+
+        // Act
+        var compatibility = RuntimeCompatibility.Of(project);
+
+        // Assert
+        Assert.Equal(RuntimeAnalysis.Partial, compatibility?.Analysis);
+    }
+
     [Fact]
     public void Should_say_nothing_of_a_project_compiling_against_no_core()
     {

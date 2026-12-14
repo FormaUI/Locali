@@ -73,7 +73,13 @@ public sealed class LocalizationFileLinter(ISchemaLinter schema, ILocaleFormat l
             return [new LintingDiagnostic(filePath, 1, 1, LintingCodes.MalformedLocaleConfig.DefaultSeverity, LintingCodes.MalformedLocaleConfig, $"The file is not readable JSON: {error}.")];
         }
 
-        return [.. config!.MalformedValues.Select(malformedValue => config.Diagnose(malformedValue.Offset, LintingCodes.MalformedLocaleConfig, malformedValue.Reason))];
+        return
+        [
+            .. config!.MalformedValues.Select(malformedValue => config.Diagnose(malformedValue.Offset, LintingCodes.MalformedLocaleConfig, malformedValue.Reason) with
+            {
+                IsUnrecognized = malformedValue.IsUnrecognized,
+            }),
+        ];
     }
 
     private static bool HasMarker(byte[] content)

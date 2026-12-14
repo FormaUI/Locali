@@ -151,6 +151,26 @@ public sealed class CommandLineTests
     }
 
     [Fact]
+    public void Should_require_neither_the_runtime_match_nor_the_verbose_listing_when_the_switches_are_absent()
+    {
+        // Act
+        _ = CommandLine.TryParse(["--path", "x"], out var options, out _);
+
+        // Assert
+        Assert.Equal((false, false), (options!.StrictRuntime, options.Verbose));
+    }
+
+    [Fact]
+    public void Should_read_the_runtime_match_and_the_verbose_listing_from_their_switches()
+    {
+        // Act
+        _ = CommandLine.TryParse(["--strict-runtime", "--path", "x", "--verbose"], out var options, out _);
+
+        // Assert
+        Assert.Equal((true, true), (options!.StrictRuntime, options.Verbose));
+    }
+
+    [Fact]
     public void Should_report_errors_only_when_no_severity_is_named()
     {
         // Act
@@ -219,13 +239,13 @@ public sealed class CommandLineTests
     public void Should_reject_an_argument_the_linter_does_not_take()
     {
         // Act
-        var parsed = CommandLine.TryParse(["--path", "x", "--verbose"], out _, out var error);
+        var parsed = CommandLine.TryParse(["--path", "x", "--quiet"], out _, out var error);
 
         // Assert
         Assert.Multiple(() =>
         {
             Assert.False(parsed);
-            Assert.Equal("'--verbose' is not an argument the linter takes.", error);
+            Assert.Equal("'--quiet' is not an argument the linter takes.", error);
         });
     }
 

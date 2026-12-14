@@ -7,17 +7,19 @@ using Forma.Locali.Diagnostics;
 /// <param name="DiagnosticCount">How many diagnostics the run produced.</param>
 /// <param name="SuppressedCount">How many diagnostics were left out, whether by severity or by a file's own configuration.</param>
 /// <param name="IgnoredCount">How many of those a file's own configuration left out, rather than the severity.</param>
+/// <param name="InconclusiveCount">How many findings the run holds inconclusive, since they rest on what Locali's runtime does not define in a project on another version, each counted once.</param>
 /// <param name="Diagnostics">The diagnostics themselves.</param>
 /// <param name="Coverage">How far the run checked the lookups writing their keys.</param>
 /// <param name="ReferencesReadFromBuiltAssembly">Each referenced project, by path, the run read from the assembly its build wrote, its reference assembly missing.</param>
 /// <param name="ReferencesCompiledFromSource">Each referenced project, by path, the run compiled from source, no assembly of its build being on disk.</param>
 /// <param name="LocalizationRuntime">The version of the runtime's localization core Locali targets.</param>
-/// <param name="RuntimeCompatibility">The core each project of the run compiles against, and how it stands to the one Locali targets.</param>
+/// <param name="RuntimeCompatibility">The core each project of the run compiles against, how it stands to the one Locali targets, and what the run holds inconclusive in the project.</param>
 public sealed record LintReport(
     int FileCount,
     int DiagnosticCount,
     int SuppressedCount,
     int IgnoredCount,
+    int InconclusiveCount,
     IReadOnlyList<LintReportEntry> Diagnostics,
     LookupCoverage Coverage,
     IReadOnlyList<string> ReferencesReadFromBuiltAssembly,

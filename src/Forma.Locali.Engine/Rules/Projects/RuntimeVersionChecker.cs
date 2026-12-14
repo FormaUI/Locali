@@ -1,24 +1,34 @@
 namespace Forma.Locali.Rules.Projects;
 
+using Forma.Locali.Cli;
 using Forma.Locali.Diagnostics;
 using Forma.Locali.Projects;
 
-/// <summary>Checks that a project taking the runtime's localization core as a package takes the version Locali targets.</summary>
+using Microsoft.Extensions.Options;
+
+/// <summary>Checks, where the run requires the match, that a project taking the runtime's localization core as a package takes the version Locali targets.</summary>
 /// <param name="releases">The earlier releases of Locali, which the message names one targeting the project's version from.</param>
-public sealed class RuntimeVersionChecker(LocaliReleases releases) : IProjectRuleChecker
+/// <param name="options">What the command line asked for, which says whether the run requires the match.</param>
+public sealed class RuntimeVersionChecker(LocaliReleases releases, IOptions<LinterOptions> options) : IProjectRuleChecker
 {
     private readonly LocaliReleases _releases = releases ?? throw new ArgumentNullException(nameof(releases));
+    private readonly LinterOptions _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
 
     /// <inheritdoc />
     public LintingCode Code
         => LintingCodes.RuntimeVersionMismatch;
 
     /// <inheritdoc />
+    public bool HoldsAcrossVersions
+        => true;
+
+    /// <inheritdoc />
     public void Check(ProjectContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        if (RuntimeCompatibility.Of(context.Project) is not { Status: RuntimeCompatibilityStatus.Mismatched, Version: { } version })
+        if (!_options.StrictRuntime
+            || RuntimeCompatibility.Of(context.Project) is not { Status: RuntimeCompatibilityStatus.Mismatched, Version: { } version })
         {
             return;
         }
