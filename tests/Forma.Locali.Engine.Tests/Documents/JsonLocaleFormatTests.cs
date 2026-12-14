@@ -88,6 +88,38 @@ public sealed class JsonLocaleFormatTests
         Assert.Equal(["$localization", "Today"], document!.Entries.Select(entry => entry.Name));
     }
 
+    [Theory]
+    [InlineData("""{ "Extra": "x" }""")]
+    [InlineData("""]""")]
+    [InlineData("""text""")]
+    public void Should_refuse_a_file_writing_something_after_its_object(string after)
+    {
+        // Arrange
+        var content = Encoding.UTF8.GetBytes($$"""{ "$localization": "SchemaVersion: 1.0.0; Culture: he;", "Today": "היום" } {{after}}""");
+
+        // Act
+        var read = new JsonLocaleFormat().TryRead("Scratch.he.json", content, out var document, out var error);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.False(read),
+            () => Assert.Null(document),
+            () => Assert.NotNull(error));
+    }
+
+    [Fact]
+    public void Should_allow_a_comment_after_the_files_object()
+    {
+        // Arrange
+        var content = Encoding.UTF8.GetBytes("""{ "$localization": "SchemaVersion: 1.0.0; Culture: he;", "Today": "היום" } // the end""");
+
+        // Act
+        var read = new JsonLocaleFormat().TryRead("Scratch.he.json", content, out _, out _);
+
+        // Assert
+        Assert.True(read);
+    }
+
     [Fact]
     public void Should_keep_the_marker_at_the_top_level()
     {

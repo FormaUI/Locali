@@ -10,6 +10,8 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
 - A `localeSources` line written for a project that a solution in the same folder builds is no longer
   [LOC0021](docs/linting-rules.md#loc0021--an-entry-applied-to-nothing) in a run of another solution there that doesn't
   list the project, as an `ignoreDiagnostics` line for it already wasn't.
+- A locale file writing anything but a comment after its object is
+  [LOC0100](docs/linting-rules.md#loc0100--not-readable-json), as the runtime refuses it.
 
 ## `1.0.0-preview.29`
 

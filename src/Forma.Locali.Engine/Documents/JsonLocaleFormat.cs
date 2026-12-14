@@ -44,6 +44,11 @@ public sealed class JsonLocaleFormat : ILocaleFormat
             }
 
             ReadEntries(ref reader, string.Empty, 0, entries);
+
+            // The runtime refuses a file holding anything after its object, so what follows is read only to be refused.
+            while (reader.Read())
+            {
+            }
         }
         catch (JsonException exception)
         {

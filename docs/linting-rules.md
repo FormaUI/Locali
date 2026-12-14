@@ -353,7 +353,7 @@ may.
 ### LOC0100 — Not readable JSON
 
 **Reports.** A file carrying `$localization`, or named as a locale file, that is not readable
-JSON.
+JSON, or that writes anything but a comment after its object.
 
 **Why it matters.** The runtime refuses the file, and every type it would have localized falls
 back to the source text.
