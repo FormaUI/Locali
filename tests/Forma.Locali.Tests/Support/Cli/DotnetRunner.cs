@@ -21,6 +21,9 @@ public static class DotnetRunner
             WorkingDirectory = workingDirectory ?? string.Empty,
         };
 
+        // A worker node MSBuild keeps for reuse inherits the output the run reads to its end, so the run would wait out the node.
+        start.Environment["MSBUILDDISABLENODEREUSE"] = "1";
+
         foreach (var argument in arguments)
         {
             start.ArgumentList.Add(argument);
