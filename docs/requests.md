@@ -7,7 +7,24 @@ what was needed, never which consumer asked.
 ## Filed with other projects
 
 Each request Locali files keeps its number here until Locali takes the release that answers it, in the commit that
-names that release. No request is open; the next is L1.
+names that release. The next is L2.
+
+### L1. An inspection of a locale file through the runtime's own parser
+
+*Open, with Forma*
+
+- **Needed:** `Forma.Framework.Localization` defines `ILocaleFileInspector` beside `ILocaleFileFormat`, and
+  `Forma.Framework.Localization.Json` implements it through the parser its `Read` uses, as
+  [D12](decisions.md#d12-one-reader-of-the-format-at-a-forma-release-locali-names) sets out. An inspection keeps a
+  file as written, reports each problem it can recover from under a stable identifier, and carries the `LocaleFile`
+  when the runtime accepts the file. The core also defines an assembly attribute by which a backend declares its
+  formats. The case: `"$shared": { "Toolbar": {} }` reads in Locali's own reader, and the runtime refuses it.
+- **Why:** Locali reads files with a JSON reader of its own, which has disagreed with the runtime's. Without the
+  inspector, Locali keeps that reader and reads no format but JSON.
+- **Meanwhile:** Locali's reader holds to what the runtime refuses, a case at a time, with tests that become parity
+  tests.
+- **Done when:** a Forma release carries the inspector and the attribute, and Locali reads through them and drops its
+  reader in the commit taking that release.
 
 ## Answered for other projects
 

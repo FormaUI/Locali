@@ -133,10 +133,48 @@ settled decision goes to the maintainer first.
 - **Decided:** CI builds Locali and lints Forma at the Forma commit `forma-commit.txt` names, and a Locali commit of
   its own, `build: take Forma <commit>`, moves it, as a release is taken. Each scheduled run also builds `dev` against
   the tip of Forma's `dev`, in a light job outside the gate, which files a nightly issue where it fails. On the
-  machine, the gates build against the sibling checkout as it stands.
+  machine, the gates build against the sibling checkout as it stands. A release is built against a published Forma
+  release instead, as [D12](#d12-one-reader-of-the-format-at-a-forma-release-locali-names) decides.
 - **Why:** a check fails only for a bug or a change. Built against Forma's tip, a change there failed Locali's checks
   with no change of Locali's, and a release's full gate could pass or fail by when it ran.
 - **Turned down:** building CI against the tip of Forma's `dev`.
+
+### D12. One reader of the format, at a Forma release Locali names
+
+*Accepted*
+
+- **Decided:** Forma reads the format, and Locali lints what it reads.
+  - **One parser.** `Forma.Framework.Localization` adds `ILocaleFileInspector` beside an unchanged
+    `ILocaleFileFormat`, and a backend implements both through one parser. An inspection keeps the file as written:
+    its sections, empty ones included, its entries in order, duplicates included, each value's kind, and their
+    positions. It reports each problem it can recover from under an open, stable identifier, says whether the read
+    completed and whether the runtime accepts the file, and carries the runtime's `LocaleFile` when it does. The
+    runtime's own read pays nothing for inspection, as paired measurements show, and Forma's parity tests hold that
+    the two agree on whether a file loads.
+  - **Locali's side.** Locali maps each identifier to a LOC code and its severity, and reports one it doesn't know
+    as the runtime refusing the file. It reads each file once, through the inspector, for every rule, and its own
+    JSON reader goes. Until then, that reader holds to what the runtime refuses.
+  - **The project's backend.** The engine references `Forma.Framework.Localization` alone, and the tool carries
+    JSON as the built-in format, for a file no project owns. A backend declares its formats with an assembly
+    attribute the core defines, which Locali reads from metadata without running code. Locali loads the backend each
+    project resolves, and reports one that's missing, ambiguous, incompatible or fails to load, never reading JSON in
+    its place.
+  - **Matching versions.** A Locali release is built against a published Forma release and records which, from its
+    build's inputs; several Locali releases can target one. Between releases, CI keeps D11's pinned commit. Locali
+    reads the localization core's package version each project resolves, and reports an error where it differs from
+    the one Locali targets, naming both, and the Locali release that matches where it knows one. A project that
+    references Forma from source gets an entry in the report's runtime compatibility instead, never a diagnostic, so
+    Forma's gate keeps passing while its localization moves ahead of Locali's. The check reads only what's on the
+    machine.
+- **Why:** Locali's reader and the runtime's disagreed, and Locali passed files the runtime refuses: a second JSON
+  value after the object, a value that isn't text, an empty section in `$shared` or one named like a reserved entry.
+  One parser behind both reads leaves nothing to disagree. A backend that is the runtime's own code reaches Locali
+  without a Locali release. The engine calls the core's plural rules, expressions, metadata and naming directly, so
+  only matching versions make Locali's reading the runtime's, and `1.0.0-preview.29` was built from a Forma commit
+  between two releases.
+- **Turned down:** a Locali plugin package for each format; loading each project's core and backend apart from
+  Locali's; running a backend on Locali's core at another version; scanning every referenced assembly for formats;
+  folders' git trees as proof that two sources build the same runtime; a lint run that reaches the network.
 
 ## Open
 

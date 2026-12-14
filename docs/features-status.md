@@ -15,7 +15,7 @@ each CI run.
 | Feature | Stated in | State | Work that remains |
 | --- | --- | --- | --- |
 | Configuration rules, LOC0020 to LOC0099 | [Linting rules](linting-rules.md#linting-configuration-loc0020loc0099) | Implemented | None |
-| Locale file rules, LOC0100 to LOC0199 | [Linting rules](linting-rules.md#locale-files-loc0100loc0199) | Implemented | None |
+| Locale file rules, LOC0100 to LOC0199 | [Linting rules](linting-rules.md#locale-files-loc0100loc0199) | Implemented | Reading files as the runtime does, as [below](#one-reader-of-the-format) |
 | Callsite rules, LOC0200 to LOC0299 | [Linting rules](linting-rules.md#callsites-loc0200loc0299) | Implemented for C#, Visual Basic and Razor | F#, as [below](#f-callsites) |
 | Following a lookup to the type it reads | [How Callsites Are Found](../README.md#how-callsites-are-found) | Implemented | None |
 | Hints, in `.locali.json` and a library's `.locali-hints.json` | [How Callsites Are Found](../README.md#how-callsites-are-found) | Implemented | None |
@@ -24,6 +24,14 @@ each CI run.
 | The package and its release | [Releasing](../README.md#releasing) | Implemented | None |
 
 ## Work that remains
+
+### One reader of the format
+
+Locali reads a locale file for its file rules with a JSON reader of its own, which passes files the runtime refuses,
+and its engine references the JSON backend. [D12](decisions.md#d12-one-reader-of-the-format-at-a-forma-release-locali-names)
+decided that Forma's parser reads for both, that a run loads each project's backend, and that a release targets a
+published Forma release, which a run checks each project against. The [roadmap](roadmap.md) orders the work, and
+[L1](requests.md#l1-an-inspection-of-a-locale-file-through-the-runtimes-own-parser) asks Forma for its part.
 
 ### F# callsites
 
