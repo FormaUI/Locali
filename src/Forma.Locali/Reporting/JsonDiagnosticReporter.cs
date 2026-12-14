@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 
 using Forma.Locali.Diagnostics;
+using Forma.Locali.Projects;
 
 /// <summary>Writes the diagnostics as JSON, creating the directory when it does not exist.</summary>
 /// <param name="path">The file the report is written to.</param>
@@ -39,7 +40,9 @@ public sealed class JsonDiagnosticReporter(string path) : IDiagnosticReporter
             [.. result.Diagnostics.Select(LintReportEntry.From)],
             result.Coverage,
             result.ReferencesReadFromBuiltAssembly,
-            result.ReferencesCompiledFromSource);
+            result.ReferencesCompiledFromSource,
+            LocalizationRuntime.Version,
+            [.. result.RuntimeCompatibility.Select(RuntimeCompatibilityEntry.From)]);
 
         var stream = File.Create(_path);
         await using (stream.ConfigureAwait(false))

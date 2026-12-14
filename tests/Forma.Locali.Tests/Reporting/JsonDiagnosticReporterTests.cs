@@ -104,6 +104,35 @@ public sealed class JsonDiagnosticReporterTests
     }
 
     [Fact]
+    public async Task Should_write_the_runtime_Locali_targets_and_how_each_project_stands_to_it()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var report = Path.Combine(directory.Root, "report.json");
+        RuntimeCompatibility[] compatibility =
+        [
+            new("Alpha.csproj", LocalizationRuntimeSource.Package, "0.0.1", RuntimeCompatibilityStatus.Mismatched),
+            new("Beta.csproj", LocalizationRuntimeSource.Assembly, null, RuntimeCompatibilityStatus.Unverified),
+        ];
+
+        // Act
+        await new JsonDiagnosticReporter(report).ReportAsync(
+            new LintingResult([], 2, [], 0) { RuntimeCompatibility = compatibility },
+            TestContext.Current.CancellationToken);
+
+        // Assert
+        var written = LintReportTestReader.Read(await File.ReadAllTextAsync(report, TestContext.Current.CancellationToken));
+        Assert.Multiple(
+            () => Assert.Equal(LocalizationRuntime.Version, written.LocalizationRuntime),
+            () => Assert.Equal(
+                [
+                    new RuntimeCompatibilityEntry("Alpha.csproj", "package", "0.0.1", "mismatched"),
+                    new RuntimeCompatibilityEntry("Beta.csproj", "assembly", null, "unverified"),
+                ],
+                written.RuntimeCompatibility));
+    }
+
+    [Fact]
     public async Task Should_create_the_directory_the_report_goes_into()
     {
         // Arrange

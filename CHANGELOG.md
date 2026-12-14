@@ -22,6 +22,10 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   runtime refuses both. Each section either rule reports is reported at its own key, rather than at its first entry.
 - [LOC0125](docs/linting-rules.md#loc0125--a-value-that-is-neither-text-nor-null), an error, reports an entry given a
   value that is neither text nor null, a number, `true` or `false`, or an array, as the runtime refuses the file.
+- The JSON report names the version of Forma's localization runtime Locali targets, as `localizationRuntime`, and lists
+  each project's reference to the runtime's core, with how it stands to that version, under `runtimeCompatibility`. A
+  line after the summary counts the projects that take the core from its source or as a bare assembly, which Locali
+  can't hold to a release.
 
 ## `1.0.0-preview.29`
 

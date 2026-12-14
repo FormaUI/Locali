@@ -75,6 +75,35 @@ public sealed class ConsoleDiagnosticReporterTests
     }
 
     [Fact]
+    public async Task Should_count_the_projects_whose_runtime_Locali_cannot_verify_after_the_summary()
+    {
+        // Arrange — a package is held to the version Locali targets, so only the others are counted.
+        await using var writer = new StringWriter();
+        var reporter = new ConsoleDiagnosticReporter(writer);
+        var result = new LintingResult([], 2, [], 0)
+        {
+            RuntimeCompatibility =
+            [
+                new("Alpha.csproj", LocalizationRuntimeSource.Package, LocalizationRuntime.Version, RuntimeCompatibilityStatus.Matched),
+                new("Beta.csproj", LocalizationRuntimeSource.Project, LocalizationRuntime.Version, RuntimeCompatibilityStatus.Unverified),
+                new("Gamma.csproj", LocalizationRuntimeSource.Assembly, null, RuntimeCompatibilityStatus.Unverified),
+            ],
+        };
+
+        // Act
+        await reporter.ReportAsync(result, TestContext.Current.CancellationToken);
+
+        // Assert
+        var lines = writer.ToString().TrimEnd().Split(Environment.NewLine);
+        Assert.Equal(
+            [
+                "Linted 2 file(s); no diagnostics.",
+                $"2 project(s) reference Forma's localization runtime from source or by assembly, which Locali cannot hold to the {LocalizationRuntime.Version} it targets; pass --report to list each.",
+            ],
+            lines);
+    }
+
+    [Fact]
     public async Task Should_brief_the_diagnostics_the_severity_left_out()
     {
         // Arrange — a file rule and two callsite rules, so the brief has both families to line up.

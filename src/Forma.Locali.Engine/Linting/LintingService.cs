@@ -146,6 +146,13 @@ public sealed class LintingService(
             Coverage = coverage,
             ReferencesReadFromBuiltAssembly = ReferencedProjects(linted, project => project.ReferencesReadFromBuiltAssembly),
             ReferencesCompiledFromSource = ReferencedProjects(linted, project => project.ReferencesCompiledFromSource),
+            RuntimeCompatibility =
+            [
+                .. linted
+                    .Select(entry => RuntimeCompatibility.Of(entry.Project))
+                    .OfType<RuntimeCompatibility>()
+                    .OrderBy(compatibility => compatibility.Project, StringComparer.Ordinal),
+            ],
         };
     }
 

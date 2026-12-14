@@ -1,0 +1,67 @@
+namespace Forma.Locali.Tests.Diagnostics;
+
+using Forma.Locali.Projects;
+
+public sealed class RuntimeCompatibilityTests
+{
+    private const string Project = "Contoso.App.csproj";
+
+    [Fact]
+    public void Should_match_a_package_of_the_version_Locali_targets()
+    {
+        // Arrange
+        var project = Loaded(new LocalizationRuntimeReference(LocalizationRuntimeSource.Package, LocalizationRuntime.Version));
+
+        // Act
+        var compatibility = RuntimeCompatibility.Of(project);
+
+        // Assert
+        Assert.Equal(new RuntimeCompatibility(Project, LocalizationRuntimeSource.Package, LocalizationRuntime.Version, RuntimeCompatibilityStatus.Matched), compatibility);
+    }
+
+    [Theory]
+    [InlineData("0.0.1")]
+    [InlineData(null)]
+    public void Should_mismatch_a_package_of_any_other_version(string? version)
+    {
+        // Arrange
+        var project = Loaded(new LocalizationRuntimeReference(LocalizationRuntimeSource.Package, version));
+
+        // Act
+        var compatibility = RuntimeCompatibility.Of(project);
+
+        // Assert
+        Assert.Equal(RuntimeCompatibilityStatus.Mismatched, compatibility?.Status);
+    }
+
+    [Theory]
+    [InlineData(LocalizationRuntimeSource.Project)]
+    [InlineData(LocalizationRuntimeSource.Assembly)]
+    public void Should_leave_a_core_taken_from_its_source_or_as_an_assembly_unverified_whatever_its_version(LocalizationRuntimeSource source)
+    {
+        // Arrange
+        var project = Loaded(new LocalizationRuntimeReference(source, LocalizationRuntime.Version));
+
+        // Act
+        var compatibility = RuntimeCompatibility.Of(project);
+
+        // Assert
+        Assert.Equal(RuntimeCompatibilityStatus.Unverified, compatibility?.Status);
+    }
+
+    [Fact]
+    public void Should_say_nothing_of_a_project_compiling_against_no_core()
+    {
+        // Arrange
+        var project = Loaded(null);
+
+        // Act
+        var compatibility = RuntimeCompatibility.Of(project);
+
+        // Assert
+        Assert.Null(compatibility);
+    }
+
+    private static LoadedProject Loaded(LocalizationRuntimeReference? runtime)
+        => new(Project, null, false, false) { LocalizationRuntime = runtime };
+}

@@ -20,6 +20,9 @@ public sealed record LintingResult(
     /// <summary>Each referenced project, by path, the run compiled from source, no assembly of its build being on disk.</summary>
     public IReadOnlyList<string> ReferencesCompiledFromSource { get; init; } = [];
 
+    /// <summary>The runtime's localization core each project of the run compiles against and how it stands to the one Locali targets, ordered by project, a project compiling against none left out.</summary>
+    public IReadOnlyList<RuntimeCompatibility> RuntimeCompatibility { get; init; } = [];
+
     /// <summary>How many diagnostics in total were left out, whether by severity or by a file's own configuration.</summary>
     public int SuppressedCount
         => Suppressed.Sum(rule => rule.Count);

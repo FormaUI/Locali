@@ -1,6 +1,7 @@
 namespace Forma.Locali.Reporting;
 
 using Forma.Locali.Diagnostics;
+using Forma.Locali.Projects;
 
 /// <summary>Writes every diagnostic, then how many there were.</summary>
 /// <param name="writer">Where the lines go.</param>
@@ -43,6 +44,15 @@ public sealed class ConsoleDiagnosticReporter(TextWriter writer) : IDiagnosticRe
         {
             await _writer
                 .WriteLineAsync($"{result.ReferencesCompiledFromSource.Count} referenced project(s) were compiled from source, no assembly of their build on disk; pass --report to list each.".AsMemory(), cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        // A runtime reached from source or by assembly is no diagnostic, so the summary counts the projects and says where each is listed.
+        var unverified = result.RuntimeCompatibility.Count(compatibility => compatibility.Status == RuntimeCompatibilityStatus.Unverified);
+        if (unverified > 0)
+        {
+            await _writer
+                .WriteLineAsync($"{unverified} project(s) reference Forma's localization runtime from source or by assembly, which Locali cannot hold to the {LocalizationRuntime.Version} it targets; pass --report to list each.".AsMemory(), cancellationToken)
                 .ConfigureAwait(false);
         }
 

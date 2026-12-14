@@ -471,6 +471,143 @@ public sealed class MSBuildProjectLoaderTests
             () => Assert.Contains(LintingCodes.NotRestored.Id, output, StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task Should_list_a_package_of_the_runtimes_core_at_the_version_its_restore_resolved()
+    {
+        // Arrange — a core of its own, packed at a version no release of Locali targets, stands in for a release of the runtime's.
+        using var directory = new TempDirectory();
+        var token = TestContext.Current.CancellationToken;
+        Directory.CreateDirectory(Path.Combine(directory.Root, "feed"));
+        directory.Write("nuget.config", """
+            <?xml version="1.0" encoding="utf-8"?>
+            <configuration>
+              <packageSources>
+                <clear />
+                <add key="local" value="feed" />
+              </packageSources>
+            </configuration>
+            """);
+        var core = WriteScratchCore(directory);
+        var application = directory.Write(Path.Combine("App", "Contoso.App.csproj"), """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net11.0</TargetFramework>
+                <RestorePackagesPath>$(MSBuildThisFileDirectory)..\packages</RestorePackagesPath>
+              </PropertyGroup>
+              <ItemGroup>
+                <PackageReference Include="formaui-net.Framework.Localization" Version="9.9.9" />
+              </ItemGroup>
+            </Project>
+            """);
+        var report = Path.Combine(directory.Root, "report.json");
+
+        var packed = await DotnetRunner.RunAsync(directory.Root, token, "pack", core, "--output", "feed");
+        Assert.True(packed.ExitCode == 0, packed.Output);
+        var restored = await DotnetRunner.RunAsync(directory.Root, token, "restore", application);
+        Assert.True(restored.ExitCode == 0, restored.Output);
+
+        // Act
+        await LocaliToolRunner.RunAsync(token, "--path", application, "--report", report);
+
+        // Assert
+        var written = LintReportTestReader.Read(await File.ReadAllTextAsync(report, token));
+        var entry = Assert.Single(written.RuntimeCompatibility);
+        Assert.Multiple(
+            () => Assert.Equal(application, entry.Project, ignoreCase: true),
+            () => Assert.Equal(("package", "9.9.9", "mismatched"), (entry.Source, entry.Version, entry.Status)));
+    }
+
+    [Fact]
+    public async Task Should_list_a_project_taking_the_runtimes_core_from_its_source_as_unverified()
+    {
+        // Arrange — the library references the core's project, and the application reaches it through the library.
+        using var directory = new TempDirectory();
+        var token = TestContext.Current.CancellationToken;
+        WriteScratchCore(directory);
+        var library = directory.Write(Path.Combine("Library", "Contoso.Widgets.csproj"), """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net11.0</TargetFramework>
+              </PropertyGroup>
+              <ItemGroup>
+                <ProjectReference Include="..\Core\Forma.Framework.Localization.csproj" />
+              </ItemGroup>
+            </Project>
+            """);
+        var application = directory.Write(Path.Combine("App", "Contoso.App.csproj"), """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net11.0</TargetFramework>
+              </PropertyGroup>
+              <ItemGroup>
+                <ProjectReference Include="..\Library\Contoso.Widgets.csproj" />
+              </ItemGroup>
+            </Project>
+            """);
+        var solution = directory.Write("Contoso.slnx", """
+            <Solution>
+              <Project Path="Core/Forma.Framework.Localization.csproj" />
+              <Project Path="Library/Contoso.Widgets.csproj" />
+              <Project Path="App/Contoso.App.csproj" />
+            </Solution>
+            """);
+        var report = Path.Combine(directory.Root, "report.json");
+
+        var restored = await DotnetRunner.RunAsync(directory.Root, token, "restore", solution);
+        Assert.True(restored.ExitCode == 0, restored.Output);
+
+        // Act
+        var (_, output) = await LocaliToolRunner.RunAsync(token, "--path", solution, "--report", report);
+
+        // Assert
+        var written = LintReportTestReader.Read(await File.ReadAllTextAsync(report, token));
+        Assert.Multiple(
+            () => Assert.Equal([application, library], written.RuntimeCompatibility.Select(entry => entry.Project), StringComparer.OrdinalIgnoreCase),
+            () => Assert.All(written.RuntimeCompatibility, entry => Assert.Equal(("project", "9.9.9", "unverified"), (entry.Source, entry.Version, entry.Status))),
+            () => Assert.Contains("2 project(s) reference Forma's localization runtime from source or by assembly", output, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Should_list_a_project_referencing_the_runtimes_core_as_an_assembly_as_unverified()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var token = TestContext.Current.CancellationToken;
+        var project = directory.Write("Contoso.App.csproj", $"""
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net11.0</TargetFramework>
+              </PropertyGroup>
+              <ItemGroup>
+                <Reference Include="Forma.Framework.Localization" HintPath="{typeof(IStringLocale).Assembly.Location}" />
+              </ItemGroup>
+            </Project>
+            """);
+        var report = Path.Combine(directory.Root, "report.json");
+
+        // Act
+        await LocaliToolRunner.RunAsync(token, "--path", project, "--report", report);
+
+        // Assert
+        var written = LintReportTestReader.Read(await File.ReadAllTextAsync(report, token));
+        var entry = Assert.Single(written.RuntimeCompatibility);
+        Assert.Multiple(
+            () => Assert.Equal(project, entry.Project, ignoreCase: true),
+            () => Assert.Equal(("assembly", LocalizationRuntime.Version, "unverified"), (entry.Source, entry.Version, entry.Status)));
+    }
+
+    // A core of its own, at a version no release of Locali targets, stands in for the runtime's.
+    private static string WriteScratchCore(TempDirectory directory)
+        => directory.Write(Path.Combine("Core", "Forma.Framework.Localization.csproj"), """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net11.0</TargetFramework>
+                <PackageId>formaui-net.Framework.Localization</PackageId>
+                <Version>9.9.9</Version>
+              </PropertyGroup>
+            </Project>
+            """);
+
     // An application reads its locale through a property of a base type a referenced project declares, which its configuration hints at.
     private static (string Library, string Application) WriteReferencingProjects(TempDirectory directory)
     {

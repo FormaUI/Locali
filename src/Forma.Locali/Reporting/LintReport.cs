@@ -11,6 +11,8 @@ using Forma.Locali.Diagnostics;
 /// <param name="Coverage">How far the run checked the lookups writing their keys.</param>
 /// <param name="ReferencesReadFromBuiltAssembly">Each referenced project, by path, the run read from the assembly its build wrote, its reference assembly missing.</param>
 /// <param name="ReferencesCompiledFromSource">Each referenced project, by path, the run compiled from source, no assembly of its build being on disk.</param>
+/// <param name="LocalizationRuntime">The version of the runtime's localization core Locali targets.</param>
+/// <param name="RuntimeCompatibility">The core each project of the run compiles against, and how it stands to the one Locali targets.</param>
 public sealed record LintReport(
     int FileCount,
     int DiagnosticCount,
@@ -19,4 +21,6 @@ public sealed record LintReport(
     IReadOnlyList<LintReportEntry> Diagnostics,
     LookupCoverage Coverage,
     IReadOnlyList<string> ReferencesReadFromBuiltAssembly,
-    IReadOnlyList<string> ReferencesCompiledFromSource);
+    IReadOnlyList<string> ReferencesCompiledFromSource,
+    string LocalizationRuntime,
+    IReadOnlyList<RuntimeCompatibilityEntry> RuntimeCompatibility);

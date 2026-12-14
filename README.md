@@ -188,6 +188,15 @@ each referenced project the run read from the assembly its build wrote, its refe
 missing, and `referencesCompiledFromSource` each it compiled from source, no assembly of its
 build being on disk; a line after the summary counts each list that is not empty.
 
+The report also names, as `localizationRuntime`, the version of Forma's localization runtime the
+release of Locali targets, and lists under `runtimeCompatibility` each project of the run that
+compiles against the runtime's core, `Forma.Framework.Localization`, with its `project`, the
+`source` it takes the core from, `package`, `project` or `assembly`, the `version` it resolves,
+and a `status`. A package is `matched` where its version is the one Locali targets and
+`mismatched` otherwise. A reference to the core's project or to its bare assembly is
+`unverified`, since a version alone doesn't tie that code to a release, and a line after the
+summary counts those projects.
+
 What Locali cannot check before the app runs, Forma's runtime checks while it runs. From Forma
 `1.0.0-preview.9`, `LocalizationOptions.Diagnostics`, set to `new() { Cultures = ["he", "es"] }`
 in a development or test host, has the JSON factory log a warning once wherever a lookup that

@@ -6,6 +6,7 @@ global using System.Threading.Tasks;
 
 global using Forma.Locali.Cli;
 global using Forma.Locali.Diagnostics;
+global using Forma.Locali.Projects;
 global using Forma.Locali.Reporting;
 global using Forma.Locali.Tests.Support;
 global using Forma.Locali.Tests.Support.Documents;

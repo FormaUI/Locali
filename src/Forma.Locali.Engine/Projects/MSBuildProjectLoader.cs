@@ -1,5 +1,7 @@
 namespace Forma.Locali.Projects;
 
+using System.Diagnostics;
+using System.Text.Json;
 using System.Threading.Channels;
 
 using Forma.Framework.Localization.Files;
@@ -189,6 +191,7 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
             GetPackages(instance),
             IsRestored(instance))
         {
+            LocalizationRuntime = GetLocalizationRuntime(instance),
             BuiltAssemblies = builtAssemblies,
             MissingAssemblies = missingAssemblies,
         });
@@ -294,6 +297,7 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
                 RuntimeAssemblyPaths = project.RuntimeAssemblyPaths ?? new Dictionary<string, string>(),
                 IsTestProject = project.IsTestProject,
                 Packages = project.Packages ?? [],
+                LocalizationRuntime = project.LocalizationRuntime,
                 IsRestored = project.IsRestored,
                 ReferencesReadFromBuiltAssembly = isCompiled ? [.. project.BuiltAssemblies.Values.Select(built => built.ProjectPath).Distinct(StringComparer.OrdinalIgnoreCase)] : [],
                 ReferencesCompiledFromSource = isCompiled ? compiledFromSource : [],
@@ -482,6 +486,64 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
             || instance.GetPropertyValue("ProjectAssetsFile") is not { Length: > 0 } assets
             || File.Exists(assets);
 
+    // The core is the reference whose file is its assembly. A package's carries the version the restore resolved, and so does a project's
+    // the restore reached through another; a project referenced directly takes the version its restore recorded, and an assembly named
+    // by its path the version it declares.
+    private static LocalizationRuntimeReference? GetLocalizationRuntime(ProjectInstance instance)
+    {
+        var reference = instance.GetItems("ReferencePath")
+            .FirstOrDefault(item => Path.GetFileName(item.GetMetadataValue("FullPath")).Equals(LocalizationRuntime.AssemblyFileName, StringComparison.OrdinalIgnoreCase));
+        if (reference is null)
+        {
+            return null;
+        }
+
+        if (reference.GetMetadataValue("NuGetPackageId") is { Length: > 0 })
+        {
+            var source = reference.GetMetadataValue("PathInPackage") is { Length: > 0 } ? LocalizationRuntimeSource.Package : LocalizationRuntimeSource.Project;
+
+            return new(source, LocalizationRuntime.ReadVersion(reference.GetMetadataValue("NuGetPackageVersion")));
+        }
+
+        if (reference.GetMetadataValue("MSBuildSourceProjectFile") is { Length: > 0 } sourceProject)
+        {
+            return new(LocalizationRuntimeSource.Project, ReadRestoredProjectVersion(instance, Path.GetFullPath(sourceProject)));
+        }
+
+        var fullPath = reference.GetMetadataValue("FullPath");
+
+        return new(LocalizationRuntimeSource.Assembly, File.Exists(fullPath) ? LocalizationRuntime.ReadVersion(FileVersionInfo.GetVersionInfo(fullPath).ProductVersion) : null);
+    }
+
+    // The restore records each referenced project under its package's name and version, with its project file relative to the referencing one.
+    private static string? ReadRestoredProjectVersion(ProjectInstance instance, string sourceProject)
+    {
+        if (instance.GetPropertyValue("ProjectAssetsFile") is not { Length: > 0 } assetsPath || !File.Exists(assetsPath))
+        {
+            return null;
+        }
+
+        using var assets = JsonDocument.Parse(File.ReadAllBytes(assetsPath));
+        if (!assets.RootElement.TryGetProperty("libraries", out var libraries) || libraries.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        foreach (var library in libraries.EnumerateObject())
+        {
+            if (library.Value.ValueKind == JsonValueKind.Object
+                && library.Value.TryGetProperty("msbuildProject", out var project)
+                && project.GetString() is { Length: > 0 } relativePath
+                && Path.GetFullPath(relativePath, instance.Directory).Equals(sourceProject, StringComparison.OrdinalIgnoreCase)
+                && library.Name.IndexOf('/', StringComparison.Ordinal) is var separator and > 0)
+            {
+                return LocalizationRuntime.ReadVersion(library.Name[(separator + 1)..]);
+            }
+        }
+
+        return null;
+    }
+
     // A package's folder is where a compile-time assembly it ships sits, less the path the assembly has inside the package.
     private static List<RestoredPackage> GetPackages(ProjectInstance instance)
     {
@@ -530,6 +592,9 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
     {
         // The assembly each referenced project's build wrote, keyed by the missing reference assembly it is read in place of.
         public IReadOnlyDictionary<string, BuiltAssembly> BuiltAssemblies { get; init; } = new Dictionary<string, BuiltAssembly>();
+
+        // The runtime's localization core the project compiles against, or null where it compiles against none.
+        public LocalizationRuntimeReference? LocalizationRuntime { get; init; }
 
         // Each assembly the compiler is handed that neither is on disk nor has a built assembly to read in its place.
         public IReadOnlySet<string> MissingAssemblies { get; init; } = new HashSet<string>();

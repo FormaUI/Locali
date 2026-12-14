@@ -32,6 +32,9 @@ public sealed record LoadedProject(
     /// <summary>Whether the project's packages were restored, or it references none; a project loaded without its restore output reads none of the types its packages declare.</summary>
     public bool IsRestored { get; init; } = true;
 
+    /// <summary>The runtime's localization core the project compiles against, or null where it compiles against none, as the core itself does.</summary>
+    public LocalizationRuntimeReference? LocalizationRuntime { get; init; }
+
     /// <summary>Each package the project compiles against, with the folder it was restored into and the assemblies it ships.</summary>
     public IReadOnlyList<RestoredPackage> Packages { get; init; } = [];
 

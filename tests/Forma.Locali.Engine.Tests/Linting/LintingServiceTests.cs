@@ -645,6 +645,32 @@ public sealed class LintingServiceTests
     }
 
     [Fact]
+    public async Task Should_list_the_runtime_each_project_compiles_against_by_project()
+    {
+        // Arrange — the core's own project compiles against no core, so it goes unlisted.
+        using var directory = new TempDirectory();
+        var solution = directory.Write("Scratch.slnx", "<Solution />");
+        var core = directory.Write(Path.Combine("Core", "Forma.Framework.Localization.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var widgets = directory.Write(Path.Combine("Widgets", "Widgets.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var app = directory.Write(Path.Combine("App", "App.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var loader = new StubProjectLoader(
+            new LoadedProject(widgets, CompilationTestFactory.Building("Widgets"), false, false) { LocalizationRuntime = new(LocalizationRuntimeSource.Project, "9.9.9") },
+            new LoadedProject(core, CompilationTestFactory.Building("Forma.Framework.Localization"), false, false),
+            new LoadedProject(app, CompilationTestFactory.Building("App"), false, false) { LocalizationRuntime = new(LocalizationRuntimeSource.Package, LocalizationRuntime.Version) });
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(solution, projectLoader: loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal(
+            [
+                new RuntimeCompatibility(app, LocalizationRuntimeSource.Package, LocalizationRuntime.Version, RuntimeCompatibilityStatus.Matched),
+                new RuntimeCompatibility(widgets, LocalizationRuntimeSource.Project, "9.9.9", RuntimeCompatibilityStatus.Unverified),
+            ],
+            result.RuntimeCompatibility);
+    }
+
+    [Fact]
     public async Task Should_read_the_files_of_every_project_a_solution_run_loads()
     {
         // Arrange — a tree never built loads the projects a solution's projects reference, which the solution need not list.
