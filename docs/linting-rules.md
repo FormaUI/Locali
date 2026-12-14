@@ -292,20 +292,6 @@ project is a locale pack, whose files are embedded under their paths alone; or t
 name holds the culture and the root namespace another name, since the files the name misreads
 are then an application's or a pack's, and LOC0024 reports a pack's.
 
-## Locale files (LOC0100–LOC0199)
-
-A JSON file is read as a locale file when it carries `$localization`, or is named as one: it
-sits in a folder of locale files with a name giving it a culture, or its file name ends in a
-culture. A folder of locale files is the one the project's `.locale.json` names as `localesDir`,
-`.locales` where it names none or no project sits above the file, and the host's `.locales`
-folder at the project's root.
-Its culture is read as the runtime reads it, from the project's folder down: the first part of
-its name, folders included, that is a culture written exactly as .NET names it, and a part
-repeating it is that culture again rather than part of the name. A locale file opens with
-`$localization`, then `$shared` where it carries one, then its entries and sections. Of two
-`$localization` entries at the top level, the runtime reads the last, so the rules on the
-metadata check that one, and LOC0111 reports the repeat.
-
 ### LOC0028 — A hint names what is not there
 
 **Reports.** A hint whose type is not one its assembly declares, whose member is not a property
@@ -351,6 +337,20 @@ locale a method really looks its key up in, or delete the hint the code no longe
 nothing then contradicts the hint; the instance overrides the hinted member, whose override the
 hint was not written for; or hints repeat one relationship, as a package's and an application's
 may.
+
+## Locale files (LOC0100–LOC0199)
+
+A JSON file is read as a locale file when it carries `$localization`, or is named as one: it
+sits in a folder of locale files with a name giving it a culture, or its file name ends in a
+culture. A folder of locale files is the one the project's `.locale.json` names as `localesDir`,
+`.locales` where it names none or no project sits above the file, and the host's `.locales`
+folder at the project's root.
+Its culture is read as the runtime reads it, from the project's folder down: the first part of
+its name, folders included, that is a culture written exactly as .NET names it, and a part
+repeating it is that culture again rather than part of the name. A locale file opens with
+`$localization`, then `$shared` where it carries one, then its entries and sections. Of two
+`$localization` entries at the top level, the runtime reads the last, so the rules on the
+metadata check that one, and LOC0111 reports the repeat.
 
 ### LOC0100 — Not readable JSON
 
