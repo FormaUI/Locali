@@ -77,7 +77,7 @@ public sealed class LintingTargetResolver(ILintingConfiguration lintingConfigura
     private IEnumerable<string> Walk(string folder)
         => Directory.EnumerateFiles(folder, "*.*", SearchOption.AllDirectories)
             .Where(static file => !IsBuildOutput(file))
-            .Where(file => IsLocalizationFile(file) || IsSourceFile(file) || IsConfigurationFile(file));
+            .Where(file => IsLocalizationFile(file) || IsSourceFile(file) || IsConfigurationFile(file) || IsProjectFile(file));
 
     // The runtime's config file is read whatever the locale format; the linting configuration file may end like a locale file, but it is never one.
     private bool IsLocalizationFile(string file)
@@ -90,6 +90,9 @@ public sealed class LintingTargetResolver(ILintingConfiguration lintingConfigura
     private static bool IsConfigurationFile(string file)
         => Path.GetFileName(file).Equals(LintingConfiguration.FileName, StringComparison.OrdinalIgnoreCase);
 
+    private static bool IsProjectFile(string file)
+        => Path.GetExtension(file).ToUpperInvariant() is ".CSPROJ" or ".VBPROJ";
+
     private LintingTarget FromFiles(IEnumerable<string> files)
     {
         var localization = new List<string>();
@@ -98,11 +101,19 @@ public sealed class LintingTargetResolver(ILintingConfiguration lintingConfigura
         var owned = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         var configurations = new List<string>();
         var owners = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var projectFiles = new List<string>();
 
         foreach (var file in files)
         {
             if (_lintingConfiguration.IsExcluded(file))
             {
+                continue;
+            }
+
+            // A project file is listed for what the run can't load, such as another solution's project whose files the walk can't tell.
+            if (IsProjectFile(file))
+            {
+                projectFiles.Add(Path.GetFullPath(file));
                 continue;
             }
 
@@ -153,7 +164,10 @@ public sealed class LintingTargetResolver(ILintingConfiguration lintingConfigura
             [.. projects],
             owned.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<string>)pair.Value, StringComparer.OrdinalIgnoreCase),
             [.. configurations],
-            owners);
+            owners)
+        {
+            ProjectFiles = [.. projectFiles],
+        };
     }
 
     private LintingTarget FromProject(string project)

@@ -24,9 +24,11 @@ public sealed class LocaleFormats(ILocaleFormat builtIn, ILintingConfiguration c
         var projectPath = Path.GetFullPath(project.Path);
         var declarations = project.Compilation is { } compilation ? LocaleFormatDiscovery.Discover(compilation) : [];
 
-        // A project loaded without its restore output, or not at all, may resolve formats of packages the run can't see, so a choice
-        // naming a format the run doesn't see is neither judged nor read past: the project's files of its extension go unread.
-        IReadOnlyList<LocaleFormatSelection> selections = project.IsRestored && project.Compilation is not null ? [] : _configuration.GetFormatSelections(projectPath);
+        // A project loaded without its restore output, missing a reference, or not loaded at all may resolve formats the run can't see, so
+        // a choice naming a format the run doesn't see is neither judged nor read past: the project's files of its extension go unread.
+        IReadOnlyList<LocaleFormatSelection> selections = project.IsRestored && project.IsEveryReferenceRead && project.Compilation is not null
+            ? []
+            : _configuration.GetFormatSelections(projectPath);
         var unseen = selections.Where(selection => !IsSeen(selection, declarations)).Select(selection => selection.Extension).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var formats = new List<ProjectFormat>();

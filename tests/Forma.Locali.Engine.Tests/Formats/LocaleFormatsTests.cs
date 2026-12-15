@@ -295,6 +295,25 @@ public sealed class LocaleFormatsTests
     }
 
     [Fact]
+    public void Should_leave_the_files_of_a_choice_unseen_in_a_project_missing_a_reference_unread()
+    {
+        // Arrange — the reference the compilation lacks may declare the format the line chooses.
+        using var directory = new TempDirectory();
+        directory.Write(".locali.json", """{ "formats": { "**": { ".json": "Contoso.Backend.BackendFormat" } } }""");
+        var configuration = new LintingConfiguration(directory.Root);
+        var project = Project(directory, LocaleBackendTestFactory.Using()) with { IsEveryReferenceRead = false };
+
+        // Act
+        var formats = new LocaleFormats(LocaleFormatTestFactory.Json, configuration).Choose(project);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Empty(formats.Diagnostics),
+            () => Assert.Equal(ProjectFormatStatus.Ambiguous, formats.Reading("he.json").SingleOrDefault()?.Status),
+            () => Assert.Empty(configuration.GetDiagnostics()));
+    }
+
+    [Fact]
     public void Should_leave_the_files_of_a_choice_unseen_in_a_project_that_would_not_load_unread()
     {
         // Arrange

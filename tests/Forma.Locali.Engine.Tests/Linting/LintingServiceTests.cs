@@ -718,8 +718,10 @@ public sealed class LintingServiceTests
     [Fact]
     public async Task Should_leave_a_key_of_a_type_a_pack_names_in_a_file_of_a_format_the_run_reads_no_file_through_alone()
     {
-        // Arrange — the pack's '.yaml' file may answer the key the library's own file leaves out.
+        // Arrange — the pack's '.yaml' file may answer the key the library's own file leaves out, and the solution lists the pack, though
+        // the run finds none of its files.
         using var directory = new TempDirectory();
+        var solution = directory.Write("Contoso.slnx", "<Solution />");
         var widgetsProject = directory.Write(Path.Combine("Widgets", "Contoso.Widgets.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
         directory.Write(Path.Combine("Widgets", ".locales", "Widget.he.json"), LocalizationFileFakeData.ForCulture("he", "Hello", "שלום"));
         var source = directory.Write(Path.Combine("Widgets", "Widget.cs"), """
@@ -742,7 +744,7 @@ public sealed class LintingServiceTests
             new LoadedProject(widgetsProject, CompilationTestFactory.ReferencedFiles("Contoso.Widgets", source), false, false));
 
         // Act
-        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+        var result = await LintingServiceTestFactory.Create(solution, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
 
         // Assert
         Assert.DoesNotContain(result.Diagnostics, diagnostic => diagnostic.Code == LintingCodes.MissingLocalization);
@@ -800,6 +802,26 @@ public sealed class LintingServiceTests
 
         // Assert
         Assert.Equal([LintingCodes.StaleConfigurationEntry], result.Diagnostics.Codes());
+    }
+
+    [Fact]
+    public async Task Should_leave_a_format_choice_for_a_project_whose_files_the_run_can_not_find_unreported()
+    {
+        // Arrange — another solution in the folder builds the pack, whose '.yaml' files the line chooses a format for.
+        using var directory = new TempDirectory();
+        directory.Write(".locali.json", """{ "formats": { "**": { ".yaml": "Vendor.Formats.YamlFormat" } } }""");
+        var solution = directory.Write("Mobile.slnx", "<Solution />");
+        var project = directory.Write(Path.Combine("Mobile", "Mobile.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        directory.Write(Path.Combine("Mobile", "App.cs"), "class App;");
+        directory.Write(Path.Combine("Packs", "Contoso.Locales.Hebrew.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        directory.Write(Path.Combine("Packs", "Contoso", "he.yaml"), "App: {}");
+        var loader = new StubProjectLoader(new LoadedProject(project, CompilationTestFactory.Building("Mobile"), false, false));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(solution, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Empty(result.Diagnostics);
     }
 
     [Fact]

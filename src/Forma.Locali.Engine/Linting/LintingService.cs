@@ -150,7 +150,7 @@ public sealed class LintingService(
 
         // The formats lines are asked about each project the run leaves unloaded as well, whose formats it can't tell, so a line
         // written for another solution's project in the same folder is not mistaken for one choosing nothing.
-        foreach (var project in (found.IsSolution ? [] : found.Projects).Concat(found.ProjectsByFile.Values).Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase))
+        foreach (var project in found.ProjectFiles.Concat(found.ProjectsByFile.Values).Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase))
         {
             if (!formats.ContainsKey(project))
             {
@@ -316,13 +316,14 @@ public sealed class LintingService(
                 : files;
         }
 
-        // The locale files the run reads through the tool's format, which is the one it reads a project's files whole through.
+        // The locale files the run reads through the tool's format, which is the one it reads a project's files whole through, each
+        // claimed by that format alone, as a file is read.
         IReadOnlyList<string> FilesReadOf(string projectPath)
         {
             var files = LocaleFilesOf(projectPath);
 
             return formats.TryGetValue(Path.GetFullPath(projectPath), out var chosen)
-                ? [.. files.Where(file => IsLocaleConfig(file) || chosen.Reading(file).Any(format => format.Format == _localeFormat))]
+                ? [.. files.Where(file => IsLocaleConfig(file) || (chosen.Reading(file) is [{ } only] && only.Format == _localeFormat))]
                 : files;
         }
 
@@ -332,18 +333,15 @@ public sealed class LintingService(
         var builtAssemblies = BuiltAssemblies.ResolveAll(projects);
 
         // A project resolving a format the run reads no file through may keep entries in files of it, and a pack doing so may keep the
-        // entries of each project it localizes, so no rule reads those projects' files together or says a type of theirs lacks an
-        // entry. Each file the run reads still answers to the file rules, and each name to the rules over names.
+        // entries of each project its embedded files of any of its formats name, so no rule reads those projects' files together or says
+        // a type of theirs lacks an entry. Each file the run reads still answers to the file rules, and each name to the rules over names.
         var partlyRead = projects.All
             .Where(project => formats.TryGetValue(Path.GetFullPath(project.Path), out var chosen) && !chosen.IsEveryFormatRead)
             .Select(project => Path.GetFullPath(project.Path))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         LocalePack[] partlyReadPacks = [.. resolvedPacks.Where(pack => partlyRead.Contains(Path.GetFullPath(pack.Project.Path)))];
         partlyRead.UnionWith(partlyReadPacks
-            .SelectMany(pack => pack.Assemblies
-                .Select(assembly => assembly.Target)
-                .OfType<LoadedProject>()
-                .Concat(LocalePackFiles.ProjectsNamed(pack.Project, [.. formats[Path.GetFullPath(pack.Project.Path)].Formats.Where(format => format.Format is null).Select(format => format.Extension)], projects)))
+            .SelectMany(pack => LocalePackFiles.ProjectsNamed(pack.Project, [.. formats[Path.GetFullPath(pack.Project.Path)].Formats.Select(format => format.Extension)], projects))
             .Select(project => Path.GetFullPath(project.Path)));
         LocalePack[] packs = [.. resolvedPacks.Select(pack => partlyReadPacks.Contains(pack) ? WithoutEntries(pack) : pack)];
 

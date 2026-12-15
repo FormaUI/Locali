@@ -446,6 +446,44 @@ public sealed class MSBuildProjectLoaderTests
     }
 
     [Fact]
+    public async Task Should_leave_the_files_of_a_format_choice_a_reference_the_run_can_not_read_may_declare_unread()
+    {
+        // Arrange — the tree was never built and the linter reads no F#, so the backend's assembly is on no disk and nothing stands in for it.
+        using var directory = new TempDirectory();
+        var token = TestContext.Current.CancellationToken;
+        directory.Write(".locali.json", """{ "formats": { "**": { ".json": "Contoso.Backend.BackendFormat" } } }""");
+        directory.Write(Path.Combine("Backend", "Contoso.Backend.fsproj"), """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net11.0</TargetFramework>
+                <DisableImplicitFSharpCoreReference>true</DisableImplicitFSharpCoreReference>
+              </PropertyGroup>
+            </Project>
+            """);
+        var application = directory.Write(Path.Combine("App", "Contoso.App.csproj"), """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net11.0</TargetFramework>
+              </PropertyGroup>
+              <ItemGroup>
+                <ProjectReference Include="..\Backend\Contoso.Backend.fsproj" />
+              </ItemGroup>
+            </Project>
+            """);
+        directory.Write(Path.Combine("App", "Widget.cs"), "namespace Contoso.App; public sealed class Widget;");
+        directory.Write(Path.Combine("App", ".locales", LocalizationFileFakeData.HebrewName), LocalizationFileFakeData.Unreadable);
+
+        // Act
+        var (exitCode, output) = await LocaliToolRunner.RunAsync(token, "--path", application, "--severity", "warning");
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal(0, exitCode),
+            () => Assert.DoesNotContain(LintingCodes.InvalidJson.Id, output, StringComparison.Ordinal),
+            () => Assert.DoesNotContain(LintingCodes.StaleConfigurationEntry.Id, output, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Should_report_a_project_referencing_packages_that_was_never_restored()
     {
         // Arrange — the package is never fetched, so the project's assets file is never written.

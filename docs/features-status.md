@@ -42,7 +42,10 @@ file through the formats of the build that reads it. Its steps, in order:
 1. **Choosing each project's formats:** done. Discovery from metadata, Forma's JSON told by its identity, the
    `formats` selection, LOC0032 and LOC0034. Each application's reading of its libraries and packs moved to step 3,
    since it reads them through formats only loading provides.
-2. **Loading a backend the tool doesn't carry:** its load context, its compatibility, LOC0031 and LOC0033.
+2. **Loading a backend the tool doesn't carry:** its load context, its compatibility, LOC0031 and LOC0033, and
+   finding the files of each format's extension. Until it lands, a run finds only `.json` files, and a folder run
+   loads a project only through a `.json` or source file it finds. So it leaves unloaded a pack whose files are all of
+   another format, and can report as missing an entry that pack supplies.
 3. **Each application's reading of its libraries and packs,** through the application's formats, each finding naming
    the applications it holds in.
 4. **What an unread format leaves:** inconclusive findings, `unavailableFormat`, the unavailable-format notice, and

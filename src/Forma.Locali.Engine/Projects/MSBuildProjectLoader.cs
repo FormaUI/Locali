@@ -299,6 +299,7 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
                 Packages = project.Packages ?? [],
                 LocalizationRuntime = project.LocalizationRuntime,
                 IsRestored = project.IsRestored,
+                IsEveryReferenceRead = project.MissingAssemblies.All(standIns.ContainsKey),
                 ReferencesReadFromBuiltAssembly = isCompiled ? [.. project.BuiltAssemblies.Values.Select(built => built.ProjectPath).Distinct(StringComparer.OrdinalIgnoreCase)] : [],
                 ReferencesCompiledFromSource = isCompiled ? compiledFromSource : [],
             };

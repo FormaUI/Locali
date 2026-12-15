@@ -61,10 +61,11 @@ declares, directly, through a package or through another project. Forma's JSON b
 - A project resolving two formats for one extension is LOC0032 until the `formats` entry of
   `.locali.json` chooses one of them, and the run reads none of its files of that extension.
 - The run loads no format the tool doesn't carry, and reads none of the files of its extension.
-- The run sees none of the formats of a project's packages where the project was loaded without
-  its restore output, and none of its formats where it would not load. Where such a project's
-  `formats` choice names a format the run can't see, the run reads none of its files of that
-  extension.
+- The run can't see every format a project resolves where the project was loaded without its
+  restore output, where it would not load, or where it references an assembly that is on no
+  disk and that no project of the run can stand in for, as a project in a language Locali
+  doesn't read in a tree never built. Where such a project's `formats` choice names a format the
+  run can't see, the run reads none of its files of that extension.
 
 A project resolving a format the run reads no file through may keep any of its entries in those
 files. A locale pack doing so may keep the entries of each project its embedded files name, in
@@ -244,8 +245,9 @@ run. A `localeSources` line counts as applied for every locale file it is the la
 whether or not the file's source could be told, and whether or not the run loads the project
 the file belongs to, so one written for a project that another solution in the same folder
 builds counts as applied in either solution's run as well. A `formats` line counts as applied for
-every project it is the last match for whose formats the run can't tell: one the run leaves
-unloaded, or loads without its restore output.
+every project it is the last match for whose formats the run can't see whole: each project file
+beneath the path the run leaves unloaded, and each it loads that
+[Each project's formats](#each-projects-formats) names as one whose formats the run can't see.
 
 ### LOC0022 — The runtime's config file is wrong or misplaced
 
@@ -483,9 +485,10 @@ leaves its files unread under LOC0032.
 where two assemblies declare its type.
 
 **Silent where.** The project resolves no format for the extension, which leaves the line to
-LOC0021 where no project of the run does. The project was loaded without its restore output and
-the choice names no format the run sees, since it may name one of a package the run didn't
-restore; the run then reads none of the project's files of that extension.
+LOC0021 where no project of the run does. The run can't see every format the project resolves,
+as [Each project's formats](#each-projects-formats) sets out, and the choice names no format the
+run sees, since it may name one the run can't see; the run then reads none of the project's
+files of that extension.
 
 ## Locale files (LOC0100–LOC0199)
 

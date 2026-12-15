@@ -22,6 +22,9 @@ public sealed record LintingTarget(
     /// <summary>A target that names nothing.</summary>
     public static LintingTarget Empty { get; } = new([], [], [], new Dictionary<string, IReadOnlyList<string>>(), [], new Dictionary<string, string>());
 
+    /// <summary>The full path of every project file the walk found, whether or not a file it found belongs to the project.</summary>
+    public IReadOnlyList<string> ProjectFiles { get; init; } = [];
+
     /// <summary>The locale files the project owns, empty when it owns none.</summary>
     /// <param name="projectPath">The project to read, as the loader reports its path.</param>
     public IReadOnlyList<string> LocalizationFilesOf(string projectPath)

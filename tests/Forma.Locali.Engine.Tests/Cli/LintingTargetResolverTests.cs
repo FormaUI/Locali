@@ -241,6 +241,39 @@ public sealed class LintingTargetResolverTests
     }
 
     [Fact]
+    public void Should_record_every_project_file_beneath_the_path_whether_or_not_a_file_it_found_belongs_to_it()
+    {
+        // Arrange — the pack's '.yaml' file is no file the walk reads.
+        using var directory = new TempDirectory();
+        var application = directory.Write(Path.Combine("App", "App.csproj"), "<Project />");
+        directory.Write(Path.Combine("App", "Widget.cs"), "class Widget;");
+        var pack = directory.Write(Path.Combine("Packs", "Contoso.Locales.Hebrew.vbproj"), "<Project />");
+        directory.Write(Path.Combine("Packs", "Contoso", "he.yaml"), "Widget: {}");
+
+        // Act
+        var target = new LintingTargetResolver(new LintingConfiguration(directory.Root), LocaleFormatTestFactory.Json).Resolve(directory.Root);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal([application, pack], target.ProjectFiles.Order(StringComparer.Ordinal)),
+            () => Assert.Equal([application], target.Projects));
+    }
+
+    [Fact]
+    public void Should_leave_an_excluded_project_file_unrecorded()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        directory.Write(Path.Combine("Fixtures", "Scratch.csproj"), "<Project />");
+
+        // Act
+        var target = new LintingTargetResolver(new LintingConfiguration(directory.Root, ["*/Fixtures/*"]), LocaleFormatTestFactory.Json).Resolve(directory.Root);
+
+        // Assert
+        Assert.Empty(target.ProjectFiles);
+    }
+
+    [Fact]
     public void Should_record_no_project_for_a_file_no_project_sits_above()
     {
         // Arrange
