@@ -11,7 +11,7 @@ names that release. The next is L3.
 
 ### L2. A backend's locale files reach the application through the build
 
-*Filed with Forma on December 16, 2026*
+*Filed with Forma on December 16, 2026, as Forma's 50*
 
 - **Needed:** a backend other than JSON can declare its format through `LocaleFileFormat`, but Forma's build embeds
   only the JSON files carrying `$localization`, which `PrepareLocaleResources` finds by their text. A backend's files
