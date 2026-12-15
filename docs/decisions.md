@@ -152,8 +152,9 @@ settled decision goes to the maintainer first.
     runtime's own read pays nothing for inspection, as paired measurements show, and Forma's parity tests hold that
     the two agree on whether a file loads.
   - **Locali's side.** Locali maps each identifier to a LOC code and its severity, and reports one it doesn't know
-    as the runtime refusing the file. It reads each file once, through the inspector, for every rule, and its own
-    JSON reader goes. Until then, that reader holds to what the runtime refuses.
+    as the runtime refusing the file. Every rule reads a file through that one parser, the file rules through the
+    inspector and the project rules through the runtime's read, and its own JSON reader goes. Until then, that reader
+    holds to what the runtime refuses.
   - **The project's backend.** The engine references `Forma.Framework.Localization` alone, and the tool carries
     JSON as the built-in format, for a file no project owns. A backend declares its formats with an assembly
     attribute the core defines, which Locali reads from metadata without running code. Locali loads the backend each
@@ -176,12 +177,15 @@ settled decision goes to the maintainer first.
     what it knows is wrong, discloses what it couldn't verify, and never confuses the two.
 - **Why:** Locali's reader and the runtime's disagreed, and Locali passed files the runtime refuses: a second JSON
   value after the object, a value that isn't text, an empty section in `$shared` or one named like a reserved entry.
-  One parser behind both reads leaves nothing to disagree. A backend that is the runtime's own code reaches Locali
+  One parser behind both reads leaves nothing to disagree. The second read costs a run over Forma about 24 ms of the
+  57 to 73 s it takes, about a six-hundredth of how much one run differs from the next, so sharing the inspection
+  would save nothing a run shows. A backend that is the runtime's own code reaches Locali
   without a Locali release. The engine calls the core's plural rules, expressions, metadata and naming directly, so
   only matching versions make Locali's reading the runtime's, and `1.0.0-preview.29` was built from a Forma commit
   between two releases. A version difference is uncertainty rather than a fault, so an error would fail a correct
   application, and a warning would fail every gate that runs with `--severity warning`.
-- **Turned down:** a Locali plugin package for each format; loading each project's core and backend apart from
+- **Turned down:** handing the project rules the file rules' inspection, so a run reads each file once; a Locali
+  plugin package for each format; loading each project's core and backend apart from
   Locali's; running a backend on Locali's core at another version; scanning every referenced assembly for formats;
   folders' git trees as proof that two sources build the same runtime; a lint run that reaches the network; a version
   difference as an error or a warning by default; lowering every rule's severity for a project on another version.
