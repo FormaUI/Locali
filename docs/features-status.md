@@ -62,4 +62,19 @@ run on the SDK's Roslyn, once the maintainer orders it on the roadmap.
 
 ## Decisions open
 
-No decision is open; the [decisions](decisions.md) record those settled.
+The [decisions](decisions.md) record those settled.
+
+### One format for each application, or for each extension
+
+[D14](decisions.md#d14-each-file-read-through-the-formats-of-the-build-that-reads-it) has a project read its files
+through one format for each extension. Forma's runtime reads through one format for each application. The core
+looks every entry up through the one `IStringLocaleFactory` the application's services resolve, and Forma's JSON
+backend registers a factory reading through the single format it creates. So an application resolving Forma's JSON
+and a YAML backend reads either its `.json` files or its `.yaml` files, whichever backend's factory its services
+resolve, and never both. Until this is decided, a run reads such a project's `.json` files through Forma's JSON, and
+can report a file its application never reads.
+
+**Proposal:** amend D14 to match the runtime. A project resolving two formats, of any extensions, is LOC0032 unless
+the `formats` entry names the one its application registers, and each `formats` line then names one format for the
+projects it matches rather than one for each extension. The alternative is to ask Forma for a factory that reads each
+extension through its own format, which D14 would then describe as it stands.
