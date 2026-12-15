@@ -1,0 +1,146 @@
+# The checks of one commit, called by CI's workflow: at that workflow's own commit, and on the nightly run at dev, so
+# the jobs that check dev are dev's own and a change to them reaches the nightly run before its release. The caller
+# names the commit and the parts that run: the gate's checks, which are the documents and the code, and the build
+# against the tip of Forma's dev, which runs outside the gate. The code builds and tests on Linux and Windows against
+# the Forma commit forma-commit.txt names, then lints Forma there, which lints clean, so anything reported there is a
+# regression; Linux packs and verifies the package, and on a push to candidate holds the release to the Forma release
+# it records and keeps the verified packages for the release to publish.
+name: Checks
+
+on:
+  workflow_call:
+    inputs:
+      commit:
+        description: The commit the checks check
+        required: true
+        type: string
+      gate:
+        description: Whether the gate's checks run, the documents and the code
+        required: true
+        type: boolean
+      forma-tip:
+        description: Whether the commit is built against the tip of Forma's dev
+        required: true
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  documents:
+    name: Documents
+    if: inputs.gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit }}
+
+      - name: Check the documents' links
+        uses: AlonSoft-net/Dev-Workflows/actions/documents@2d091dce8b3253c6362c3b778da231d72c4770bc # v1.0.0-preview.17
+        with:
+          exclude: .git .sandbox artifacts bin obj
+
+  code:
+    name: Code (${{ matrix.os }})
+    if: inputs.gate
+    runs-on: ${{ matrix.os }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+      # The solution references Forma's runtime beside it, so both repositories are checked out side by side, Forma at the
+      # commit Locali pins, so a failure here is Locali's.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit }}
+          path: Forma.Locali
+
+      - name: Read the Forma commit Locali builds against
+        id: forma
+        shell: pwsh
+        run: Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "commit=$((Get-Content -LiteralPath Forma.Locali/forma-commit.txt -TotalCount 1).Trim())"
+
+      - uses: actions/checkout@v7
+        with:
+          repository: FormaUI/Forma
+          ref: ${{ steps.forma.outputs.commit }}
+          path: formaui-net
+
+      # The SDK Forma pins, which is the one the linter is built and run with.
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: formaui-net/global.json
+
+      # The package is packed and verified once, on Linux; an outside contributor's pull request runs the fast gate.
+      - name: Build, test, check the formatting, and pack and verify the package
+        if: runner.os == 'Linux' && github.event_name != 'pull_request'
+        working-directory: Forma.Locali
+        run: pwsh ./build.ps1 -Part Code -Full
+
+      - name: Build, test and check the formatting
+        if: runner.os != 'Linux' || github.event_name == 'pull_request'
+        working-directory: Forma.Locali
+        run: pwsh ./build.ps1 -Part Code
+
+      - name: Lint Forma
+        working-directory: Forma.Locali
+        run: |
+          dotnet restore ../formaui-net/Forma.slnx
+          dotnet run --project src/Forma.Locali --no-build -- --path ../formaui-net/Forma.slnx --exclude "*/Fixtures/*"
+
+      # A candidate is a release, built against the Forma release it records.
+      - name: Hold the release to the Forma release it records
+        if: runner.os == 'Linux' && github.event_name == 'push' && github.ref == 'refs/heads/candidate'
+        working-directory: Forma.Locali
+        run: pwsh ./build.ps1 -Part Release
+
+      # The release publishes the package candidate's run verified.
+      - name: Keep the verified packages
+        if: runner.os == 'Linux' && github.event_name == 'push' && github.ref == 'refs/heads/candidate'
+        uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: Forma.Locali/artifacts/packages/
+          if-no-files-found: error
+          retention-days: 90
+
+  # Forma's dev changes outside this repository, so the build against its tip runs whether or not the commit is new to
+  # the gate, light and outside it: the build, the engine's tests and a lint of Forma there. Its failure says Locali has
+  # a change of Forma's to follow, and a commit moving forma-commit.txt to it takes that change.
+  forma-tip:
+    name: Forma's tip
+    if: inputs.forma-tip
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit }}
+          path: Forma.Locali
+
+      - uses: actions/checkout@v7
+        with:
+          repository: FormaUI/Forma
+          ref: dev
+          path: formaui-net
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: formaui-net/global.json
+
+      - name: Build and run the engine's tests
+        working-directory: Forma.Locali
+        run: |
+          dotnet build Forma.Locali.slnx -nologo
+          dotnet test tests/Forma.Locali.Engine.Tests --no-build -nologo
+
+      - name: Lint Forma
+        working-directory: Forma.Locali
+        run: |
+          dotnet restore ../formaui-net/Forma.slnx
+          dotnet run --project src/Forma.Locali --no-build -- --path ../formaui-net/Forma.slnx --exclude "*/Fixtures/*"
