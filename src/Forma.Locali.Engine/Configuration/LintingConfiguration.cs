@@ -174,7 +174,7 @@ public sealed class LintingConfiguration : ILintingConfiguration
         tracked.UsedFormats.TryAdd(winner.NameOffset, true);
         var (line, column) = config.Map.Locate(winner.NameOffset);
 
-        return new LocaleFormatSelection(winner.Name, config.Path, line, column);
+        return new LocaleFormatSelection(winner.Extension, winner.Name, config.Path, line, column);
     }
 
     /// <inheritdoc />

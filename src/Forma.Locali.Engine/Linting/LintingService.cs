@@ -71,13 +71,14 @@ public sealed class LintingService(
             diagnostics.Add(diagnostic);
         }
 
-        // A file is read through a format its project reads it through, or not at all where the run reads it through none; the runtime's
-        // config file, and a file no loaded project owns, are read through the tool's.
+        // A file is read through the one format of its project claiming it, or not at all where two claim it, as the runtime reads it through
+        // whichever its application registers, or where the run reads it through none; the runtime's config file, and a file no loaded
+        // project owns, are read through the tool's.
         ILocaleFormat? FormatOf(string file)
         {
             return IsLocaleConfig(file) ? _localeFormat
                 : found.ProjectsByFile.TryGetValue(Path.GetFullPath(file), out var owner) && formats.TryGetValue(owner, out var chosen)
-                    ? chosen.Reading(file).Select(format => format.Format).FirstOrDefault(format => format is not null)
+                    ? chosen.Reading(file) is [{ Format: { } only }] ? only : null
                 : _localeFormat;
         }
 
@@ -149,7 +150,7 @@ public sealed class LintingService(
 
         // The formats lines are asked about each project the run leaves unloaded as well, whose formats it can't tell, so a line
         // written for another solution's project in the same folder is not mistaken for one choosing nothing.
-        foreach (var project in found.Projects.Concat(found.ProjectsByFile.Values).Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase))
+        foreach (var project in (found.IsSolution ? [] : found.Projects).Concat(found.ProjectsByFile.Values).Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase))
         {
             if (!formats.ContainsKey(project))
             {
@@ -338,7 +339,12 @@ public sealed class LintingService(
             .Select(project => Path.GetFullPath(project.Path))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         LocalePack[] partlyReadPacks = [.. resolvedPacks.Where(pack => partlyRead.Contains(Path.GetFullPath(pack.Project.Path)))];
-        partlyRead.UnionWith(partlyReadPacks.SelectMany(pack => pack.Assemblies).Select(assembly => assembly.Target).OfType<LoadedProject>().Select(project => Path.GetFullPath(project.Path)));
+        partlyRead.UnionWith(partlyReadPacks
+            .SelectMany(pack => pack.Assemblies
+                .Select(assembly => assembly.Target)
+                .OfType<LoadedProject>()
+                .Concat(LocalePackFiles.ProjectsNamed(pack.Project, [.. formats[Path.GetFullPath(pack.Project.Path)].Formats.Where(format => format.Format is null).Select(format => format.Extension)], projects)))
+            .Select(project => Path.GetFullPath(project.Path)));
         LocalePack[] packs = [.. resolvedPacks.Select(pack => partlyReadPacks.Contains(pack) ? WithoutEntries(pack) : pack)];
 
         // A lookup's locale is followed across the projects of the run, so its types wait for every project as well, with the hints

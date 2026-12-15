@@ -53,21 +53,24 @@ declares, directly, through a package or through another project. Forma's JSON b
 - Forma's JSON is told by its implementation, its type and its assembly, rather than by its
   extension, and is read through the tool's own copy. Another format for `.json` files is
   another format.
-- A file is read through each format whose extension its name ends with, as the runtime reads
-  it, so `he.loc.json` is read by a format for `.loc.json` and one for `.json` alike. A file
-  whose name ends with no such extension is not one of the project's locale files.
+- A file is claimed by each format whose extension its name ends with, so `he.loc.json` is
+  claimed by a format for `.loc.json` and by one for `.json` alike. The run reads none of the
+  files two formats claim, since the runtime reads such a file through whichever one the
+  application registers. A file whose name ends with no such extension is not one of the
+  project's locale files.
 - A project resolving two formats for one extension is LOC0032 until the `formats` entry of
   `.locali.json` chooses one of them, and the run reads none of its files of that extension.
 - The run loads no format the tool doesn't carry, and reads none of the files of its extension.
-- A project loaded without its restore output resolves none of its packages' formats. Where its
+- The run sees none of the formats of a project's packages where the project was loaded without
+  its restore output, and none of its formats where it would not load. Where such a project's
   `formats` choice names a format the run can't see, the run reads none of its files of that
   extension.
 
 A project resolving a format the run reads no file through may keep any of its entries in those
-files, and a locale pack doing so may keep the entries of each project it localizes. Each file
-the run reads still answers to the file rules, and each file's name to the rules over names, such
-as LOC0025. No rule reads those projects' files together, and no rule holds their lookups, or a
-lookup of one of their types, to a type's entries.
+files. A locale pack doing so may keep the entries of each project its embedded files name, in
+any of its formats. Each file the run reads still answers to the file rules, and each file's
+name to the rules over names, such as LOC0025. No rule reads those projects' files together,
+and no rule holds their lookups, or a lookup of one of their types, to a type's entries.
 
 ## Linting configuration (LOC0020–LOC0099)
 

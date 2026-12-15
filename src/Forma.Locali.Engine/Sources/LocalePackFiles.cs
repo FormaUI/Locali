@@ -29,26 +29,7 @@ public static class LocalePackFiles
             return null;
         }
 
-        var built = new Dictionary<string, LoadedProject>(StringComparer.Ordinal);
-        var known = new HashSet<string>(StringComparer.Ordinal);
-
-        foreach (var candidate in projects.All)
-        {
-            if (candidate.Compilation is not { } compilation)
-            {
-                continue;
-            }
-
-            if (compilation.AssemblyName is { Length: > 0 } assemblyName)
-            {
-                built.TryAdd(assemblyName, candidate);
-                known.Add(assemblyName);
-            }
-
-            known.UnionWith(compilation.ReferencedAssemblyNames.Select(identity => identity.Name));
-        }
-
-        (string Name, string[] Parts)[] knownNames = [.. known.Order(StringComparer.Ordinal).Select(assemblyName => (assemblyName, assemblyName.Split('.')))];
+        var (built, knownNames) = Assemblies(projects);
         var assemblies = new Dictionary<string, List<ProjectLocaleFile>>(StringComparer.Ordinal);
         var fileNames = new Dictionary<string, PackFileName>(StringComparer.OrdinalIgnoreCase);
 
@@ -61,8 +42,7 @@ public static class LocalePackFiles
                 continue;
             }
 
-            // The runtime reads a file for every assembly its name starts with, the culture standing before the name or after it.
-            var packFileName = new PackFileName(name, fileName, [.. knownNames.Where(known => fileName.Parts.AsSpan().StartsWith(known.Parts)).Select(known => known.Name)]);
+            var packFileName = new PackFileName(name, fileName, Starting(fileName, knownNames));
             fileNames[fullPath] = packFileName;
 
             // A file is held to the types of the assembly its name spells longest, since a shorter one reads it as another assembly's namespace.
@@ -107,4 +87,57 @@ public static class LocalePackFiles
             .Select(project => Resolve(format, project, localizationFilesOf(project.Path), projects))
             .OfType<LocalePack>()];
     }
+
+    /// <summary>Each project of the run that a locale pack's resources of the given extensions name, by the longest assembly name each starts with, read as the format of its extension reads it.</summary>
+    /// <param name="project">The locale pack.</param>
+    /// <param name="extensions">The extensions of the formats whose files are named, each with its leading dot.</param>
+    /// <param name="projects">Every project the run loaded, which the names are resolved against.</param>
+    public static IReadOnlyList<LoadedProject> ProjectsNamed(LoadedProject project, IReadOnlyCollection<string> extensions, LoadedProjects projects)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(extensions);
+        ArgumentNullException.ThrowIfNull(projects);
+
+        if (!project.IsLocalePack || project.EmbeddedResourceNames is not { } resourceNames || extensions.Count == 0)
+        {
+            return [];
+        }
+
+        var (built, knownNames) = Assemblies(projects);
+
+        return [.. resourceNames.Values
+            .SelectMany(name => extensions.Select(extension => LocalizationFileName.Read(name, extension, LocaleConfig.DefaultLocalesDir)).OfType<LocaleFileName>().Select(fileName => new PackFileName(name, fileName, Starting(fileName, knownNames))))
+            .Select(packFileName => packFileName.AssemblyName is { } assemblyName ? built.GetValueOrDefault(assemblyName) : null)
+            .OfType<LoadedProject>()
+            .Distinct()];
+    }
+
+    // The projects of the run by the assembly each builds, and every assembly name the run builds or references, split at its dots.
+    private static (Dictionary<string, LoadedProject> Built, (string Name, string[] Parts)[] KnownNames) Assemblies(LoadedProjects projects)
+    {
+        var built = new Dictionary<string, LoadedProject>(StringComparer.Ordinal);
+        var known = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var candidate in projects.All)
+        {
+            if (candidate.Compilation is not { } compilation)
+            {
+                continue;
+            }
+
+            if (compilation.AssemblyName is { Length: > 0 } assemblyName)
+            {
+                built.TryAdd(assemblyName, candidate);
+                known.Add(assemblyName);
+            }
+
+            known.UnionWith(compilation.ReferencedAssemblyNames.Select(identity => identity.Name));
+        }
+
+        return (built, [.. known.Order(StringComparer.Ordinal).Select(assemblyName => (assemblyName, assemblyName.Split('.')))]);
+    }
+
+    // The runtime reads a file for every assembly its name starts with, the culture standing before the name or after it.
+    private static string[] Starting(LocaleFileName fileName, (string Name, string[] Parts)[] knownNames)
+        => [.. knownNames.Where(known => fileName.Parts.AsSpan().StartsWith(known.Parts)).Select(known => known.Name)];
 }

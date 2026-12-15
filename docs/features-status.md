@@ -47,8 +47,8 @@ file through the formats of the build that reads it. Its steps, in order:
    the applications it holds in.
 4. **What an unread format leaves:** inconclusive findings, `unavailableFormat`, the unavailable-format notice, and
    the JSON report's formats. Until it lands, a project resolving a format the run reads no file through, and each
-   project a pack doing so localizes, is left out of every rule that reads its files together, and the run doesn't
-   say which files it left unread.
+   project the files a pack doing so embeds name, is left out of every rule that reads its files together, and the
+   run doesn't say which files it left unread.
 5. **A test backend, end to end.** Its application embeds its own files until Forma answers
    [L2](requests.md#l2-a-backends-locale-files-reach-the-application-through-the-build).
 

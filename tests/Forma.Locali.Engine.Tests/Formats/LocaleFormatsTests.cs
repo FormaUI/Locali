@@ -224,9 +224,9 @@ public sealed class LocaleFormatsTests
     }
 
     [Fact]
-    public void Should_read_a_file_through_every_format_whose_extension_ends_its_name()
+    public void Should_find_every_format_whose_extension_ends_a_file_name()
     {
-        // Arrange — the runtime reads a file through each format whose extension its name ends with, so neither choice is a conflict.
+        // Arrange — each format reads a file whose name ends with its extension, so the two extensions are no conflict.
         using var directory = new TempDirectory();
 
         // Act
@@ -273,6 +273,57 @@ public sealed class LocaleFormatsTests
 
         // Assert
         Assert.Empty(configuration.GetDiagnostics());
+    }
+
+    [Fact]
+    public void Should_leave_the_files_of_a_choice_unseen_in_a_project_resolving_no_format_unread()
+    {
+        // Arrange — the project's packages may resolve the format the line chooses, in place of the tool's.
+        using var directory = new TempDirectory();
+        directory.Write(".locali.json", """{ "formats": { "**": { ".json": "Vendor.Formats.PackageJsonFormat" } } }""");
+        var configuration = new LintingConfiguration(directory.Root);
+        var project = Project(directory, CompilationTestFactory.Building("Contoso.App")) with { IsRestored = false };
+
+        // Act
+        var formats = new LocaleFormats(LocaleFormatTestFactory.Json, configuration).Choose(project);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Empty(formats.Diagnostics),
+            () => Assert.Equal(ProjectFormatStatus.Ambiguous, formats.Reading("he.json").SingleOrDefault()?.Status),
+            () => Assert.Empty(configuration.GetDiagnostics()));
+    }
+
+    [Fact]
+    public void Should_leave_the_files_of_a_choice_unseen_in_a_project_that_would_not_load_unread()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        directory.Write(".locali.json", """{ "formats": { "**": { ".json": "Vendor.Formats.PackageJsonFormat" } } }""");
+        var configuration = new LintingConfiguration(directory.Root);
+        var project = new LoadedProject(Path.Combine(directory.Root, "App", "App.csproj"), null, false, false);
+
+        // Act
+        var formats = new LocaleFormats(LocaleFormatTestFactory.Json, configuration).Choose(project);
+
+        // Assert
+        Assert.Equal(ProjectFormatStatus.Ambiguous, formats.Reading("he.json").SingleOrDefault()?.Status);
+    }
+
+    [Fact]
+    public void Should_read_the_files_of_a_choice_of_the_tools_format_in_a_project_resolving_no_format()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        directory.Write(".locali.json", """{ "formats": { "**": { ".json": "Forma.Framework.Localization.Json.JsonLocaleFileFormat" } } }""");
+        var configuration = new LintingConfiguration(directory.Root);
+        var project = Project(directory, CompilationTestFactory.Building("Contoso.App")) with { IsRestored = false };
+
+        // Act
+        var formats = new LocaleFormats(LocaleFormatTestFactory.Json, configuration).Choose(project);
+
+        // Assert
+        Assert.True(formats.Reading("he.json").SingleOrDefault()?.IsBuiltIn);
     }
 
     private static MetadataReference CustomJsonBackend()

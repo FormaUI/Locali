@@ -211,6 +211,55 @@ public sealed class LocalePackFilesTests
         Assert.Null(resolved);
     }
 
+    [Fact]
+    public void Should_find_the_project_a_packs_resource_of_another_format_names()
+    {
+        // Arrange — the run never finds the '.yaml' file, and the build still embeds it under the name the runtime reads.
+        using var directory = new TempDirectory();
+        var file = directory.Write(Path.Combine("Contoso.Widgets", "Bars", "he.yaml"), "Bars: {}");
+        var pack = Pack(directory, file);
+        var target = Project(directory, CompilationTestFactory.Building("Contoso.Widgets", Widget));
+
+        // Act
+        var named = LocalePackFiles.ProjectsNamed(pack, [".yaml"], new LoadedProjects([pack, target], IsWholeSolution: true));
+
+        // Assert
+        Assert.Same(target, Assert.Single(named));
+    }
+
+    [Fact]
+    public void Should_find_no_project_a_packs_resource_of_an_extension_not_asked_about_names()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var file = directory.Write(Path.Combine("Contoso.Widgets", "Bars", "he.yaml"), "Bars: {}");
+        var pack = Pack(directory, file);
+        var target = Project(directory, CompilationTestFactory.Building("Contoso.Widgets", Widget));
+
+        // Act
+        var named = LocalePackFiles.ProjectsNamed(pack, [".po"], new LoadedProjects([pack, target], IsWholeSolution: true));
+
+        // Assert
+        Assert.Empty(named);
+    }
+
+    [Fact]
+    public void Should_find_the_project_building_the_longest_assembly_a_packs_resource_names()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var file = directory.Write(Path.Combine("Contoso.Widgets.Bars", "he.yaml"), "Bars: {}");
+        var pack = Pack(directory, file);
+        var widgets = Project(directory, CompilationTestFactory.Building("Contoso.Widgets", Widget));
+        var bars = new LoadedProject(Path.Combine(directory.Root, "Bars", "Bars.csproj"), CompilationTestFactory.Building("Contoso.Widgets.Bars"), false, false);
+
+        // Act
+        var named = LocalePackFiles.ProjectsNamed(pack, [".yaml"], new LoadedProjects([pack, widgets, bars], IsWholeSolution: true));
+
+        // Assert
+        Assert.Same(bars, Assert.Single(named));
+    }
+
     private static LoadedProject Pack(TempDirectory directory, params string[] files)
         => new(Path.Combine(directory.Root, "Contoso.Widgets.Locales.Hebrew.csproj"), CompilationTestFactory.Building("Contoso.Widgets.Locales.Hebrew"), false, false, EmbeddedResourceNames: Names(directory, files), IsLocalePack: true);
 

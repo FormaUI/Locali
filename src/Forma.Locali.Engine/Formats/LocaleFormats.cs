@@ -24,41 +24,41 @@ public sealed class LocaleFormats(ILocaleFormat builtIn, ILintingConfiguration c
         var projectPath = Path.GetFullPath(project.Path);
         var declarations = project.Compilation is { } compilation ? LocaleFormatDiscovery.Discover(compilation) : [];
 
-        // A project loaded without its restore output reads none of its packages' formats, so no choice written for one is judged.
-        var isEveryFormatKnown = project.IsRestored && project.Compilation is not null;
-        if (!isEveryFormatKnown)
-        {
-            _ = _configuration.GetFormatSelections(projectPath);
-        }
-
-        // A project resolving no format is a library, or an application reading what the tool reads, whose host or runtime reads its files as the tool does.
-        if (declarations.Count == 0)
-        {
-            return new ProjectFormats([BuiltInFormat(isConfigured: false)], []);
-        }
+        // A project loaded without its restore output, or not at all, may resolve formats of packages the run can't see, so a choice
+        // naming a format the run doesn't see is neither judged nor read past: the project's files of its extension go unread.
+        IReadOnlyList<LocaleFormatSelection> selections = project.IsRestored && project.Compilation is not null ? [] : _configuration.GetFormatSelections(projectPath);
+        var unseen = selections.Where(selection => !IsSeen(selection, declarations)).Select(selection => selection.Extension).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var formats = new List<ProjectFormat>();
         var diagnostics = new List<LintingDiagnostic>();
 
+        // A project resolving no format is a library, or an application reading what the tool reads, whose host or runtime reads its files as the tool does.
+        if (declarations.Count == 0 && !unseen.Contains(BuiltIn.RuntimeFormat.Extension))
+        {
+            formats.Add(BuiltInFormat(isConfigured: false));
+        }
+
         foreach (var extension in declarations.GroupBy(declaration => declaration.Extension, StringComparer.OrdinalIgnoreCase).OrderBy(group => group.Key, StringComparer.Ordinal))
         {
+            if (unseen.Contains(extension.Key))
+            {
+                continue;
+            }
+
             LocaleFormatIdentity[] candidates = [.. extension.Select(declaration => declaration.Identity).Distinct().OrderBy(identity => identity.ToString(), StringComparer.Ordinal)];
+
             var chosen = candidates.Length == 1 ? candidates[0] : null;
             var isConfigured = false;
-            var isChoiceUnseen = false;
 
             if (_configuration.GetFormatSelection(projectPath, extension.Key) is { } selection)
             {
                 LocaleFormatIdentity[] named = [.. candidates.Where(candidate => candidate.IsNamedBy(selection.Name))];
-
-                // A choice naming no format the run sees may name one of a package it didn't restore.
-                isChoiceUnseen = named.Length == 0 && !isEveryFormatKnown;
                 if (named.Length == 1)
                 {
                     chosen = named[0];
                     isConfigured = true;
                 }
-                else if (!isChoiceUnseen)
+                else
                 {
                     diagnostics.Add(selection.Diagnose(
                         LintingCodes.UnresolvedFormatSelection,
@@ -68,20 +68,15 @@ public sealed class LocaleFormats(ILocaleFormat builtIn, ILintingConfiguration c
                 }
             }
 
-            // The project's runtime reads the files through a format the run can't tell, so it reads none of them.
-            if (chosen is null || isChoiceUnseen)
+            if (chosen is null)
             {
-                if (!isChoiceUnseen)
-                {
-                    diagnostics.Add(new LintingDiagnostic(
-                        project.Path,
-                        1,
-                        1,
-                        LintingCodes.AmbiguousLocaleFormat.DefaultSeverity,
-                        LintingCodes.AmbiguousLocaleFormat,
-                        $"The project resolves {List(candidates)} for its '{extension.Key}' files and its configuration chooses neither, so Locali cannot tell which one its runtime reads them through and leaves them unread; choose one in the 'formats' entry of {LintingConfiguration.FileName}."));
-                }
-
+                diagnostics.Add(new LintingDiagnostic(
+                    project.Path,
+                    1,
+                    1,
+                    LintingCodes.AmbiguousLocaleFormat.DefaultSeverity,
+                    LintingCodes.AmbiguousLocaleFormat,
+                    $"The project resolves {List(candidates)} for its '{extension.Key}' files and its configuration chooses neither, so Locali cannot tell which one its runtime reads them through and leaves them unread; choose one in the 'formats' entry of {LintingConfiguration.FileName}."));
                 formats.Add(new ProjectFormat(extension.Key, null, null, ProjectFormatStatus.Ambiguous, IsBuiltIn: false, IsConfigured: false) { Candidates = candidates });
                 continue;
             }
@@ -89,8 +84,17 @@ public sealed class LocaleFormats(ILocaleFormat builtIn, ILintingConfiguration c
             formats.Add(Resolve(chosen, extension.Key, isConfigured) with { Candidates = candidates });
         }
 
+        // The project's runtime reads the files of an unseen choice's extension through a format the run can't tell, so it reads none of them.
+        formats.AddRange(unseen.Order(StringComparer.Ordinal).Select(extension => new ProjectFormat(extension, null, null, ProjectFormatStatus.Ambiguous, IsBuiltIn: false, IsConfigured: true)));
+
         return new ProjectFormats(formats, diagnostics);
     }
+
+    // A choice is seen where it names a format the project resolves for its extension, or the tool's own for a project resolving none.
+    private bool IsSeen(LocaleFormatSelection selection, IReadOnlyList<LocaleFormatDeclaration> declarations)
+        => declarations.Count == 0
+            ? selection.Extension.Equals(BuiltIn.RuntimeFormat.Extension, StringComparison.OrdinalIgnoreCase) && _builtInIdentity.IsNamedBy(selection.Name)
+            : declarations.Any(declaration => declaration.Extension.Equals(selection.Extension, StringComparison.OrdinalIgnoreCase) && declaration.Identity.IsNamedBy(selection.Name));
 
     private static string List(IReadOnlyList<LocaleFormatIdentity> identities)
         => string.Join(" and ", identities.Select(identity => $"'{identity}'"));
