@@ -1,7 +1,7 @@
 # Requests
 
 The requests between Locali and other projects, as Dev-Workflows'
-[Requests](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.27/docs/requests.md) sets out. Each says
+[Requests](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.1/docs/requests.md) sets out. Each says
 what was needed, never which consumer asked.
 
 ## Filed with other projects

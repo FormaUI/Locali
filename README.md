@@ -510,7 +510,7 @@ tests.
 
 ### Dev-Workflows
 
-Locali follows [Dev-Workflows `v1.0.0-preview.27`](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.27/README.md),
+Locali follows [Dev-Workflows `v1.0.0-rc.1`](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.1/README.md),
 which sets out how it versions, branches, commits, verifies, records, releases and packages its
 work, and leaves Locali to state:
 
@@ -571,12 +571,12 @@ work, and leaves Locali to state:
   answers; the [roadmap](docs/roadmap.md), the work still to do, in order; and the
   [features status](docs/features-status.md), where each feature stands.
 
-A commit's message follows Dev-Workflows' [commits](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.27/docs/commits.md).
+A commit's message follows Dev-Workflows' [commits](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.1/docs/commits.md).
 
 ### Releasing
 
 A release follows Dev-Workflows'
-[releases](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.27/docs/releases.md):
+[releases](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.1/docs/releases.md):
 
 1. The version is set on `dev`, `forma-commit.txt` moves to the commit of the Forma release it
    targets, and [`forma-targets.json`](forma-targets.json) gains the release's line,
@@ -587,7 +587,7 @@ A release follows Dev-Workflows'
    `dev`'s tip, so `ci.yml` runs the full gate on it and records what it checked:
 
    ```powershell
-   pwsh -NoProfile -File ~/.dev-workflows/v1.0.0-preview.27/commands/New-Candidate.ps1 -Repository FormaUI/Locali -Version <version> -Path .
+   pwsh -NoProfile -File ~/.dev-workflows/v1.0.0-rc.1/commands/New-Candidate.ps1 -Repository FormaUI/Locali -Version <version> -Path .
    ```
 
 3. Locali's known consumers test the candidate.
@@ -595,7 +595,7 @@ A release follows Dev-Workflows'
    gate's record, signs the tag, and pushes `main` and the tag in one atomic push.
 
    ```powershell
-   pwsh -NoProfile -File ~/.dev-workflows/v1.0.0-preview.27/commands/New-Release.ps1 -Repository FormaUI/Locali -Version <version> -Commit <the tested commit> -Path .
+   pwsh -NoProfile -File ~/.dev-workflows/v1.0.0-rc.1/commands/New-Release.ps1 -Repository FormaUI/Locali -Version <version> -Commit <the tested commit> -Path .
    ```
 
 The tag's push runs `release.yml`, which holds the tag to the release check, attaches the package

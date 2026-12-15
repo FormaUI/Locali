@@ -82,9 +82,9 @@ if ($Part -contains 'Documents') {
     # The documents' check of the Dev-Workflows release Locali follows, from the machine's checkout of its tag, which CI
     # runs as its documents action.
     Start-GateStep 'Checking the documents'' links'
-    $documentCheck = Join-Path $HOME '.dev-workflows/v1.0.0-preview.27/actions/documents/Test-Document.ps1'
+    $documentCheck = Join-Path $HOME '.dev-workflows/v1.0.0-rc.1/actions/documents/Test-Document.ps1'
     if (-not (Test-Path -LiteralPath $documentCheck)) {
-        throw "The documents' check of Dev-Workflows v1.0.0-preview.27 isn't on the machine; clone it: git clone --quiet --depth 1 --branch v1.0.0-preview.27 https://github.com/AlonSoft-net/Dev-Workflows ~/.dev-workflows/v1.0.0-preview.27"
+        throw "The documents' check of Dev-Workflows v1.0.0-rc.1 isn't on the machine; clone it: git clone --quiet --depth 1 --branch v1.0.0-rc.1 https://github.com/AlonSoft-net/Dev-Workflows ~/.dev-workflows/v1.0.0-rc.1"
     }
 
     # The check sets an exit code only where it fails.
