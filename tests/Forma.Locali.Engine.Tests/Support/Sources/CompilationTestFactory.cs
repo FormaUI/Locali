@@ -66,6 +66,23 @@ public static class CompilationTestFactory
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
     }
 
+    /// <summary>A compilation carrying everything the test run loaded and the references given, building the assembly named.</summary>
+    /// <param name="assemblyName">The name of the assembly the compilation builds.</param>
+    /// <param name="references">The references beside the test run's own, such as another compilation's metadata.</param>
+    /// <param name="sources">The C# sources to parse.</param>
+    public static Compilation Referencing(string assemblyName, IEnumerable<MetadataReference> references, params string[] sources)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(assemblyName);
+        ArgumentNullException.ThrowIfNull(references);
+        ArgumentNullException.ThrowIfNull(sources);
+
+        return CSharpCompilation.Create(
+            assemblyName,
+            sources.Select(source => CSharpSyntaxTree.ParseText(source, path: $"{Guid.NewGuid():N}.cs")),
+            [.. Platform, .. references],
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+    }
+
     /// <summary>A compilation carrying everything the test run loaded, building the assembly named from the C# files at the paths, so a run naming those files reports on them.</summary>
     /// <param name="assemblyName">The name of the assembly the compilation builds.</param>
     /// <param name="paths">The C# files to parse.</param>

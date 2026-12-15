@@ -3,6 +3,7 @@ namespace Forma.Locali.Tests.Support.Linting;
 using Forma.Locali.Cli;
 using Forma.Locali.Configuration;
 using Forma.Locali.Diagnostics;
+using Forma.Locali.Formats;
 using Forma.Locali.Linting;
 using Forma.Locali.Projects;
 using Forma.Locali.Sources;
@@ -31,7 +32,7 @@ public static class LintingServiceTestFactory
             new SourceLinter(SourceLinterTestFactory.Finders(), SourceLinterTestFactory.Checkers()),
             new ProjectLinter(ProjectLinterTestFactory.Checkers(lintingConfiguration)),
             lintingConfiguration,
-            LocaleFormatTestFactory.Json,
+            new LocaleFormats(LocaleFormatTestFactory.Json, lintingConfiguration),
             LocaliReleases.ReadShipped());
     }
 }

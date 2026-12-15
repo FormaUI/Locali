@@ -40,6 +40,30 @@ parsing, under LOC0100, and a duplicate key, LOC0111, hold whatever the version.
 files and lookups, so it's inconclusive wherever they hold one of these constructs, except
 LOC0030, which is about the version itself.
 
+## Each project's formats
+
+A project's locale files are read through the formats its build resolves, the parsers its
+application reads them with. A backend declares its format through the localization core's
+`LocaleFileFormat` attribute, which names the format's type and the extension of its files, and
+a project resolves each format an assembly it references declares, directly, through a package or
+through another project. Forma's JSON backend, `Forma.Framework.Localization.Json`, declares the
+format for `.json`.
+
+- A project resolving no format, as a library referencing only the core does, is read through
+  Forma's JSON, the format the tool carries, as the application hosting it reads it. So is a file
+  no project of the run owns.
+- Forma's JSON is told by its implementation, its type and its assembly, rather than by its
+  extension, and is read through the tool's own copy. Another format for `.json` files is
+  another format.
+- A file whose extension the project resolves no format for is not one of its locale files.
+- A project resolving two formats for one extension is LOC0032 until the `formats` entry of
+  `.locali.json` chooses one of them, and the run reads none of its files of that extension.
+- The run loads no format the tool doesn't carry, and reads none of the files of its extension.
+
+A project resolving a format the run reads no file through may keep any of its entries in those
+files. Each of its other files still answers to the file rules, but no rule reads the project's
+files together, and no rule holds a lookup to its types' entries.
+
 ## Linting configuration (LOC0020–LOC0099)
 
 Two files configure two things. `.locali.json` is the linter's own, and a run reads one: the
@@ -55,6 +79,9 @@ of its own into.
     "**": ["pack", "host"],
     "src/Forma.AddOns/*": ["embedded"],
     "src/Forma.Blazor.Showcase/**": ["embedded", "pack", "host"]
+  },
+  "formats": {
+    "**": { ".json": "Forma.Framework.Localization.Json.JsonLocaleFileFormat" }
   },
   "ignoreDiagnostics": {
     "**/Forma.Blazor.Showcase/**/LocalizationPage.razor": ["LOC0207"]
@@ -113,6 +140,16 @@ its path in the pack with that assembly's folder left out, so the line over that
 whether its entries may come from a pack; a file naming no project of the run is matched where
 it sits. LOC0025 reports a file from a place its line does not allow, and LOC0021 a line that is
 the last match for no file.
+
+`formats` pairs a glob with the format a project it matches reads each extension's files
+through, for a project whose build resolves two formats for one extension, as
+[Each project's formats](#each-projects-formats) sets out. A format is named by its type's full
+name, followed by a comma and its assembly's name where two assemblies declare a type of that
+name: `"Contoso.Localization.Yaml.YamlFormat, Contoso.Localization.Yaml"`. The glob is matched
+against the project file's path. A choice cannot be merged, so the last line matching a project
+for an extension speaks for it. LOC0034 reports a choice naming no format the project resolves
+for the extension, and LOC0021 a line that is the last match for no project resolving its
+extension.
 
 `hints` states what the linter cannot read in the code, and changes nothing the runtime does.
 `localeMembers` lists members whose locale is read for the type another member of the same
@@ -173,8 +210,9 @@ is refused instead. The rule over `.locali.json` itself can never be named in it
 
 **Reports.** A glob in `ignoreDiagnostics` that matched no file the run reached, a
 `localeSources` line that is the last match for no locale file of a project beneath the path,
-because none matches it or a later line claims every file it matches, or a hint naming an
-assembly no project of the run builds or references.
+because none matches it or a later line claims every file it matches, a `formats` choice that is
+the last match for no project of the run resolving a format for its extension, or a hint naming
+an assembly no project of the run builds or references.
 
 **Why it matters.** A file moved out of the tree is exactly when its exceptions go stale, and an
 exception that names nothing sits unnoticed until it excuses the wrong file. A `localeSources`
@@ -405,6 +443,38 @@ source or as an assembly named by its path, or takes a package whose version can
 since nothing then ties the core to a release, and the JSON report lists it under
 `runtimeCompatibility` as `unverified` instead. The project compiles against no core.
 
+### LOC0032 — A project resolves two formats for one extension
+
+**Reports.** A project whose references declare two formats for one extension, where the
+`formats` entry of `.locali.json` chooses neither, at the project, naming each format.
+
+**Why it matters.** The application reads a file through the one format it registers, which only
+its build decides. Read through the other, the file may parse differently or not at all, so the
+run reads none of the project's files of that extension rather than guess, as
+[Each project's formats](#each-projects-formats) sets out.
+
+**What fixes it.** Choose the format the application reads the extension through in the
+`formats` entry, or drop the reference that brings the other.
+
+**Silent where.** Two assemblies declare one format, the same type in the same assembly, for the
+extension, as a backend's package and a package wrapping it may.
+
+### LOC0034 — A format choice the project doesn't resolve
+
+**Reports.** A `formats` choice that is the last match for a project resolving a format for its
+extension and names none of them, or names a type two of them declare without naming its
+assembly, at the name, listing the formats the project resolves.
+
+**Why it matters.** A choice naming no format of the project chooses nothing. A project resolving
+one format for the extension is read through it whatever the choice says, and one resolving two
+leaves its files unread under LOC0032.
+
+**What fixes it.** Name one of the formats the message lists, with its assembly after a comma
+where two assemblies declare its type.
+
+**Silent where.** The project resolves no format for the extension, which leaves the line to
+LOC0021 where no project of the run does.
+
 ## Locale files (LOC0100–LOC0199)
 
 A JSON file is read as a locale file when it carries `$localization`, or is named as one: it
@@ -419,12 +489,13 @@ repeating it is that culture again rather than part of the name. A locale file o
 `$localization` entries at the top level, the runtime reads the last, so the rules on the
 metadata check that one, and LOC0111 reports the repeat.
 
-A locale file is read through the runtime's own format, the parser the runtime reads it with,
-under the culture its name gives it. What the runtime refuses a file for is what its format
-finds, so a rule that reports a refusal reports exactly the format's finding, where the format
-places it: LOC0100, LOC0101, LOC0103, LOC0104, LOC0106 for another major or a version that is
-not three numbers, LOC0108, LOC0115, LOC0116 and LOC0125, and LOC0126 for a finding no rule
-names. The rest report what the runtime reads past.
+A locale file is read through its project's format, the parser the application reads it with, as
+[Each project's formats](#each-projects-formats) sets out, under the culture its name gives it.
+What the runtime refuses a file for is what its format finds, so a rule that reports a refusal
+reports exactly the format's finding, where the format places it: LOC0100, LOC0101, LOC0103,
+LOC0104, LOC0106 for another major or a version that is not three numbers, LOC0108, LOC0115,
+LOC0116 and LOC0125, and LOC0126 for a finding no rule names. The rest report what the runtime
+reads past.
 
 ### LOC0100 — Not readable JSON
 

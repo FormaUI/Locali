@@ -19,9 +19,14 @@ public sealed class LocalizationFileLinter(ISchemaLinter schema, ILocaleFormat l
     private readonly ILocaleFormat _localeFormat = localeFormat ?? throw new ArgumentNullException(nameof(localeFormat));
 
     /// <inheritdoc />
-    public async ValueTask<IReadOnlyList<LintingDiagnostic>> LintAsync(string filePath, CancellationToken cancellationToken = default)
+    public ValueTask<IReadOnlyList<LintingDiagnostic>> LintAsync(string filePath, CancellationToken cancellationToken = default)
+        => LintAsync(filePath, _localeFormat, cancellationToken);
+
+    /// <inheritdoc />
+    public async ValueTask<IReadOnlyList<LintingDiagnostic>> LintAsync(string filePath, ILocaleFormat format, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(filePath);
+        ArgumentNullException.ThrowIfNull(format);
 
         byte[] content;
         try
@@ -42,7 +47,7 @@ public sealed class LocalizationFileLinter(ISchemaLinter schema, ILocaleFormat l
             return LintConfig(filePath, content);
         }
 
-        var extension = _localeFormat.RuntimeFormat.Extension;
+        var extension = format.RuntimeFormat.Extension;
         var projectPath = LintingTargetResolver.ProjectOf(filePath);
         var localesDir = projectPath is null ? LocaleConfig.DefaultLocalesDir : RuntimeConfigFile.ReadLocalesDir(projectPath);
         var fileName = LocalizationFileName.ReadInProject(filePath, projectPath, extension, localesDir);
@@ -50,7 +55,7 @@ public sealed class LocalizationFileLinter(ISchemaLinter schema, ILocaleFormat l
         // Without the marker, a file claims to be a locale file by sitting in a folder of locale files, or by a file name ending in a culture.
         var isNamedAsLocaleFile = fileName is { IsInLocalesDir: true } || LocalizationFileName.Read(Path.GetFileName(filePath), extension, LocaleConfig.DefaultLocalesDir) is not null;
 
-        var document = _localeFormat.Inspect(filePath, content, fileName?.Culture);
+        var document = format.Inspect(filePath, content, fileName?.Culture);
 
         // A file whose members the format read carries the marker at its top level; one it read none of, anywhere in its text.
         var carriesMarker = document.Inspection is { IsComplete: true, Members.Count: > 0 }

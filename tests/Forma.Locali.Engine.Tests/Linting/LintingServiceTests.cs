@@ -472,6 +472,143 @@ public sealed class LintingServiceTests
     }
 
     [Fact]
+    public async Task Should_leave_the_files_of_a_project_resolving_two_formats_for_their_extension_unread()
+    {
+        // Arrange — which format the runtime reads the file through decides whether it reads at all, so neither is guessed.
+        using var directory = new TempDirectory();
+        var project = directory.Write("Scratch.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var file = directory.Write(Path.Combine("Components", ".locales", "he.json"), LocalizationFileFakeData.Unreadable);
+        var resourceNames = new Dictionary<string, string> { [Path.GetFullPath(file)] = "Scratch/Components/.locales/he.json" };
+        var loader = new StubProjectLoader(new LoadedProject(project, ResolvingTwoJsonFormats(), false, false, EmbeddedResourceNames: resourceNames));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, projectLoader: loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        var diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Multiple(
+            () => Assert.Equal(LintingCodes.AmbiguousLocaleFormat, diagnostic.Code),
+            () => Assert.Equal(project, diagnostic.Path));
+    }
+
+    [Fact]
+    public async Task Should_read_the_files_of_a_project_through_the_format_its_configuration_chooses()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        directory.Write(".locali.json", """{ "formats": { "**": { ".json": "Forma.Framework.Localization.Json.JsonLocaleFileFormat" } } }""");
+        var project = directory.Write("Scratch.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var file = directory.Write(Path.Combine("Components", ".locales", "he.json"), LocalizationFileFakeData.Unreadable);
+        var resourceNames = new Dictionary<string, string> { [Path.GetFullPath(file)] = "Scratch/Components/.locales/he.json" };
+        var loader = new StubProjectLoader(new LoadedProject(project, ResolvingTwoJsonFormats(), false, false, EmbeddedResourceNames: resourceNames));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, projectLoader: loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal([LintingCodes.InvalidJson], result.Diagnostics.Codes());
+    }
+
+    [Fact]
+    public async Task Should_leave_the_project_rules_silent_over_a_project_whose_files_go_unread()
+    {
+        // Arrange — the two files conflict, which only reading both through the project's format could show.
+        using var directory = new TempDirectory();
+        var project = directory.Write("Scratch.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var config = directory.Write(".locale.json", """{ "paths": ["$RootDir/$AnchorName/$LocalesDir/$Culture$Extension", "$RootDir/$AnchorName.$Culture$Extension"] }""");
+        var first = directory.Write(Path.Combine("Components", ".locales", "he.json"), LocalizationFileFakeData.WithSection("Widget", "Today", "היום"));
+        var second = directory.Write("Components.he.json", LocalizationFileFakeData.WithSection("Widget", "Today", "עכשיו"));
+        var resourceNames = new Dictionary<string, string>
+        {
+            [Path.GetFullPath(config)] = "Scratch/.locale.json",
+            [Path.GetFullPath(first)] = "Scratch/Components/.locales/he.json",
+            [Path.GetFullPath(second)] = "Scratch/Components.he.json",
+        };
+        var loader = new StubProjectLoader(new LoadedProject(project, ResolvingTwoJsonFormats(), false, false, EmbeddedResourceNames: resourceNames));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal([LintingCodes.AmbiguousLocaleFormat], result.Diagnostics.Codes());
+    }
+
+    [Fact]
+    public async Task Should_leave_a_key_of_a_type_whose_files_go_unread_alone()
+    {
+        // Arrange — the file the run cannot read may answer the key.
+        using var directory = new TempDirectory();
+        var project = directory.Write("Contoso.App.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        directory.Write(Path.Combine(".locales", "Page.he.json"), LocalizationFileFakeData.Valid);
+        var source = directory.Write("Page.cs", """
+            using Forma.Framework.Localization;
+
+            namespace Contoso.App;
+
+            public sealed class Page
+            {
+                private IStringLocale<Page> L { get; } = default!;
+
+                public void Show() => _ = L["Tomorrow"];
+            }
+            """);
+        var app = CompilationTestFactory.ReferencedFiles("Contoso.App", source).AddReferences(LocaleBackendTestFactory.Declaring("Vendor.Formats", "Vendor.Formats.CustomJsonFormat", ".json"));
+        var loader = new StubProjectLoader(new LoadedProject(project, app, false, false));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal([LintingCodes.AmbiguousLocaleFormat], result.Diagnostics.Codes());
+    }
+
+    [Fact]
+    public async Task Should_leave_a_key_of_a_project_resolving_a_format_the_run_reads_no_file_through_alone()
+    {
+        // Arrange — a file of the other format may answer the key the JSON file leaves out.
+        using var directory = new TempDirectory();
+        var project = directory.Write("Contoso.App.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        directory.Write(Path.Combine(".locales", "Page.he.json"), LocalizationFileFakeData.Valid);
+        var source = directory.Write("Page.cs", """
+            using Forma.Framework.Localization;
+
+            namespace Contoso.App;
+
+            public sealed class Page
+            {
+                private IStringLocale<Page> L { get; } = default!;
+
+                public void Show() => _ = L["Tomorrow"];
+            }
+            """);
+        var app = CompilationTestFactory.ReferencedFiles("Contoso.App", source).AddReferences(YamlBackend());
+        var loader = new StubProjectLoader(new LoadedProject(project, app, false, false));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Empty(result.Diagnostics);
+    }
+
+    [Fact]
+    public async Task Should_read_each_file_of_a_project_resolving_a_format_the_run_reads_no_file_through()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var project = directory.Write("Scratch.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        directory.Write(Path.Combine("Components", ".locales", "he.json"), LocalizationFileFakeData.Unreadable);
+        var compilation = CompilationTestFactory.Referencing("Scratch", [YamlBackend()], "namespace Scratch.Components; public sealed class Widget;");
+        var loader = new StubProjectLoader(new LoadedProject(project, compilation, false, false));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, projectLoader: loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal([LintingCodes.InvalidJson], result.Diagnostics.Codes());
+    }
+
+    [Fact]
     public async Task Should_report_a_pack_file_whose_name_starts_with_no_assembly_of_the_solution()
     {
         // Arrange — the solution lists every project, so a name starting with none of them and nothing they reference names an assembly built nowhere.
@@ -1370,6 +1507,17 @@ public sealed class LintingServiceTests
 
         return (compilation, new LoadedProject(path, compilation, false, false));
     }
+
+    // A project declaring Scratch.Components.Widget, resolving Forma's JSON and another '.json' format.
+    private static Compilation ResolvingTwoJsonFormats()
+        => CompilationTestFactory.Referencing(
+            "Scratch",
+            [LocaleBackendTestFactory.Declaring("Vendor.Formats", "Vendor.Formats.CustomJsonFormat", ".json")],
+            "namespace Scratch.Components; public sealed class Widget;");
+
+    // A backend declaring a format for '.yaml' files, which the tool doesn't carry.
+    private static MetadataReference YamlBackend()
+        => LocaleBackendTestFactory.Declaring("Vendor.Yaml", "Vendor.Yaml.YamlFormat", ".yaml");
 
     // A project building nothing, taking the given version of the runtime's localization core as a package.
     private static LoadedProject OnRuntime(string path, string version)

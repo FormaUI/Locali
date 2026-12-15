@@ -2,6 +2,7 @@ namespace Forma.Locali;
 
 using Forma.Locali.Cli;
 using Forma.Locali.Documents;
+using Forma.Locali.Formats;
 using Forma.Locali.Linting;
 using Forma.Locali.Projects;
 using Forma.Locali.Rules;
@@ -21,6 +22,7 @@ public static class ServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
 
         services.AddSingleton<ILocaleFormat, LocaleFormat>();
+        services.AddSingleton<ILocaleFormats, LocaleFormats>();
         services.AddSingleton<ILintingTargetResolver, LintingTargetResolver>();
         services.AddSingleton<ILocalizationFileLinter, LocalizationFileLinter>();
         services.AddSingleton<IProjectLoader, MSBuildProjectLoader>();

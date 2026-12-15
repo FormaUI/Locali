@@ -168,6 +168,89 @@ public sealed class LintingConfigurationTests
     }
 
     [Fact]
+    public void Should_let_the_last_formats_line_matching_a_project_choose_its_format_for_an_extension()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        directory.Write(".locali.json", """
+            {
+              "formats": {
+                "**": { ".json": "Vendor.Json", ".yaml": "Vendor.Yaml" },
+                "src/App/*": { ".json": "Vendor.CustomJson" }
+              }
+            }
+            """);
+        var app = Path.Combine(directory.Root, "src", "App", "App.csproj");
+        var library = Path.Combine(directory.Root, "src", "Widgets", "Widgets.csproj");
+
+        // Act
+        var configuration = new LintingConfiguration(directory.Root);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal("Vendor.CustomJson", configuration.GetFormatSelection(app, ".json")?.Name),
+            () => Assert.Equal("Vendor.Yaml", configuration.GetFormatSelection(app, ".YAML")?.Name),
+            () => Assert.Equal("Vendor.Json", configuration.GetFormatSelection(library, ".json")?.Name),
+            () => Assert.Null(configuration.GetFormatSelection(library, ".po")));
+    }
+
+    [Fact]
+    public void Should_place_a_format_selection_at_the_name_it_writes()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var config = directory.Write(".locali.json", """
+            {
+              "formats": { "**": { ".json": "Vendor.Json" } }
+            }
+            """);
+
+        // Act
+        var selection = new LintingConfiguration(directory.Root).GetFormatSelection(Path.Combine(directory.Root, "App.csproj"), ".json");
+
+        // Assert
+        Assert.NotNull(selection);
+        Assert.Multiple(
+            () => Assert.Equal(Path.GetFullPath(config), Path.GetFullPath(selection.Path)),
+            () => Assert.Equal((2, 33), (selection.Line, selection.Column)));
+    }
+
+    [Fact]
+    public void Should_report_a_formats_line_that_is_the_last_match_for_no_project()
+    {
+        // Arrange — the general line comes last, so it chooses for every project the specific one matches.
+        using var directory = new TempDirectory();
+        directory.Write(".locali.json", """{ "formats": { "src/App/*": { ".json": "Vendor.CustomJson" }, "**": { ".json": "Vendor.Json" } } }""");
+        var configuration = new LintingConfiguration(directory.Root);
+        _ = configuration.GetFormatSelection(Path.Combine(directory.Root, "src", "App", "App.csproj"), ".json");
+
+        // Act
+        var diagnostics = configuration.GetDiagnostics();
+
+        // Assert
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Multiple(
+            () => Assert.Equal(LintingCodes.StaleConfigurationEntry, diagnostic.Code),
+            () => Assert.Contains("'src/App/*'", diagnostic.Message, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Should_leave_a_formats_line_a_project_resolved_to_unreported()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        directory.Write(".locali.json", """{ "formats": { "**": { ".json": "Vendor.Json" } } }""");
+        var configuration = new LintingConfiguration(directory.Root);
+        _ = configuration.GetFormatSelection(Path.Combine(directory.Root, "App.csproj"), ".json");
+
+        // Act
+        var diagnostics = configuration.GetDiagnostics();
+
+        // Assert
+        Assert.Empty(diagnostics);
+    }
+
+    [Fact]
     public void Should_leave_a_locale_sources_line_a_file_resolved_to_unreported()
     {
         // Arrange

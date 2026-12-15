@@ -206,6 +206,91 @@ public sealed class LinterConfigFileTests
     }
 
     [Fact]
+    public void Should_read_each_formats_line_with_the_format_it_chooses_for_each_extension()
+    {
+        // Arrange
+        var document = LinterConfigFileTestFactory.Read("""{ "formats": { "**": { ".json": "Vendor.CustomJson" }, "src/App/*": { ".yaml": "Vendor.Yaml, Vendor.Yaml.Core", ".json": "Vendor.Json" } } }""");
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal(["**", "src/App/*", "src/App/*"], document.Formats.Select(entry => entry.Glob)),
+            () => Assert.Equal([".json", ".yaml", ".json"], document.Formats.Select(entry => entry.Extension)),
+            () => Assert.Equal(["Vendor.CustomJson", "Vendor.Yaml, Vendor.Yaml.Core", "Vendor.Json"], document.Formats.Select(entry => entry.Name)),
+            () => Assert.Empty(document.MalformedValues));
+    }
+
+    [Fact]
+    public void Should_flag_formats_that_are_not_an_object()
+    {
+        // Arrange
+        var document = LinterConfigFileTestFactory.Read("""{ "formats": [".json"] }""");
+
+        // Assert
+        var malformedValue = Assert.Single(document.MalformedValues);
+        Assert.Multiple(
+            () => Assert.Contains("'formats'", malformedValue.Reason, StringComparison.Ordinal),
+            () => Assert.Empty(document.Formats));
+    }
+
+    [Fact]
+    public void Should_flag_a_formats_line_that_is_not_an_object()
+    {
+        // Arrange — the line after the bad one is still read.
+        var document = LinterConfigFileTestFactory.Read("""{ "formats": { "src/**": "Vendor.Json", "**": { ".json": "Vendor.Json" } } }""");
+
+        // Assert
+        var malformedValue = Assert.Single(document.MalformedValues);
+        Assert.Multiple(
+            () => Assert.Contains("'src/**'", malformedValue.Reason, StringComparison.Ordinal),
+            () => Assert.Equal(["**"], document.Formats.Select(entry => entry.Glob)));
+    }
+
+    [Fact]
+    public void Should_flag_an_empty_formats_glob()
+    {
+        // Arrange
+        var document = LinterConfigFileTestFactory.Read("""{ "formats": { "": { ".json": "Vendor.Json" } } }""");
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Single(document.MalformedValues),
+            () => Assert.Empty(document.Formats));
+    }
+
+    [Theory]
+    [InlineData("json")]
+    [InlineData(".")]
+    [InlineData("*.json")]
+    [InlineData(".locales/he.json")]
+    public void Should_flag_a_formats_extension_that_ends_no_files_name(string extension)
+    {
+        // Arrange
+        var document = LinterConfigFileTestFactory.Read($$"""{ "formats": { "**": { "{{extension}}": "Vendor.Json", ".yaml": "Vendor.Yaml" } } }""");
+
+        // Assert
+        var malformedValue = Assert.Single(document.MalformedValues);
+        Assert.Multiple(
+            () => Assert.Contains($"'{extension}'", malformedValue.Reason, StringComparison.Ordinal),
+            () => Assert.Equal([".yaml"], document.Formats.Select(entry => entry.Extension)));
+    }
+
+    [Theory]
+    [InlineData("5")]
+    [InlineData("\"\"")]
+    [InlineData("[\"Vendor.Json\"]")]
+    public void Should_flag_a_format_that_names_no_type(string name)
+    {
+        // Arrange
+        var document = LinterConfigFileTestFactory.Read($$"""{ "formats": { "**": { ".json": {{name}} } } }""");
+
+        // Assert
+        var malformedValue = Assert.Single(document.MalformedValues);
+        Assert.Multiple(
+            () => Assert.Contains("'.json'", malformedValue.Reason, StringComparison.Ordinal),
+            () => Assert.Empty(document.Formats));
+    }
+
+    [Fact]
     public void Should_read_more_than_one_glob_under_ignore_diagnostics()
     {
         // Arrange

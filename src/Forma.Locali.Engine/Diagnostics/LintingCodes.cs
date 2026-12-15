@@ -20,6 +20,8 @@ public static class LintingCodes
             InvalidHint,
             ConflictingHint,
             RuntimeVersionMismatch,
+            AmbiguousLocaleFormat,
+            UnresolvedFormatSelection,
             InvalidJson,
             MissingMarker,
             MarkerNotFirst,
@@ -133,6 +135,18 @@ public static class LintingCodes
         "LOC0030",
         LintingSeverity.Error,
         "A project takes a package of Forma's localization runtime at a version other than the one Locali targets, so Locali reads its files and lookups as a runtime the project does not run.");
+
+    /// <summary>A project resolves two formats for one extension, and its configuration chooses neither.</summary>
+    public static LintingCode AmbiguousLocaleFormat { get; } = new(
+        "LOC0032",
+        LintingSeverity.Error,
+        "A project resolves two formats for one extension and its configuration chooses neither, so Locali cannot tell which one its runtime reads the files through, and leaves them unread.");
+
+    /// <summary>A configuration chooses a format for a project that resolves none by that name for the extension.</summary>
+    public static LintingCode UnresolvedFormatSelection { get; } = new(
+        "LOC0034",
+        LintingSeverity.Error,
+        "A configuration chooses a format for a project's files that the project does not resolve for their extension, so the choice reaches nothing the project's build provides.");
 
     /// <summary>The file is not one readable JSON object.</summary>
     public static LintingCode InvalidJson { get; } = new(

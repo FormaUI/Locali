@@ -2,11 +2,13 @@ namespace Forma.Locali.Linting;
 
 using System.Collections.Concurrent;
 
+using Forma.Framework.Localization.Files;
 using Forma.Locali.Cli;
 using Forma.Locali.Configuration;
 using Forma.Locali.Diagnostics;
 using Forma.Locali.Documents;
 using Forma.Locali.Flow;
+using Forma.Locali.Formats;
 using Forma.Locali.Projects;
 using Forma.Locali.Sources;
 
@@ -20,7 +22,7 @@ using Microsoft.Extensions.Options;
 /// <param name="sourcesLinter">Checks the keys written at callsites.</param>
 /// <param name="projectLinter">Checks a project's locale files read whole.</param>
 /// <param name="lintingConfiguration">The one <c>.locali.json</c> the run applies.</param>
-/// <param name="localeFormat">Reads a locale pack's files as the runtime reads them.</param>
+/// <param name="localeFormats">Chooses the formats each project reads its files through, and carries the one the tool reads every other file through.</param>
 /// <param name="releases">The earlier releases of Locali, which name the one targeting a project's version.</param>
 public sealed class LintingService(
     IOptions<LinterOptions> options,
@@ -30,7 +32,7 @@ public sealed class LintingService(
     ISourceLinter sourcesLinter,
     IProjectLinter projectLinter,
     ILintingConfiguration lintingConfiguration,
-    ILocaleFormat localeFormat,
+    ILocaleFormats localeFormats,
     LocaliReleases releases) : ILintingService
 {
     private static readonly IReadOnlySet<LintingCode> NoConfigIgnores = new HashSet<LintingCode>();
@@ -42,7 +44,8 @@ public sealed class LintingService(
     private readonly ISourceLinter _sources = sourcesLinter ?? throw new ArgumentNullException(nameof(sourcesLinter));
     private readonly IProjectLinter _projects = projectLinter ?? throw new ArgumentNullException(nameof(projectLinter));
     private readonly ILintingConfiguration _lintingConfiguration = lintingConfiguration ?? throw new ArgumentNullException(nameof(lintingConfiguration));
-    private readonly ILocaleFormat _localeFormat = localeFormat ?? throw new ArgumentNullException(nameof(localeFormat));
+    private readonly ILocaleFormats _localeFormats = localeFormats ?? throw new ArgumentNullException(nameof(localeFormats));
+    private readonly ILocaleFormat _localeFormat = localeFormats.BuiltIn;
     private readonly LocaliReleases _releases = releases ?? throw new ArgumentNullException(nameof(releases));
 
     /// <inheritdoc />
@@ -58,13 +61,37 @@ public sealed class LintingService(
         var target = found.IsBoundToProjects ? found.Within(ProjectPaths(linted), BuiltFiles(linted)) : found;
         var diagnostics = new ConcurrentBag<LintingDiagnostic>();
 
+        // Each project reads its files through the formats its build resolves, which only its loaded compilation shows.
+        var formats = linted
+            .GroupBy(entry => Path.GetFullPath(entry.Project.Path), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => _localeFormats.Choose(group.First().Project), StringComparer.OrdinalIgnoreCase);
+
+        foreach (var diagnostic in formats.Values.SelectMany(chosen => chosen.Diagnostics))
+        {
+            diagnostics.Add(diagnostic);
+        }
+
+        // A file is read through the format its project reads its extension through, or not at all where it reads none; the runtime's
+        // config file, and a file no loaded project owns, are read through the tool's.
+        ILocaleFormat? FormatOf(string file)
+        {
+            return IsLocaleConfig(file) ? _localeFormat
+                : found.ProjectsByFile.TryGetValue(Path.GetFullPath(file), out var owner) && formats.TryGetValue(owner, out var chosen) ? chosen.For(Path.GetExtension(file))?.Format
+                : _localeFormat;
+        }
+
         // Each file is read independently, so they overlap rather than queueing behind one another.
         await Parallel.ForEachAsync(
             target.LocalizationFiles,
             cancellationToken,
             async (file, token) =>
             {
-                foreach (var diagnostic in await _linter.LintAsync(file, token).ConfigureAwait(false))
+                if (FormatOf(file) is not { } format)
+                {
+                    return;
+                }
+
+                foreach (var diagnostic in await _linter.LintAsync(file, format, token).ConfigureAwait(false))
                 {
                     diagnostics.Add(diagnostic);
                 }
@@ -99,7 +126,7 @@ public sealed class LintingService(
         }
 
         var holding = diagnostics.Where(diagnostic => diagnostic.IsUnrecognized).SelectMany(diagnostic => ReadersOf(diagnostic.Path)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var (projectDiagnostics, coverage) = LintProjects(target, wanted, linted, partial.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase), holding, ReadersOf, cancellationToken);
+        var (projectDiagnostics, coverage) = LintProjects(target, wanted, linted, formats, partial.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase), holding, ReadersOf, cancellationToken);
 
         // The linting configuration is asked about every file beneath the path, even one with nothing to report or one the run
         // leaves unread, such as another solution's in the same folder, so a glob matching only those is not mistaken for one
@@ -210,6 +237,9 @@ public sealed class LintingService(
     private static (LintingDiagnostic Diagnostic, string? Project) Unowned(LintingDiagnostic diagnostic)
         => (diagnostic, null);
 
+    private static bool IsLocaleConfig(string file)
+        => Path.GetFileName(file).Equals(LocaleConfig.FileName, StringComparison.OrdinalIgnoreCase);
+
     private static string[] ReferencedProjects(List<(LoadedProject Project, SourceLintResult Sources)> linted, Func<LoadedProject, IReadOnlyList<string>> referencesOf)
         => [.. linted.SelectMany(entry => referencesOf(entry.Project)).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.Ordinal)];
 
@@ -246,6 +276,7 @@ public sealed class LintingService(
         LintingTarget target,
         HashSet<string> wanted,
         List<(LoadedProject Project, SourceLintResult Sources)> linted,
+        Dictionary<string, ProjectFormats> formats,
         HashSet<string> partial,
         HashSet<string> holding,
         Func<string, IReadOnlyList<string>> readersOf,
@@ -258,9 +289,27 @@ public sealed class LintingService(
 
         var diagnostics = new List<(LintingDiagnostic Diagnostic, string? Project)>();
 
+        // A project resolving a format the run reads no file through may keep entries in files of it, so no rule reads the project's
+        // files together or says its types lack an entry; each file it reads still answers to the file rules.
+        bool IsReadWhole(string projectPath)
+        {
+            return !formats.TryGetValue(Path.GetFullPath(projectPath), out var chosen) || chosen.Formats.All(format => format.Format is not null);
+        }
+
+        // A project's locale files are those of an extension it reads through the tool's format, where it is read whole; the runtime's
+        // config file is read whatever the format.
+        IReadOnlyList<string> FilesOf(string projectPath)
+        {
+            var files = target.LocalizationFilesOf(projectPath);
+
+            return formats.TryGetValue(Path.GetFullPath(projectPath), out var chosen)
+                ? [.. files.Where(file => IsLocaleConfig(file) || (IsReadWhole(projectPath) && chosen.For(Path.GetExtension(file))?.Format == _localeFormat))]
+                : files;
+        }
+
         // The project rules wait for every project, since a locale pack's folders are resolved against the whole run and read for the projects they name.
         var projects = new LoadedProjects([.. linted.Select(entry => entry.Project)], target.IsSolution);
-        var packs = LocalePackFiles.ResolveAll(_localeFormat.RuntimeFormat, projects, target.LocalizationFilesOf);
+        var packs = LocalePackFiles.ResolveAll(_localeFormat.RuntimeFormat, projects, FilesOf);
         var builtAssemblies = BuiltAssemblies.ResolveAll(projects);
 
         // A lookup's locale is followed across the projects of the run, so its types wait for every project as well, with the hints
@@ -284,7 +333,7 @@ public sealed class LintingService(
         }
 
         // A type's entries are read from its own assembly's project, so every project's files are resolved before any rule reads them.
-        var localizations = RunLocalizations.Resolve(_localeFormat.RuntimeFormat, projects.All, target.LocalizationFilesOf, packs, builtAssemblies);
+        var localizations = RunLocalizations.Resolve(_localeFormat.RuntimeFormat, [.. projects.All.Where(project => IsReadWhole(project.Path))], FilesOf, packs, builtAssemblies);
 
         // A key passed through a parameter is checked at each call writing it, in the project holding the call, and is counted unchecked
         // where a call writes it otherwise.
@@ -312,7 +361,7 @@ public sealed class LintingService(
 
             var restsOnUnrecognized = partial.Contains(projectPath) && holding.Contains(projectPath);
             diagnostics.AddRange(_projects
-                .Lint(project, target.LocalizationFilesOf(project.Path), callsites, packs, localizations, restsOnUnrecognized)
+                .Lint(project, FilesOf(project.Path), callsites, packs, localizations, restsOnUnrecognized)
                 .Select(diagnostic => (diagnostic, (string?)projectPath)));
         }
 

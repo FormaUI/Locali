@@ -27,22 +27,28 @@ each CI run.
 
 ### Each project's formats
 
-Locali inspects a locale file for its file rules through the runtime's own format, and reports what the format finds
-under the rule that names it. The project rules read each file through the runtime's read of the same parser. Its
-engine references Forma's localization core alone, and the tool carries the runtime's JSON backend, which reads every
-project's files. A release is held to the Forma release it records, and a run lists each project's runtime. A version
-difference is a notice rather than an error, and a finding that rests on what Locali's runtime doesn't define, in a
-project on another version, is inconclusive.
+Locali inspects a locale file for its file rules through its project's format, and reports what the format finds under
+the rule that names it. The project rules read each file through the runtime's read of the same parser. A run finds the
+formats each project's references declare. It reads a project through Forma's JSON where the project resolves no
+format or Forma's JSON, and through the one `.locali.json` chooses where it resolves two for an extension. Its engine
+references Forma's localization core alone, and the tool carries the runtime's JSON backend and loads no other. A
+release is held to the Forma release it records, and a run lists each project's runtime. A version difference is a
+notice rather than an error, and a finding that rests on what Locali's runtime doesn't define, in a project on another
+version, is inconclusive.
 
 [D14](decisions.md#d14-each-file-read-through-the-formats-of-the-build-that-reads-it) decided that a run reads each
 file through the formats of the build that reads it. Its steps, in order:
 
-1. **Choosing each project's formats:** discovery from metadata, Forma's JSON told by its identity, each
-   application's reading of its libraries and packs, the `formats` selection, LOC0032 and LOC0034.
+1. **Choosing each project's formats:** done. Discovery from metadata, Forma's JSON told by its identity, the
+   `formats` selection, LOC0032 and LOC0034. Each application's reading of its libraries and packs moved to step 3,
+   since it reads them through formats only loading provides.
 2. **Loading a backend the tool doesn't carry:** its load context, its compatibility, LOC0031 and LOC0033.
-3. **What an unread format leaves:** inconclusive findings, `unavailableFormat`, the unavailable-format notice, and
-   the JSON report's formats.
-4. **A test backend, end to end.** Its application embeds its own files until Forma answers
+3. **Each application's reading of its libraries and packs,** through the application's formats, each finding naming
+   the applications it holds in.
+4. **What an unread format leaves:** inconclusive findings, `unavailableFormat`, the unavailable-format notice, and
+   the JSON report's formats. Until it lands, a project resolving a format the run reads no file through is left out
+   of every rule that reads its files together, and the run doesn't say which files it left unread.
+5. **A test backend, end to end.** Its application embeds its own files until Forma answers
    [L2](requests.md#l2-a-backends-locale-files-reach-the-application-through-the-build).
 
 ### F# callsites

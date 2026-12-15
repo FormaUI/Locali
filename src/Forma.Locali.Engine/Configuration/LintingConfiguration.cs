@@ -117,6 +117,40 @@ public sealed class LintingConfiguration : ILintingConfiguration
         return winner.Allowed;
     }
 
+    // A choice of format cannot be merged either, so the last line naming the extension for a project speaks for it.
+    /// <inheritdoc />
+    public LocaleFormatSelection? GetFormatSelection(string project, string extension)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(project);
+        ArgumentException.ThrowIfNullOrEmpty(extension);
+
+        if (_file.Value is not { File: { } config } tracked)
+        {
+            return null;
+        }
+
+        var relative = Relative(tracked, project);
+        ConfigFormatSelection? last = null;
+
+        foreach (var entry in config.Formats)
+        {
+            if (entry.Extension.Equals(extension, StringComparison.OrdinalIgnoreCase) && GlobPattern.Matches(entry.Glob, relative))
+            {
+                last = entry;
+            }
+        }
+
+        if (last is not { } winner)
+        {
+            return null;
+        }
+
+        tracked.UsedFormats.TryAdd(winner.NameOffset, true);
+        var (line, column) = config.Map.Locate(winner.NameOffset);
+
+        return new LocaleFormatSelection(winner.Name, config.Path, line, column);
+    }
+
     /// <inheritdoc />
     public IReadOnlyList<LintingDiagnostic> GetDiagnostics()
     {
@@ -301,6 +335,18 @@ public sealed class LintingConfiguration : ILintingConfiguration
                     $"'{entry.Glob}' is the last line matching no locale file the run reached, so it allows and forbids nothing."));
             }
         }
+
+        // A choice is asked about only for a project resolving a format for its extension, so one never asked about chooses nothing.
+        foreach (var entry in config.Formats)
+        {
+            if (!tracked.UsedFormats.ContainsKey(entry.NameOffset) && IsWithin(entry.Glob, scope))
+            {
+                diagnostics.Add(config.Diagnose(
+                    entry.NameOffset,
+                    LintingCodes.StaleConfigurationEntry,
+                    $"'{entry.Glob}' is the last line choosing a '{entry.Extension}' format for no project of the run that resolves one, so it chooses nothing."));
+            }
+        }
     }
 
     private static LintingCode? Resolve(string identifier)
@@ -380,5 +426,7 @@ public sealed class LintingConfiguration : ILintingConfiguration
         public ConcurrentDictionary<int, bool> UsedIgnore { get; } = new();
 
         public ConcurrentDictionary<int, bool> UsedLocaleSources { get; } = new();
+
+        public ConcurrentDictionary<int, bool> UsedFormats { get; } = new();
     }
 }
