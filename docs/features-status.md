@@ -33,8 +33,7 @@ engine references Forma's localization core alone, and the tool carries the runt
 both and that a run loads each project's backend. A release is held to the Forma release it records, and a run lists
 each project's runtime. A version difference is a notice rather than an error, and a finding that rests on what
 Locali's runtime doesn't define, in a project on another version, is inconclusive. The [roadmap](roadmap.md) orders
-the rest, and
-[L1](requests.md#l1-an-inspection-of-a-locale-file-through-the-runtimes-own-parser) asks Forma for its part.
+the rest.
 ### F# callsites
 
 Locali reads every language the runtime serves, as [D4](decisions.md#d4-locali-reads-every-language-the-runtime-serves)
