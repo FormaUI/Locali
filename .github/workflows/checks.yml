@@ -3,8 +3,9 @@
 # names the commit and the parts that run: the gate's checks, which are the documents and the code, and the build
 # against the tip of Forma's dev, which runs outside the gate. The code builds and tests on Linux and Windows against
 # the Forma commit forma-commit.txt names, then lints Forma there, which lints clean, so anything reported there is a
-# regression; Linux packs and verifies the package, and on a push to candidate holds the release to the Forma release
-# it records and keeps the verified packages for the release to publish.
+# regression; Linux packs and verifies the package, and on a push to candidate or to a long-term line's branch holds the
+# release to the Forma release it records, keeps the verified packages for the release to publish, and records what it
+# checked.
 name: Checks
 
 on:
@@ -37,7 +38,7 @@ jobs:
           ref: ${{ inputs.commit }}
 
       - name: Check the documents' links
-        uses: AlonSoft-net/Dev-Workflows/actions/documents@2d091dce8b3253c6362c3b778da231d72c4770bc # v1.0.0-preview.17
+        uses: AlonSoft-net/Dev-Workflows/actions/documents@779ddff24aa444c6513f0bc9207362f7211ec602 # v1.0.0-preview.27
         with:
           exclude: .git .sandbox artifacts bin obj
 
@@ -45,6 +46,10 @@ jobs:
     name: Code (${{ matrix.os }})
     if: inputs.gate
     runs-on: ${{ matrix.os }}
+
+    # A run of candidate or of a long-term line's branch checks a release.
+    env:
+      RELEASED: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/candidate' || startsWith(github.ref, 'refs/heads/release/')) }}
 
     strategy:
       fail-fast: false
@@ -93,21 +98,31 @@ jobs:
           dotnet restore ../formaui-net/Forma.slnx
           dotnet run --project src/Forma.Locali --no-build -- --path ../formaui-net/Forma.slnx --exclude "*/Fixtures/*"
 
-      # A candidate is a release, built against the Forma release it records.
+      # A release is built against the Forma release it records.
       - name: Hold the release to the Forma release it records
-        if: runner.os == 'Linux' && github.event_name == 'push' && github.ref == 'refs/heads/candidate'
+        if: runner.os == 'Linux' && env.RELEASED == 'true'
         working-directory: Forma.Locali
         run: pwsh ./build.ps1 -Part Release
 
-      # The release publishes the package candidate's run verified.
+      # The release publishes the packages its run verified.
       - name: Keep the verified packages
-        if: runner.os == 'Linux' && github.event_name == 'push' && github.ref == 'refs/heads/candidate'
+        if: runner.os == 'Linux' && env.RELEASED == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: packages
           path: Forma.Locali/artifacts/packages/
           if-no-files-found: error
           retention-days: 90
+
+      # The release holds itself to this record: the commit checked, the version it declares, and each package kept.
+      - name: Record the gate
+        if: runner.os == 'Linux' && env.RELEASED == 'true'
+        uses: AlonSoft-net/Dev-Workflows/actions/gate-record@779ddff24aa444c6513f0bc9207362f7211ec602 # v1.0.0-preview.27
+        with:
+          path: Forma.Locali
+          version-command: "([xml] (Get-Content src/Forma.Locali/Forma.Locali.csproj)).SelectSingleNode('//PropertyGroup/Version').InnerText"
+          packages: artifacts/packages
+          commit: ${{ inputs.commit }}
 
   # Forma's dev changes outside this repository, so the build against its tip runs whether or not the commit is new to
   # the gate, light and outside it: the build, the engine's tests and a lint of Forma there. Its failure says Locali has

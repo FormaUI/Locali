@@ -1,13 +1,12 @@
 # Runs the full gate on the occasions CI runs: a push of candidate, of an integration branch or of a long-term line's
 # release branch, the nightly schedule where dev moved since the gate last passed on it, and a dispatch with its reason;
-# an outside contributor's pull request runs the fast gate. A push to dev or to a fix or feature branch runs nothing here, since its gate ran before
-# the push. The code builds and tests on Linux and Windows against the Forma commit forma-commit.txt names, then lints
-# Forma there, which lints clean, so anything reported there is a regression; Linux packs and verifies the package, and
-# on a push to candidate holds the release to the Forma release it records. Its
-# passing run on a push to candidate is the one the promotion and release checks look for on the exact commit, and the
-# packages it keeps are the ones the release publishes. Each scheduled and dispatched run also builds dev against the
-# tip of Forma's dev, outside the gate, so a change there Locali has to follow is found within a day. A nightly failure
-# is filed as an issue, or joins the one open for it.
+# an outside contributor's pull request runs the fast gate. A push to dev or to a fix or feature branch runs nothing
+# here, since its gate ran before the push. The checks are checks.yml's: at this workflow's commit, or on the nightly
+# run at dev, so dev is checked by its own checks. The passing run on a push to candidate, or to a long-term line's
+# branch, is the one the release check looks for on the exact commit, with its record of what it checked, and the
+# packages it keeps are the ones the release publishes. Each scheduled and dispatched run also builds its commit against
+# the tip of Forma's dev, outside the gate, so a change there Locali has to follow is found within a day. The CI
+# watcher reports a nightly run that failed.
 name: CI
 run-name: ${{ inputs.reason }}
 
@@ -62,138 +61,62 @@ jobs:
       - name: Work out whether dev moved
         id: reach
         if: github.event_name == 'schedule'
-        uses: AlonSoft-net/Dev-Workflows/actions/reach@2d091dce8b3253c6362c3b778da231d72c4770bc # v1.0.0-preview.17
+        uses: AlonSoft-net/Dev-Workflows/actions/reach@779ddff24aa444c6513f0bc9207362f7211ec602 # v1.0.0-preview.27
         with:
           parts: 'gate: *'
           commit: ${{ steps.commit.outputs.commit }}
           ref: refs/heads/dev
 
-  documents:
-    name: Documents
+  # The gate's checks of the commit the run checks: checks.yml at this commit, or on the nightly run at dev, and there
+  # only where dev moved. A schedule runs the default branch's workflow, which calls them at dev.
+  checks:
+    name: Checks
     needs: plan
-    if: needs.plan.outputs.runs == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.plan.outputs.commit }}
+    if: github.event_name != 'schedule'
+    uses: ./.github/workflows/checks.yml
+    with:
+      commit: ${{ needs.plan.outputs.commit }}
+      gate: true
+      forma-tip: false
 
-      - name: Check the documents' links
-        uses: AlonSoft-net/Dev-Workflows/actions/documents@2d091dce8b3253c6362c3b778da231d72c4770bc # v1.0.0-preview.17
-        with:
-          exclude: .git .sandbox artifacts bin obj
-
-  code:
-    name: Code (${{ matrix.os }})
+  checks-of-dev:
+    name: Checks of dev
     needs: plan
-    if: needs.plan.outputs.runs == 'true'
-    runs-on: ${{ matrix.os }}
+    if: github.event_name == 'schedule' && needs.plan.outputs.runs == 'true'
+    uses: FormaUI/Locali/.github/workflows/checks.yml@dev
+    with:
+      commit: ${{ needs.plan.outputs.commit }}
+      gate: true
+      forma-tip: false
 
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-
-    steps:
-      # The solution references Forma's runtime beside it, so both repositories are checked out side by side, Forma at the
-      # commit Locali pins, so a failure here is Locali's.
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.plan.outputs.commit }}
-          path: Forma.Locali
-
-      - name: Read the Forma commit Locali builds against
-        id: forma
-        shell: pwsh
-        run: Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "commit=$((Get-Content -LiteralPath Forma.Locali/forma-commit.txt -TotalCount 1).Trim())"
-
-      - uses: actions/checkout@v7
-        with:
-          repository: FormaUI/Forma
-          ref: ${{ steps.forma.outputs.commit }}
-          path: formaui-net
-
-      # The SDK Forma pins, which is the one the linter is built and run with.
-      - name: Set up .NET
-        uses: actions/setup-dotnet@v6
-        with:
-          global-json-file: formaui-net/global.json
-
-      # The package is packed and verified once, on Linux; an outside contributor's pull request runs the fast gate.
-      - name: Build, test, check the formatting, and pack and verify the package
-        if: runner.os == 'Linux' && github.event_name != 'pull_request'
-        working-directory: Forma.Locali
-        run: pwsh ./build.ps1 -Part Code -Full
-
-      - name: Build, test and check the formatting
-        if: runner.os != 'Linux' || github.event_name == 'pull_request'
-        working-directory: Forma.Locali
-        run: pwsh ./build.ps1 -Part Code
-
-      - name: Lint Forma
-        working-directory: Forma.Locali
-        run: |
-          dotnet restore ../formaui-net/Forma.slnx
-          dotnet run --project src/Forma.Locali --no-build -- --path ../formaui-net/Forma.slnx --exclude "*/Fixtures/*"
-
-      # A candidate is a release, built against the Forma release it records.
-      - name: Hold the release to the Forma release it records
-        if: runner.os == 'Linux' && github.event_name == 'push' && github.ref == 'refs/heads/candidate'
-        working-directory: Forma.Locali
-        run: pwsh ./build.ps1 -Part Release
-
-      # The release publishes the package candidate's run verified.
-      - name: Keep the verified packages
-        if: runner.os == 'Linux' && github.event_name == 'push' && github.ref == 'refs/heads/candidate'
-        uses: actions/upload-artifact@v7
-        with:
-          name: packages
-          path: Forma.Locali/artifacts/packages/
-          if-no-files-found: error
-          retention-days: 90
-
-  # Forma's dev changes outside this repository, so each scheduled run builds dev against its tip whether or not dev
-  # moved, light and outside the gate: the build, the engine's tests and a lint of Forma there. Its failure says Locali
-  # has a change of Forma's to follow, and a commit moving forma-commit.txt to it takes that change.
+  # The build against the tip of Forma's dev, on each scheduled and dispatched run whether or not dev moved, in jobs of
+  # their own, so the gate's status leaves it out.
   forma-tip:
     name: Forma's tip
     needs: plan
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.plan.outputs.commit }}
-          path: Forma.Locali
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/checks.yml
+    with:
+      commit: ${{ needs.plan.outputs.commit }}
+      gate: false
+      forma-tip: true
 
-      - uses: actions/checkout@v7
-        with:
-          repository: FormaUI/Forma
-          ref: dev
-          path: formaui-net
+  forma-tip-of-dev:
+    name: Forma's tip of dev
+    needs: plan
+    if: github.event_name == 'schedule'
+    uses: FormaUI/Locali/.github/workflows/checks.yml@dev
+    with:
+      commit: ${{ needs.plan.outputs.commit }}
+      gate: false
+      forma-tip: true
 
-      - name: Set up .NET
-        uses: actions/setup-dotnet@v6
-        with:
-          global-json-file: formaui-net/global.json
-
-      - name: Build and run the engine's tests
-        working-directory: Forma.Locali
-        run: |
-          dotnet build Forma.Locali.slnx -nologo
-          dotnet test tests/Forma.Locali.Engine.Tests --no-build -nologo
-
-      - name: Lint Forma
-        working-directory: Forma.Locali
-        run: |
-          dotnet restore ../formaui-net/Forma.slnx
-          dotnet run --project src/Forma.Locali --no-build -- --path ../formaui-net/Forma.slnx --exclude "*/Fixtures/*"
-
-  # The gate's one status. A job its condition skips counts as passed where a check is required, so the gate passes only
-  # where every job that ran passed. It runs only where the plan did, so a run that checks nothing costs nothing.
+  # The gate's one status, the check the rulesets require. A job its condition skips counts as passed where a check is
+  # required, so the gate passes only where every job that ran passed. It runs only where the plan did, so a run that
+  # checks nothing costs nothing.
   gate:
     name: Gate
-    needs: [plan, documents, code]
+    needs: [plan, checks, checks-of-dev]
     if: ${{ !cancelled() && needs.plan.result != 'skipped' }}
     runs-on: ubuntu-latest
     steps:
@@ -211,18 +134,3 @@ jobs:
           if ($failed.Count -gt 0) {
               throw "The gate failed: $($failed -join ', ') didn't pass."
           }
-
-  # The nightly run files each job that failed as an issue labeled nightly, or adds the night to the issue open for it.
-  nightly:
-    name: Nightly issues
-    needs: [plan, documents, code, forma-tip]
-    if: ${{ !cancelled() && github.event_name == 'schedule' && contains(needs.*.result, 'failure') }}
-    runs-on: ubuntu-latest
-    permissions:
-      issues: write
-    steps:
-      - name: File each failure as an issue
-        uses: AlonSoft-net/Dev-Workflows/actions/nightly-issues@2d091dce8b3253c6362c3b778da231d72c4770bc # v1.0.0-preview.17
-        with:
-          results: ${{ toJSON(needs) }}
-          commit: ${{ needs.plan.outputs.commit }}

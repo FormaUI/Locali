@@ -1,8 +1,10 @@
 # Decisions
 
-The decisions that shape Locali, each with what was decided, why, and what was turned down, and the questions still
-open. A decision is Accepted until Locali carries it out and Implemented once it does. A change that would reverse a
-settled decision goes to the maintainer first.
+The decisions that shape Locali, and the questions still open. Each entry says what was decided, why, and what was
+turned down. An entry from D14 on also says who decided it and when, and carries the maintainer's review once there is
+one. A decision is Accepted until Locali carries it out and Implemented once it does. A decision that changes is
+superseded, never rewritten: its entry stays, marked Superseded and linked to the entry that replaces it, which says
+why the earlier one no longer holds. A change that would reverse a settled decision goes to the maintainer first.
 
 ## Settled
 
@@ -90,7 +92,7 @@ settled decision goes to the maintainer first.
 
 - **Decided:** Locali lints the sibling Forma alone, as its own check of the runtime it depends on. It never tracks a
   consumer's pin, asks a consumer to upgrade, or lints a consumer's code. It reaches a consumer only as
-  [Requests](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.17/docs/requests.md) sets out: to ask a
+  [Requests](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.27/docs/requests.md) sets out: to ask a
   known consumer how it uses what a change touches, to give it a candidate to test, and to answer its request with the
   release that carries it.
 - **Why:** a consumer decides when it takes a release, and tests a candidate in its own sessions.
@@ -122,7 +124,7 @@ settled decision goes to the maintainer first.
 
 - **Decided:** a release tag is `v` followed by the version, as `v1.0.0-preview.11`, Locali's first such tag. The
   tags up to `1.0.0-preview.10` are the bare version, and stay as they are.
-- **Why:** Dev Workflows' [releases](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.17/docs/releases.md)
+- **Why:** Dev-Workflows' [releases](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.27/docs/releases.md)
   name a tag so, and a release tag never moves.
 - **Turned down:** bare-version tags, the rule until `1.0.0-preview.10`, and renaming the bare tags.
 
@@ -132,7 +134,7 @@ settled decision goes to the maintainer first.
 
 - **Decided:** CI builds Locali and lints Forma at the Forma commit `forma-commit.txt` names, and a Locali commit of
   its own, `build: take Forma <commit>`, moves it, as a release is taken. Each scheduled run also builds `dev` against
-  the tip of Forma's `dev`, in a light job outside the gate, which files a nightly issue where it fails. On the
+  the tip of Forma's `dev`, in a light job outside the gate, whose failure the CI watcher reports. On the
   machine, the gates build against the sibling checkout as it stands. A release is built against a published Forma
   release instead, as [D12](#d12-one-reader-of-the-format-at-a-forma-release-locali-names) decides.
 - **Why:** a check fails only for a bug or a change. Built against Forma's tip, a change there failed Locali's checks

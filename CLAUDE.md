@@ -4,7 +4,7 @@ A standalone CLI localization linter. **.NET 11 · C# latest · console tool · 
 
 The linter reads locale files against Forma's localization schema, and reads every `IStringLocale` callsite in C#, Visual Basic and Razor against what the runtime will do with it. It was extracted from the Forma repository and lives beside it; Forma remains both the source of the runtime it mirrors and its primary lint target.
 
-Locali follows [Dev Workflows `v1.0.0-preview.17`](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.17/README.md), whose documents at that tag set its rules: versions, branches, commits, verification, records, releases, the package, and what a session does on its own. The README's *Dev Workflows* section states what the release leaves to Locali. This file holds only what is particular to Locali.
+Locali follows [Dev-Workflows `v1.0.0-preview.27`](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.27/README.md), whose documents at that tag set its rules: versions, branches, commits, verification, records, releases, the package, and what a session does on its own. The README's *Dev-Workflows* section states what the release leaves to Locali. This file holds only what is particular to Locali.
 
 @.claude/dev-workflows/rules.md
 
@@ -74,7 +74,7 @@ dotnet build Forma.Locali.slnx -p:GenerateDocumentationFile=true --no-incrementa
     Select-String CS1591
 ```
 
-- Do run a change's affected set as the README's *Dev Workflows* section states it.
+- Do run a change's affected set as the README's *Dev-Workflows* section states it.
 - Do run the `CS1591` sweep after adding or changing public API, and ignore the hits under `tests/`, which are test method names.
 - Do finish by running the tool itself over the sibling Forma repository when a change touches what a rule reports:
 

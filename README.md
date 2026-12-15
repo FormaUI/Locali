@@ -484,11 +484,11 @@ dotnet format Forma.Locali.slnx --verify-no-changes
 tool: its command line, its reporters, and the project loads only a run of the built tool can
 show. `build.ps1` runs the fast gate in two parts, each alone through `-Part`: `Documents` checks
 that every link and anchor the documents give resolves, and `Code` runs the build, both test
-projects and the format check. The documents' check is Dev Workflows', run from the machine's
+projects and the format check. The documents' check is Dev-Workflows', run from the machine's
 checkout of the release Locali follows. Each step says how long it took. `-Clean` removes every
 `bin`, `obj` and `artifacts` folder and `.sandbox/tmp` first so they start from nothing.
 `build.ps1 -Full` runs the full gate: the parts, then it packs the tool and verifies the package,
-as [Dev Workflows](#dev-workflows) sets out. `build.ps1 -Linux` runs the code part, and with
+as [Dev-Workflows](#dev-workflows) sets out. `build.ps1 -Linux` runs the code part, and with
 `-Full` the package steps, in a Linux container of the .NET SDK the sibling Forma's `global.json`
 pins, on a copy of both checkouts as their working trees hold them, so a failure only Linux shows
 is found on the machine. It needs Docker's engine running, builds the copy from nothing, and
@@ -508,9 +508,9 @@ clean, so anything a rule reports there is a false positive. It does not cover e
 callsite can take — nothing there passes a values collection whole — so those belong in unit
 tests.
 
-### Dev Workflows
+### Dev-Workflows
 
-Locali follows [Dev Workflows `v1.0.0-preview.17`](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.17/README.md),
+Locali follows [Dev-Workflows `v1.0.0-preview.27`](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.27/README.md),
 which sets out how it versions, branches, commits, verifies, records, releases and packages its
 work, and leaves Locali to state:
 
@@ -524,23 +524,26 @@ work, and leaves Locali to state:
   the tool, checks the package against its inventory, installs it from a local feed into a consumer
   of its own and runs it over a sample project. `ci.yml` runs the full gate on the occasions CI
   runs: a push to `candidate`, to an `integration/` branch or to a long-term line's `release/`
-  branch, each night `dev` moved, and a run dispatched with its reason. It checks the documents,
-  builds and tests the code on Linux and Windows with a lint of Forma at the commit Locali pins,
-  and packs and verifies the package on Linux; its `Gate` job gives the run's one status. An
-  outside contributor's pull request runs the fast gate. A nightly failure is filed as an issue
-  labeled `nightly`, or joins the one open for its job; a commit the nightly run failed on runs
-  once. A push to `candidate` keeps the verified package as the artifact `packages`.
+  branch, each night `dev` moved, and a run dispatched with its reason. Its checks are
+  `checks.yml`'s, which the nightly run takes from `dev`: they check the documents, build and test
+  the code on Linux and Windows with a lint of Forma at the commit Locali pins, and pack and verify
+  the package on Linux. `ci.yml`'s `Gate` job gives the run's one status. An outside
+  contributor's pull request runs the fast gate. The CI watcher reports a nightly run that failed,
+  and a commit the nightly run failed on runs once. A push to `candidate` or to a `release/` branch
+  keeps the verified package as the artifact `packages`, and the record of the commit the gate
+  checked, its version and its package files as the artifact `gate-record`.
 - **Forma's runtime** is built in CI at the commit [`forma-commit.txt`](forma-commit.txt) names,
   so a failure there is Locali's own. Each scheduled run, and each dispatched one, also builds
   `dev` against the tip of Forma's `dev`, runs the engine's tests and lints Forma there, in a job
   outside the gate, so a change of Forma's that Locali has to follow is found within a day and
-  filed as a nightly issue. Locali takes such a change in a commit of its own,
+  reported by the CI watcher. Locali takes such a change in a commit of its own,
   `build: take Forma <commit>`, which moves `forma-commit.txt` with what the change needs. On the
   machine, the gates build against the sibling checkout as it stands.
 - **A release is built against a Forma release**, which its line in
   [`forma-targets.json`](forma-targets.json) records. `./build.ps1 -Part Release` holds a release to
   it: the record's last line must name Locali's version, and `forma-commit.txt` the commit that
-  Forma's tag for the line's Forma version points to. `ci.yml` runs it on a push to `candidate`.
+  Forma's tag for the line's Forma version points to. `ci.yml` runs it on a push to `candidate` or
+  to a `release/` branch.
 - **A change's affected set** is the parts it reaches, run before it's pushed to `dev`, where CI
   runs nothing: a change to the documents alone runs `./build.ps1 -Part Documents`, a change to the
   source, the tests or the build runs `./build.ps1`, and a change to what the package holds or how
@@ -568,26 +571,31 @@ work, and leaves Locali to state:
   answers; the [roadmap](docs/roadmap.md), the work still to do, in order; and the
   [features status](docs/features-status.md), where each feature stands.
 
-A commit's message follows Dev Workflows' [commits](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.17/docs/commits.md).
+A commit's message follows Dev-Workflows' [commits](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.27/docs/commits.md).
 
 ### Releasing
 
-A release follows Dev Workflows'
-[releases](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.17/docs/releases.md):
+A release follows Dev-Workflows'
+[releases](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-preview.27/docs/releases.md):
 
-1. The version and the changelog entry's date are set on `dev`, `forma-commit.txt` moves to the
-   commit of the Forma release it targets, and [`forma-targets.json`](forma-targets.json) gains the
-   release's line, `{ "locali": "<version>", "forma": "<Forma's version>" }`. A later release of
-   Locali carries the line, and names the release to a project on that Forma release under
-   LOC0030. `./build.ps1 -Part Release` checks the two agree with Forma's tag.
-2. `candidate` fast-forwards to `dev`'s tip, so `ci.yml` runs the full gate on it.
-3. A pull request from `candidate` into `main` passes the promotion check, and `main`
-   fast-forwards to it.
-4. A release signer tags `main`:
+1. The version is set on `dev`, `forma-commit.txt` moves to the commit of the Forma release it
+   targets, and [`forma-targets.json`](forma-targets.json) gains the release's line,
+   `{ "locali": "<version>", "forma": "<Forma's version>" }`. A later release of Locali carries
+   the line, and names the release to a project on that Forma release under LOC0030.
+   `./build.ps1 -Part Release` checks the two agree with Forma's tag.
+2. Dev-Workflows' candidate command dates the changelog entry on `dev` and moves `candidate` to
+   `dev`'s tip, so `ci.yml` runs the full gate on it and records what it checked:
 
    ```powershell
-   git tag -s v1.0.0-preview.11 -m "Locali 1.0.0-preview.11"
-   git push origin v1.0.0-preview.11
+   pwsh -NoProfile -File ~/.dev-workflows/v1.0.0-preview.27/commands/New-Candidate.ps1 -Repository FormaUI/Locali -Version <version> -Path .
+   ```
+
+3. Locali's known consumers test the candidate.
+4. Dev-Workflows' release command releases the commit they tested: it holds the release to the
+   gate's record, signs the tag, and pushes `main` and the tag in one atomic push.
+
+   ```powershell
+   pwsh -NoProfile -File ~/.dev-workflows/v1.0.0-preview.27/commands/New-Release.ps1 -Repository FormaUI/Locali -Version <version> -Commit <the tested commit> -Path .
    ```
 
 The tag's push runs `release.yml`, which holds the tag to the release check, attaches the package
