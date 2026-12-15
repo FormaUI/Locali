@@ -71,12 +71,13 @@ public sealed class LintingService(
             diagnostics.Add(diagnostic);
         }
 
-        // A file is read through the format its project reads its extension through, or not at all where it reads none; the runtime's
+        // A file is read through a format its project reads it through, or not at all where the run reads it through none; the runtime's
         // config file, and a file no loaded project owns, are read through the tool's.
         ILocaleFormat? FormatOf(string file)
         {
             return IsLocaleConfig(file) ? _localeFormat
-                : found.ProjectsByFile.TryGetValue(Path.GetFullPath(file), out var owner) && formats.TryGetValue(owner, out var chosen) ? chosen.For(Path.GetExtension(file))?.Format
+                : found.ProjectsByFile.TryGetValue(Path.GetFullPath(file), out var owner) && formats.TryGetValue(owner, out var chosen)
+                    ? chosen.Reading(file).Select(format => format.Format).FirstOrDefault(format => format is not null)
                 : _localeFormat;
         }
 
@@ -143,6 +144,16 @@ public sealed class LintingService(
                 && LocalizationFileName.ReadInProject(file, project, _localeFormat.RuntimeFormat.Extension, RuntimeConfigFile.ReadLocalesDir(project)) is not null)
             {
                 _ = _lintingConfiguration.GetLocaleSources(file);
+            }
+        }
+
+        // The formats lines are asked about each project the run leaves unloaded as well, whose formats it can't tell, so a line
+        // written for another solution's project in the same folder is not mistaken for one choosing nothing.
+        foreach (var project in found.Projects.Concat(found.ProjectsByFile.Values).Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            if (!formats.ContainsKey(project))
+            {
+                _ = _lintingConfiguration.GetFormatSelections(project);
             }
         }
 
@@ -240,6 +251,10 @@ public sealed class LintingService(
     private static bool IsLocaleConfig(string file)
         => Path.GetFileName(file).Equals(LocaleConfig.FileName, StringComparison.OrdinalIgnoreCase);
 
+    // A pack with its files' names and the projects they localize, and none of their entries.
+    private static LocalePack WithoutEntries(LocalePack pack)
+        => new(pack.Project, [.. pack.Assemblies.Select(assembly => assembly with { Files = [] })], pack.FileNames, pack.IsEveryAssemblyKnown);
+
     private static string[] ReferencedProjects(List<(LoadedProject Project, SourceLintResult Sources)> linted, Func<LoadedProject, IReadOnlyList<string>> referencesOf)
         => [.. linted.SelectMany(entry => referencesOf(entry.Project)).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.Ordinal)];
 
@@ -289,28 +304,42 @@ public sealed class LintingService(
 
         var diagnostics = new List<(LintingDiagnostic Diagnostic, string? Project)>();
 
-        // A project resolving a format the run reads no file through may keep entries in files of it, so no rule reads the project's
-        // files together or says its types lack an entry; each file it reads still answers to the file rules.
-        bool IsReadWhole(string projectPath)
-        {
-            return !formats.TryGetValue(Path.GetFullPath(projectPath), out var chosen) || chosen.Formats.All(format => format.Format is not null);
-        }
-
-        // A project's locale files are those of an extension it reads through the tool's format, where it is read whole; the runtime's
-        // config file is read whatever the format.
-        IReadOnlyList<string> FilesOf(string projectPath)
+        // A project's locale files are those of an extension it resolves a format for, whether or not the run reads that format, since
+        // a rule over their names holds whatever the format; the runtime's config file is the project's whatever the format.
+        IReadOnlyList<string> LocaleFilesOf(string projectPath)
         {
             var files = target.LocalizationFilesOf(projectPath);
 
             return formats.TryGetValue(Path.GetFullPath(projectPath), out var chosen)
-                ? [.. files.Where(file => IsLocaleConfig(file) || (IsReadWhole(projectPath) && chosen.For(Path.GetExtension(file))?.Format == _localeFormat))]
+                ? [.. files.Where(file => IsLocaleConfig(file) || chosen.Reading(file).Count > 0)]
+                : files;
+        }
+
+        // The locale files the run reads through the tool's format, which is the one it reads a project's files whole through.
+        IReadOnlyList<string> FilesReadOf(string projectPath)
+        {
+            var files = LocaleFilesOf(projectPath);
+
+            return formats.TryGetValue(Path.GetFullPath(projectPath), out var chosen)
+                ? [.. files.Where(file => IsLocaleConfig(file) || chosen.Reading(file).Any(format => format.Format == _localeFormat))]
                 : files;
         }
 
         // The project rules wait for every project, since a locale pack's folders are resolved against the whole run and read for the projects they name.
         var projects = new LoadedProjects([.. linted.Select(entry => entry.Project)], target.IsSolution);
-        var packs = LocalePackFiles.ResolveAll(_localeFormat.RuntimeFormat, projects, FilesOf);
+        var resolvedPacks = LocalePackFiles.ResolveAll(_localeFormat.RuntimeFormat, projects, LocaleFilesOf);
         var builtAssemblies = BuiltAssemblies.ResolveAll(projects);
+
+        // A project resolving a format the run reads no file through may keep entries in files of it, and a pack doing so may keep the
+        // entries of each project it localizes, so no rule reads those projects' files together or says a type of theirs lacks an
+        // entry. Each file the run reads still answers to the file rules, and each name to the rules over names.
+        var partlyRead = projects.All
+            .Where(project => formats.TryGetValue(Path.GetFullPath(project.Path), out var chosen) && !chosen.IsEveryFormatRead)
+            .Select(project => Path.GetFullPath(project.Path))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        LocalePack[] partlyReadPacks = [.. resolvedPacks.Where(pack => partlyRead.Contains(Path.GetFullPath(pack.Project.Path)))];
+        partlyRead.UnionWith(partlyReadPacks.SelectMany(pack => pack.Assemblies).Select(assembly => assembly.Target).OfType<LoadedProject>().Select(project => Path.GetFullPath(project.Path)));
+        LocalePack[] packs = [.. resolvedPacks.Select(pack => partlyReadPacks.Contains(pack) ? WithoutEntries(pack) : pack)];
 
         // A lookup's locale is followed across the projects of the run, so its types wait for every project as well, with the hints
         // each project carries and those of each package the run's projects restored, found where they restored it.
@@ -333,7 +362,7 @@ public sealed class LintingService(
         }
 
         // A type's entries are read from its own assembly's project, so every project's files are resolved before any rule reads them.
-        var localizations = RunLocalizations.Resolve(_localeFormat.RuntimeFormat, [.. projects.All.Where(project => IsReadWhole(project.Path))], FilesOf, packs, builtAssemblies);
+        var localizations = RunLocalizations.Resolve(_localeFormat.RuntimeFormat, [.. projects.All.Where(project => !partlyRead.Contains(Path.GetFullPath(project.Path)))], FilesReadOf, packs, builtAssemblies);
 
         // A key passed through a parameter is checked at each call writing it, in the project holding the call, and is counted unchecked
         // where a call writes it otherwise.
@@ -361,7 +390,7 @@ public sealed class LintingService(
 
             var restsOnUnrecognized = partial.Contains(projectPath) && holding.Contains(projectPath);
             diagnostics.AddRange(_projects
-                .Lint(project, FilesOf(project.Path), callsites, packs, localizations, restsOnUnrecognized)
+                .Lint(project, LocaleFilesOf(project.Path), callsites, packs, localizations, restsOnUnrecognized)
                 .Select(diagnostic => (diagnostic, (string?)projectPath)));
         }
 

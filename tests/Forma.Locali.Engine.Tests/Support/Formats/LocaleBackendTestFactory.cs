@@ -43,4 +43,15 @@ public static class LocaleBackendTestFactory
     /// <param name="backends">The backends the project references.</param>
     public static Compilation Using(params MetadataReference[] backends)
         => CompilationTestFactory.Referencing("Scratch", backends, "namespace Scratch; public sealed class Widget;");
+
+    /// <summary>A compilation without Forma's JSON backend, so the project resolves only the backends it references beside it.</summary>
+    /// <param name="compilation">The compilation, referencing everything the test run loaded.</param>
+    public static Compilation WithoutJson(Compilation compilation)
+    {
+        ArgumentNullException.ThrowIfNull(compilation);
+
+        return compilation.RemoveReferences(compilation.References.Where(reference =>
+            reference is PortableExecutableReference { FilePath: { } path }
+            && Path.GetFileNameWithoutExtension(path).Equals("Forma.Framework.Localization.Json", StringComparison.Ordinal)));
+    }
 }

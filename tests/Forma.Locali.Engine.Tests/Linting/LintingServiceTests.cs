@@ -609,6 +609,131 @@ public sealed class LintingServiceTests
     }
 
     [Fact]
+    public async Task Should_leave_a_file_of_an_extension_its_project_resolves_no_format_for_unread()
+    {
+        // Arrange — the project's runtime reads only '.yaml' files, so a '.json' file is none of its locale files.
+        using var directory = new TempDirectory();
+        var project = directory.Write("Scratch.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        directory.Write(Path.Combine("Components", ".locales", "he.json"), LocalizationFileFakeData.Unreadable);
+        var compilation = LocaleBackendTestFactory.WithoutJson(CompilationTestFactory.Referencing("Scratch", [YamlBackend()], "namespace Scratch.Components; public sealed class Widget;"));
+        var loader = new StubProjectLoader(new LoadedProject(project, compilation, false, false));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Empty(result.Diagnostics);
+    }
+
+    [Fact]
+    public async Task Should_hold_the_files_of_a_project_resolving_a_format_the_run_reads_no_file_through_to_their_locale_sources_line()
+    {
+        // Arrange — where a file comes from is told by its name, whatever format reads it.
+        using var directory = new TempDirectory();
+        directory.Write(".locali.json", """{ "localeSources": { "**": ["embedded"] } }""");
+        var project = directory.Write("Scratch.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var file = directory.Write(Path.Combine("Components", ".locales", "he.json"), LocalizationFileFakeData.Valid);
+        var resourceNames = new Dictionary<string, string> { [Path.GetFullPath(file)] = "Scratch/Components/.locales/he.json" };
+        var compilation = CompilationTestFactory.Referencing("Scratch", [YamlBackend()], "namespace Scratch.Components; public sealed class Widget;");
+        var loader = new StubProjectLoader(new LoadedProject(project, compilation, false, false, EmbeddedResourceNames: resourceNames));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Empty(result.Diagnostics);
+    }
+
+    [Fact]
+    public async Task Should_leave_a_key_of_a_type_a_pack_resolving_a_format_the_run_reads_no_file_through_localizes_alone()
+    {
+        // Arrange — the pack's file answers the key the library's own file leaves out, and the pack may keep entries the run can't read.
+        using var directory = new TempDirectory();
+        var widgetsProject = directory.Write(Path.Combine("Widgets", "Contoso.Widgets.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        directory.Write(Path.Combine("Widgets", ".locales", "Widget.he.json"), LocalizationFileFakeData.ForCulture("he", "Hello", "שלום"));
+        var source = directory.Write(Path.Combine("Widgets", "Widget.cs"), """
+            using Forma.Framework.Localization;
+
+            namespace Contoso.Widgets;
+
+            public sealed class Widget
+            {
+                private IStringLocale<Widget> L { get; } = default!;
+
+                public void Show() => _ = (L["Hello"], L["Bye"]);
+            }
+            """);
+        var pack = directory.Write(Path.Combine("Packs", "Contoso.Widgets.Locales.Hebrew.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var packFile = directory.Write(Path.Combine("Packs", "Contoso.Widgets", "he.json"), LocalizationFileFakeData.WithSection("he", "Widget", "Bye", "להתראות"));
+        var resourceNames = new Dictionary<string, string> { [Path.GetFullPath(packFile)] = "Contoso.Widgets/he.json" };
+        var loader = new StubProjectLoader(
+            new LoadedProject(pack, CompilationTestFactory.Referencing("Contoso.Widgets.Locales.Hebrew", [YamlBackend()]), false, false, EmbeddedResourceNames: resourceNames, IsLocalePack: true),
+            new LoadedProject(widgetsProject, CompilationTestFactory.ReferencedFiles("Contoso.Widgets", source), false, false));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.DoesNotContain(result.Diagnostics, diagnostic => diagnostic.Code == LintingCodes.MissingLocalization);
+    }
+
+    [Fact]
+    public async Task Should_report_a_format_choice_naming_no_format_the_project_resolves()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var config = directory.Write(".locali.json", """{ "formats": { "**": { ".json": "Vendor.Formats.CustomJsonFormat" } } }""");
+        var project = directory.Write("Scratch.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        directory.Write("Widget.cs", "namespace Scratch; public sealed class Widget;");
+        var loader = new StubProjectLoader(new LoadedProject(project, LocaleBackendTestFactory.Using(), false, false));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, projectLoader: loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        var diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Multiple(
+            () => Assert.Equal(LintingCodes.UnresolvedFormatSelection, diagnostic.Code),
+            () => Assert.Equal(config, diagnostic.Path));
+    }
+
+    [Fact]
+    public async Task Should_report_a_format_choice_matching_no_project_of_the_run()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        directory.Write(".locali.json", """{ "formats": { "Website/**": { ".json": "Vendor.Formats.CustomJsonFormat" } } }""");
+        var project = directory.Write("Scratch.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var loader = new StubProjectLoader(new LoadedProject(project, LocaleBackendTestFactory.Using(), false, false));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal([LintingCodes.StaleConfigurationEntry], result.Diagnostics.Codes());
+    }
+
+    [Fact]
+    public async Task Should_leave_a_format_choice_for_a_project_another_solution_in_the_folder_builds_unreported()
+    {
+        // Arrange — two solutions share a folder and its configuration, and this one does not list the project the line is written for.
+        using var directory = new TempDirectory();
+        directory.Write(".locali.json", """{ "formats": { "Website/**": { ".json": "Vendor.Formats.CustomJsonFormat" } } }""");
+        var solution = directory.Write("Mobile.slnx", "<Solution />");
+        var project = directory.Write(Path.Combine("Mobile", "Mobile.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        directory.Write(Path.Combine("Mobile", "App.cs"), "class App;");
+        directory.Write(Path.Combine("Website", "Website.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        directory.Write(Path.Combine("Website", ".locales", LocalizationFileFakeData.HebrewName), LocalizationFileFakeData.Valid);
+        var loader = new StubProjectLoader(new LoadedProject(project, CompilationTestFactory.Building("Mobile"), false, false));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(solution, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Empty(result.Diagnostics);
+    }
+
+    [Fact]
     public async Task Should_report_a_pack_file_whose_name_starts_with_no_assembly_of_the_solution()
     {
         // Arrange — the solution lists every project, so a name starting with none of them and nothing they reference names an assembly built nowhere.

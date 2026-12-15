@@ -42,27 +42,32 @@ LOC0030, which is about the version itself.
 
 ## Each project's formats
 
-A project's locale files are read through the formats its build resolves, the parsers its
-application reads them with. A backend declares its format through the localization core's
-`LocaleFileFormat` attribute, which names the format's type and the extension of its files, and
-a project resolves each format an assembly it references declares, directly, through a package or
-through another project. Forma's JSON backend, `Forma.Framework.Localization.Json`, declares the
-format for `.json`.
+A project's locale files are read through the formats its build resolves. A backend declares its
+format through the localization core's `LocaleFileFormat` attribute, which names the format's
+type and the extension of its files, and a project resolves each format an assembly it references
+declares, directly, through a package or through another project. Forma's JSON backend,
+`Forma.Framework.Localization.Json`, declares the format for `.json`.
 
 - A project resolving no format, as a library referencing only the core does, is read through
-  Forma's JSON, the format the tool carries, as the application hosting it reads it. So is a file
-  no project of the run owns.
+  Forma's JSON, the format the tool carries. So is a file no project of the run owns.
 - Forma's JSON is told by its implementation, its type and its assembly, rather than by its
   extension, and is read through the tool's own copy. Another format for `.json` files is
   another format.
-- A file whose extension the project resolves no format for is not one of its locale files.
+- A file is read through each format whose extension its name ends with, as the runtime reads
+  it, so `he.loc.json` is read by a format for `.loc.json` and one for `.json` alike. A file
+  whose name ends with no such extension is not one of the project's locale files.
 - A project resolving two formats for one extension is LOC0032 until the `formats` entry of
   `.locali.json` chooses one of them, and the run reads none of its files of that extension.
 - The run loads no format the tool doesn't carry, and reads none of the files of its extension.
+- A project loaded without its restore output resolves none of its packages' formats. Where its
+  `formats` choice names a format the run can't see, the run reads none of its files of that
+  extension.
 
 A project resolving a format the run reads no file through may keep any of its entries in those
-files. Each of its other files still answers to the file rules, but no rule reads the project's
-files together, and no rule holds a lookup to its types' entries.
+files, and a locale pack doing so may keep the entries of each project it localizes. Each file
+the run reads still answers to the file rules, and each file's name to the rules over names, such
+as LOC0025. No rule reads those projects' files together, and no rule holds their lookups, or a
+lookup of one of their types, to a type's entries.
 
 ## Linting configuration (LOC0020–LOC0099)
 
@@ -235,7 +240,9 @@ a project that another solution in the same folder builds counts as applied in e
 run. A `localeSources` line counts as applied for every locale file it is the last match for,
 whether or not the file's source could be told, and whether or not the run loads the project
 the file belongs to, so one written for a project that another solution in the same folder
-builds counts as applied in either solution's run as well.
+builds counts as applied in either solution's run as well. A `formats` line counts as applied for
+every project it is the last match for whose formats the run can't tell: one the run leaves
+unloaded, or loads without its restore output.
 
 ### LOC0022 — The runtime's config file is wrong or misplaced
 
@@ -473,7 +480,9 @@ leaves its files unread under LOC0032.
 where two assemblies declare its type.
 
 **Silent where.** The project resolves no format for the extension, which leaves the line to
-LOC0021 where no project of the run does.
+LOC0021 where no project of the run does. The project was loaded without its restore output and
+the choice names no format the run sees, since it may name one of a package the run didn't
+restore; the run then reads none of the project's files of that extension.
 
 ## Locale files (LOC0100–LOC0199)
 
@@ -489,7 +498,7 @@ repeating it is that culture again rather than part of the name. A locale file o
 `$localization` entries at the top level, the runtime reads the last, so the rules on the
 metadata check that one, and LOC0111 reports the repeat.
 
-A locale file is read through its project's format, the parser the application reads it with, as
+A locale file is read through its project's format, as
 [Each project's formats](#each-projects-formats) sets out, under the culture its name gives it.
 What the runtime refuses a file for is what its format finds, so a rule that reports a refusal
 reports exactly the format's finding, where the format places it: LOC0100, LOC0101, LOC0103,

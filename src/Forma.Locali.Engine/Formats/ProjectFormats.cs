@@ -13,12 +13,18 @@ public sealed class ProjectFormats(IReadOnlyList<ProjectFormat> formats, IReadOn
     /// <summary>What choosing the formats found wrong.</summary>
     public IReadOnlyList<LintingDiagnostic> Diagnostics { get; } = diagnostics ?? throw new ArgumentNullException(nameof(diagnostics));
 
-    /// <summary>The format the project reads a file of an extension through, or null where the extension is none of the project's, so such a file is no locale file to it.</summary>
-    /// <param name="extension">The extension, with its leading dot.</param>
-    public ProjectFormat? For(string extension)
-    {
-        ArgumentNullException.ThrowIfNull(extension);
+    /// <summary>Whether the run reads the files of every format the project resolves, so no entry of the project's sits in a file it leaves unread.</summary>
+    public bool IsEveryFormatRead
+        => Formats.All(format => format.Format is not null);
 
-        return Formats.FirstOrDefault(format => format.Extension.Equals(extension, StringComparison.OrdinalIgnoreCase));
+    /// <summary>The formats the project reads a file through, each whose extension ends the file's name, none where the file is no locale file to it.</summary>
+    /// <param name="path">The file.</param>
+    public IReadOnlyList<ProjectFormat> Reading(string path)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+
+        var fileName = Path.GetFileName(path);
+
+        return [.. Formats.Where(format => fileName.EndsWith(format.Extension, StringComparison.OrdinalIgnoreCase))];
     }
 }

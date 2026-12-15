@@ -6,7 +6,7 @@ public enum ProjectFormatStatus
     /// <summary>The run reads the files through the format.</summary>
     Available,
 
-    /// <summary>The project resolves two formats for the extension and its configuration chooses neither.</summary>
+    /// <summary>The run can't tell which format the project reads the extension through: it resolves two and its configuration chooses neither, or its configuration chooses one of a package the run didn't restore.</summary>
     Ambiguous,
 
     /// <summary>The format is one the tool doesn't carry, which the run doesn't load.</summary>

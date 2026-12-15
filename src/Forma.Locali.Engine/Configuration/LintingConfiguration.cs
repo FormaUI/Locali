@@ -145,6 +145,32 @@ public sealed class LintingConfiguration : ILintingConfiguration
             return null;
         }
 
+        return Select(tracked, config, winner);
+    }
+
+    /// <inheritdoc />
+    public IReadOnlyList<LocaleFormatSelection> GetFormatSelections(string project)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(project);
+
+        if (_file.Value is not { File: { } config } tracked)
+        {
+            return [];
+        }
+
+        var relative = Relative(tracked, project);
+
+        return
+        [
+            .. config.Formats
+                .Where(entry => GlobPattern.Matches(entry.Glob, relative))
+                .GroupBy(entry => entry.Extension, StringComparer.OrdinalIgnoreCase)
+                .Select(extension => Select(tracked, config, extension.Last())),
+        ];
+    }
+
+    private static LocaleFormatSelection Select(TrackedFile tracked, LinterConfigFile config, ConfigFormatSelection winner)
+    {
         tracked.UsedFormats.TryAdd(winner.NameOffset, true);
         var (line, column) = config.Map.Locate(winner.NameOffset);
 

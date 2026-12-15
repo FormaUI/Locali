@@ -87,9 +87,9 @@ each pack as a source of its own, and LOC0024 reports a file whose name starts w
 the solution builds or references. `Forma.Framework.Localization`'s README walks the whole
 layout; this document covers the linter.
 
-A file is read through the format its project's build resolves for its extension, the parser the
-application reads it with. A backend declares its format through the core's `LocaleFileFormat`
-attribute, and a project resolves each format an assembly it references declares. Forma's JSON is
+A file is read through the format its project's build resolves for its extension. A backend
+declares its format through the core's `LocaleFileFormat` attribute, and a project resolves each
+format an assembly it references declares. Forma's JSON is
 the format the tool carries, told by its implementation rather than its extension; it reads a
 project that resolves no format, as a library referencing only the core, and a file no project
 owns. A project resolving two formats for one extension is

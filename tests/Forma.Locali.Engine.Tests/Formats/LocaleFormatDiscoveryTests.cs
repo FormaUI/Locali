@@ -1,5 +1,7 @@
 namespace Forma.Locali.Tests.Formats;
 
+using Microsoft.CodeAnalysis;
+
 public sealed class LocaleFormatDiscoveryTests
 {
     [Fact]
@@ -67,6 +69,57 @@ public sealed class LocaleFormatDiscoveryTests
 
         // Assert
         Assert.Contains(declarations, declaration => declaration.Identity.TypeName == "Contoso.Formats.Outer+LocFormat");
+    }
+
+    [Fact]
+    public void Should_find_the_format_a_referenced_projects_compilation_declares_where_it_stands_in_for_the_assembly()
+    {
+        // Arrange — a tree never built hands a project the compilation of the project it references, with no file behind it.
+        var backend = CompilationTestFactory.Referencing(
+            "Contoso.Localization.Loc",
+            [],
+            """
+            [assembly: Forma.Framework.Localization.Files.LocaleFileFormat(typeof(Contoso.Localization.Loc.LocFormat), ".loc")]
+
+            namespace Contoso.Localization.Loc
+            {
+                public sealed class LocFormat;
+            }
+            """);
+
+        // Act
+        var declarations = LocaleFormatDiscovery.Discover(LocaleBackendTestFactory.Using(backend.ToMetadataReference()));
+
+        // Assert
+        var declaration = Assert.Single(declarations, declaration => declaration.Extension == ".loc");
+        Assert.Null(declaration.ReferencePath);
+    }
+
+    [Fact]
+    public void Should_leave_out_an_attribute_another_assembly_declares_under_the_cores_name()
+    {
+        // Arrange — the attribute is the core's own type, and an assembly declaring one of the same name declares no format.
+        var backend = CompilationTestFactory.MetadataOf(CompilationTestFactory.Unreferenced(
+            """
+            [assembly: Forma.Framework.Localization.Files.LocaleFileFormat(typeof(Contoso.LocFormat), ".loc")]
+
+            namespace Forma.Framework.Localization.Files
+            {
+                [System.AttributeUsage(System.AttributeTargets.Assembly)]
+                public sealed class LocaleFileFormatAttribute(System.Type formatType, string extension) : System.Attribute;
+            }
+
+            namespace Contoso
+            {
+                public sealed class LocFormat;
+            }
+            """).AddReferences(MetadataReference.CreateFromFile(typeof(object).Assembly.Location)).WithAssemblyName("Contoso.Imposter"));
+
+        // Act
+        var declarations = LocaleFormatDiscovery.Discover(LocaleBackendTestFactory.Using(backend));
+
+        // Assert
+        Assert.DoesNotContain(declarations, declaration => declaration.Extension == ".loc");
     }
 
     [Fact]

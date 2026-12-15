@@ -133,7 +133,7 @@ public sealed class LocaleFormatsTests
 
         // Assert
         Assert.Multiple(
-            () => Assert.Equal(new LocaleFormatIdentity("Vendor.Formats.LocFormat", "Vendor.Loc.Two"), formats.For(".loc")?.Identity),
+            () => Assert.Equal(new LocaleFormatIdentity("Vendor.Formats.LocFormat", "Vendor.Loc.Two"), formats.Reading("he.loc").SingleOrDefault()?.Identity),
             () => Assert.Empty(formats.Diagnostics));
     }
 
@@ -153,7 +153,7 @@ public sealed class LocaleFormatsTests
         // Assert
         Assert.Multiple(
             () => Assert.Equal([LintingCodes.UnresolvedFormatSelection, LintingCodes.AmbiguousLocaleFormat], formats.Diagnostics.Codes()),
-            () => Assert.Equal(ProjectFormatStatus.Ambiguous, formats.For(".loc")?.Status));
+            () => Assert.Equal(ProjectFormatStatus.Ambiguous, formats.Reading("he.loc").SingleOrDefault()?.Status));
     }
 
     [Fact]
@@ -185,7 +185,7 @@ public sealed class LocaleFormatsTests
         var formats = Choose(directory, LocaleBackendTestFactory.Using());
 
         // Assert
-        Assert.Same(LocaleFormatTestFactory.Json, formats.For(".json")?.Format);
+        Assert.Same(LocaleFormatTestFactory.Json, formats.Reading("he.json").SingleOrDefault()?.Format);
     }
 
     [Fact]
@@ -202,7 +202,7 @@ public sealed class LocaleFormatsTests
         // Assert
         Assert.Multiple(
             () => Assert.Empty(formats.Diagnostics),
-            () => Assert.Null(formats.For(".yaml")),
+            () => Assert.Null(formats.Reading("he.yaml").SingleOrDefault()),
             () => Assert.Equal([LintingCodes.StaleConfigurationEntry], configuration.GetDiagnostics().Codes()));
     }
 
@@ -217,10 +217,62 @@ public sealed class LocaleFormatsTests
 
         // Assert
         Assert.Multiple(
-            () => Assert.True(formats.For(".json")?.IsBuiltIn),
-            () => Assert.Equal(ProjectFormatStatus.NotCarried, formats.For(".YAML")?.Status),
-            () => Assert.Null(formats.For(".po")),
+            () => Assert.True(formats.Reading("he.json").SingleOrDefault()?.IsBuiltIn),
+            () => Assert.Equal(ProjectFormatStatus.NotCarried, formats.Reading("he.YAML").SingleOrDefault()?.Status),
+            () => Assert.Null(formats.Reading("he.po").SingleOrDefault()),
             () => Assert.Empty(formats.Diagnostics));
+    }
+
+    [Fact]
+    public void Should_read_a_file_through_every_format_whose_extension_ends_its_name()
+    {
+        // Arrange — the runtime reads a file through each format whose extension its name ends with, so neither choice is a conflict.
+        using var directory = new TempDirectory();
+
+        // Act
+        var formats = Choose(directory, LocaleBackendTestFactory.Using(LocaleBackendTestFactory.Declaring("Vendor.Loc", "Vendor.Loc.LocJsonFormat", ".loc.json")));
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal([".json", ".loc.json"], formats.Reading("he.loc.json").Select(format => format.Extension)),
+            () => Assert.Equal([".json"], formats.Reading("he.json").Select(format => format.Extension)),
+            () => Assert.False(formats.IsEveryFormatRead),
+            () => Assert.Empty(formats.Diagnostics));
+    }
+
+    [Fact]
+    public void Should_leave_a_choice_naming_a_format_unseen_in_a_project_loaded_without_its_restore_output_unreported()
+    {
+        // Arrange — the choice may name the format of a package the run didn't restore.
+        using var directory = new TempDirectory();
+        directory.Write(".locali.json", """{ "formats": { "**": { ".json": "Vendor.Formats.PackageJsonFormat" } } }""");
+        var configuration = new LintingConfiguration(directory.Root);
+        var project = Project(directory, LocaleBackendTestFactory.Using()) with { IsRestored = false };
+
+        // Act
+        var formats = new LocaleFormats(LocaleFormatTestFactory.Json, configuration).Choose(project);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Empty(formats.Diagnostics),
+            () => Assert.Equal(ProjectFormatStatus.Ambiguous, formats.Reading("he.json").SingleOrDefault()?.Status),
+            () => Assert.Empty(configuration.GetDiagnostics()));
+    }
+
+    [Fact]
+    public void Should_count_a_choice_written_for_a_project_loaded_without_its_restore_output_as_applied()
+    {
+        // Arrange — the project's packages may resolve the extension the line chooses for.
+        using var directory = new TempDirectory();
+        directory.Write(".locali.json", """{ "formats": { "**": { ".yaml": "Vendor.Yaml.YamlFormat" } } }""");
+        var configuration = new LintingConfiguration(directory.Root);
+        var project = Project(directory, CompilationTestFactory.Building("Contoso.App")) with { IsRestored = false };
+
+        // Act
+        _ = new LocaleFormats(LocaleFormatTestFactory.Json, configuration).Choose(project);
+
+        // Assert
+        Assert.Empty(configuration.GetDiagnostics());
     }
 
     private static MetadataReference CustomJsonBackend()
