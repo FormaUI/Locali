@@ -7,7 +7,23 @@ what was needed, never which consumer asked.
 ## Filed with other projects
 
 Each request Locali files keeps its number here until Locali takes the release that answers it, in the commit that
-names that release. The next is L2.
+names that release. The next is L3.
+
+### L2. A backend's locale files reach the application through the build
+
+*Filed with Forma on December 16, 2026*
+
+- **Needed:** a backend other than JSON can declare its format through `LocaleFileFormat`, but Forma's build embeds
+  only the JSON files carrying `$localization`, which `PrepareLocaleResources` finds by their text. A backend's files
+  reach no application through the build, so a backend can be read but not shipped. Forma's contract defines who
+  finds a backend's locale files in a build, who embeds them and names each resource as the runtime reads it, and
+  how a locale pack carries them: the backend's own targets, or a mechanism of the core's build a backend joins.
+- **Why:** [D14](decisions.md#d14-each-file-read-through-the-formats-of-the-build-that-reads-it) proves a backend
+  end to end, an application built with it reading an entry through the runtime as Locali reads it, and a backend is
+  complete only once its files ship.
+- **Meanwhile:** Locali reads the files a project's build embeds, so it reads a backend's files however they're
+  embedded. Its test backend's application embeds its files itself, under the names the runtime reads.
+- **Done when:** a Forma release defines the contract, and Locali's test backend ships its files through it.
 
 ## Answered for other projects
 

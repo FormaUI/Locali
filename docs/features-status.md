@@ -15,7 +15,7 @@ each CI run.
 | Feature | Stated in | State | Work that remains |
 | --- | --- | --- | --- |
 | Configuration rules, LOC0020 to LOC0099 | [Linting rules](linting-rules.md#linting-configuration-loc0020loc0099) | Implemented | None |
-| Locale file rules, LOC0100 to LOC0199 | [Linting rules](linting-rules.md#locale-files-loc0100loc0199) | Implemented | Loading each project's backend, as [below](#one-reader-of-the-format) |
+| Locale file rules, LOC0100 to LOC0199 | [Linting rules](linting-rules.md#locale-files-loc0100loc0199) | Implemented for Forma's JSON | Each project's formats, as [below](#each-projects-formats) |
 | Callsite rules, LOC0200 to LOC0299 | [Linting rules](linting-rules.md#callsites-loc0200loc0299) | Implemented for C#, Visual Basic and Razor | F#, as [below](#f-callsites) |
 | Following a lookup to the type it reads | [How Callsites Are Found](../README.md#how-callsites-are-found) | Implemented | None |
 | Hints, in `.locali.json` and a library's `.locali-hints.json` | [How Callsites Are Found](../README.md#how-callsites-are-found) | Implemented | None |
@@ -25,15 +25,25 @@ each CI run.
 
 ## Work that remains
 
-### One reader of the format
+### Each project's formats
 
 Locali inspects a locale file for its file rules through the runtime's own format, and reports what the format finds
 under the rule that names it. The project rules read each file through the runtime's read of the same parser. Its
 engine references Forma's localization core alone, and the tool carries the runtime's JSON backend, which reads every
-project's files. [D12](decisions.md#d12-one-reader-of-the-format-at-a-forma-release-locali-names) decided that a run
-loads each project's backend. A release is held to the Forma release it records, and a run lists each project's
-runtime. A version difference is a notice rather than an error, and a finding that rests on what Locali's runtime
-doesn't define, in a project on another version, is inconclusive. The [roadmap](roadmap.md) orders the rest.
+project's files. A release is held to the Forma release it records, and a run lists each project's runtime. A version
+difference is a notice rather than an error, and a finding that rests on what Locali's runtime doesn't define, in a
+project on another version, is inconclusive.
+
+[D14](decisions.md#d14-each-file-read-through-the-formats-of-the-build-that-reads-it) decided that a run reads each
+file through the formats of the build that reads it. Its steps, in order:
+
+1. **Choosing each project's formats:** discovery from metadata, Forma's JSON told by its identity, each
+   application's reading of its libraries and packs, the `formats` selection, LOC0032 and LOC0034.
+2. **Loading a backend the tool doesn't carry:** its load context, its compatibility, LOC0031 and LOC0033.
+3. **What an unread format leaves:** inconclusive findings, `unavailableFormat`, the unavailable-format notice, and
+   the JSON report's formats.
+4. **A test backend, end to end.** Its application embeds its own files until Forma answers
+   [L2](requests.md#l2-a-backends-locale-files-reach-the-application-through-the-build).
 
 ### F# callsites
 

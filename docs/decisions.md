@@ -143,7 +143,8 @@ why the earlier one no longer holds. A change that would reverse a settled decis
 
 ### D12. One reader of the format, at a Forma release Locali names
 
-*Accepted*
+*Implemented. Its project's backend superseded on December 16, 2026 by
+[D14](#d14-each-file-read-through-the-formats-of-the-build-that-reads-it).*
 
 - **Decided:** Forma reads the format, and Locali lints what it reads.
   - **One parser.** `Forma.Framework.Localization` adds `ILocaleFileInspector` beside an unchanged
@@ -157,11 +158,12 @@ why the earlier one no longer holds. A change that would reverse a settled decis
     as the runtime refusing the file. Every rule reads a file through that one parser, the file rules through the
     inspector and the project rules through the runtime's read, and its own JSON reader goes. Until then, that reader
     holds to what the runtime refuses.
-  - **The project's backend.** The engine references `Forma.Framework.Localization` alone, and the tool carries
-    JSON as the built-in format, for a file no project owns. A backend declares its formats with an assembly
-    attribute the core defines, which Locali reads from metadata without running code. Locali loads the backend each
-    project resolves, and reports one that's missing, ambiguous, incompatible or fails to load, never reading JSON in
-    its place.
+  - **The project's backend,** superseded by
+    [D14](#d14-each-file-read-through-the-formats-of-the-build-that-reads-it). The engine references
+    `Forma.Framework.Localization` alone, and the tool carries JSON as the built-in format, for a file no project
+    owns. A backend declares its formats with an assembly attribute the core defines, which Locali reads from
+    metadata without running code. Locali loads the backend each project resolves, and reports one that's missing,
+    ambiguous, incompatible or fails to load, never reading JSON in its place.
   - **Matching versions.** A Locali release is built against a published Forma release and records which, from its
     build's inputs; several Locali releases can target one. Between releases, CI keeps D11's pinned commit. Locali
     reads the version of the localization core each project resolves, from its package, its project or its assembly,
@@ -194,7 +196,8 @@ why the earlier one no longer holds. A change that would reverse a settled decis
 
 ### D13. Only a diagnostic fails a run
 
-*Implemented*
+*Implemented. [D14](#d14-each-file-read-through-the-formats-of-the-build-that-reads-it) adds a fifth notice, an
+unavailable format.*
 
 - **Decided:** a diagnostic, an error or a warning, says that something is known to be wrong, and only a diagnostic
   fails a run, at the severity `--severity` selects. Everything else a run says is a notice, which never fails it:
@@ -217,6 +220,95 @@ why the earlier one no longer holds. A change that would reverse a settled decis
   rule's finding.
 - **Turned down:** switches that hide or allow inconclusive findings and obsolete notices, since neither fails a run;
   an obsolete notice as a warning, or under a code; the console listing every inconclusive finding by default.
+
+### D14. Each file read through the formats of the build that reads it
+
+*Accepted. December 16, 2026. Decided by the maintainer, who approved, with the refinements below, the design Locali's
+session proposed on December 15, and overturned its proposal to leave a format selection out. Supersedes the project's
+backend of [D12](#d12-one-reader-of-the-format-at-a-forma-release-locali-names).*
+
+- **Decided:** a run reads each locale file through the format its runtime reads it with, found from what each
+  project's build resolves, without running code to find it.
+  - **Discovery.** A backend declares each format it ships with the core's assembly attribute `LocaleFileFormat`,
+    naming the format's type and its files' extension. A run reads it from metadata, in each assembly a project's
+    compilation references that references the core. One implementation reached through several references is one
+    format. Discovering the formats, choosing the one a file needs, finding whether any file needs it, checking its
+    compatibility and loading it are separate steps, and a format is loaded only where a file needs it.
+  - **A project's own reading.** A project reads its files through the formats its build resolves, one for each
+    extension, and a file of an extension none of them reads is no locale file to it, as to its runtime. A project
+    that resolves none, and a file no project owns, are read through the tool's built-in format for their extension,
+    Forma's JSON for `.json`.
+  - **An application's reading.** An application's runtime reads every library and locale pack it references through
+    the application's formats. So each application of the run that references a library, test projects aside, reads
+    the library's files and lookups again wherever its formats differ from the library's own, and a finding that holds
+    in only some readings names the applications it holds in. Readings that are the same are read once.
+  - **Identity.** The extension says which files a format reads, and the implementation says which parser reads them.
+    Forma's JSON backend, `JsonLocaleFileFormat` in `Forma.Framework.Localization.Json`, is read through the tool's
+    own copy wherever a project resolves it, and a project on another version of it is a project on another version
+    of the runtime, as D12's matching versions sets out. Any other implementation is itself, one reading `.json` among
+    them.
+  - **Choosing.** Two implementations a project resolves for one extension are LOC0032, an error, unless the
+    `formats` entry of `.locali.json` chooses one. The entry pairs a glob matching projects with a format for each
+    extension, the last line matching a project speaking for it, as `localeSources` does. A selection names one of the
+    implementations the project resolves, by its type's full name, and its assembly's name where two assemblies
+    declare one; it never names a path or reaches anything the project doesn't resolve. No configuration is needed
+    where discovery leaves no choice. A selection naming no format the project resolves is LOC0034, an error, and a
+    line that is the last match for no project resolving its extension is LOC0021.
+  - **Loading.** A backend the tool doesn't carry loads from the runtime assembly the project's build copies, into a
+    load context of its own. The context binds the core, and `Forma.Framework.Culture` beneath it, to Locali's own;
+    the shared framework to the framework's; and every other dependency to the project's runtime assets alone, never
+    to Locali's. Projects whose backend and dependencies resolve to the same files share one context, which lasts
+    the run. Reading through such a backend runs its code in Locali's process: the load context separates
+    dependencies, and it isn't a sandbox.
+  - **Compatibility.** Where the project's core is the version Locali targets, its backend loads. Where it's another
+    version, the backend isn't run, as D12 turned down, and its files go unread. Where the version can't be read, as
+    for a core built from source, the backend loads, and the report marks it unverified.
+  - **What a run reports,** at the project:
+    - LOC0031, an error: a format the project resolves whose runtime assembly isn't on disk. A project that wasn't
+      restored is LOC0216 alone, since its formats can't be known.
+    - LOC0033, an error: a format that can't be used, saying how. Its type is abstract, an open generic, not public,
+      without a public parameterless constructor, or doesn't implement `ILocaleFileFormat` and `ILocaleFileInspector`;
+      its extension isn't one a file name can end in, or isn't the format's own `Extension`; its assembly or a
+      dependency won't load; or creating it throws. Where the project's core version can't be read, a failure that
+      only running the backend shows is a notice instead, since it may be the version difference Locali can't see.
+    - An unavailable format, one whose files a run left unread without a diagnostic, is a notice, the fifth kind
+      [D13](#d13-only-a-diagnostic-fails-a-run) knows.
+  - **What an unread format leaves.** A format a run can't use leaves its files unread and nothing else. The other
+    formats' files, and every finding that doesn't rest on the unread files, are checked as before. A finding that an
+    entry or a type's localization is missing is inconclusive where an unread file could supply it: one of the
+    localization the type is read from, in a culture the lookup reads. A lookup such a file could answer is short of
+    fully checked, for `unavailableFormat`. The console counts the unavailable formats and unread files, `--verbose`
+    lists each project, file and reason, and the JSON report names each project's formats whatever the verbosity: the
+    extension, type and assembly, the version the project resolves and the one Locali ran, whether it's built in, how
+    it was selected, its status, and the files read and unread.
+  - **The build's part.** Locali reads the files a project's build embeds or copies, so a format's files reach Locali
+    as its build delivers them. Forma's build embeds only JSON files carrying `$localization`, so how a backend's files
+    are found, embedded, named and carried in a locale pack is Forma's contract to define, which
+    [L2](requests.md#l2-a-backends-locale-files-reach-the-application-through-the-build) asks for.
+  - **Proof.** A test backend of Locali's own, referencing the core alone, with an extension other than `.json`, is
+    proved end to end. An application built with it reads an entry through the runtime, a run reads the same entry,
+    removing the entry is LOC0207, and restoring it ends LOC0207. The tests also cover each way a backend is reached,
+    each way it fails, and analysis through it.
+- **Why:**
+  - A library's files are read by the backend of the application hosting it, so Forma's libraries reference the core
+    alone. The built-in format keeps a library with no backend lintable on its own, and each application's reading
+    reads it as that application's runtime does.
+  - The tool's copy of Forma's JSON is built against the core Locali carries, so it reads a tree never built and never
+    runs a backend on another core.
+  - LOC0031 to LOC0033 are errors, as LOC0216 is, since each leaves a run reading less than it should, and each has a
+    fix. A version difference stays a notice, as D13 decides.
+  - A selection resolves an ambiguity a project can't remove, as when two libraries bring in two JSON backends and the
+    application registers one. Suppressing LOC0032 would leave the files unread, and suppressing an ambiguity isn't
+    resolving it.
+  - A private dependency resolved from the project alone can't be hidden, or have its behaviour changed, by a copy
+    Locali happens to carry. A context shared only by identical files keeps a result from depending on the order
+    the projects are read in.
+  - Narrowing an unread format to what depends on it keeps D12's line: Locali reports what it knows is wrong,
+    discloses what it couldn't verify, and never confuses the two.
+- **Turned down:** reading a library without a backend through nothing; telling Forma's JSON by its extension; leaving
+  a format selection out until a project needs one; falling back to Locali's copies of a backend's dependencies;
+  sharing a load context by the backend's file alone; refusing a backend whose core version can't be read; leaving
+  every rule that reads a project's files silent when one of its formats is unavailable.
 
 ## Open
 
