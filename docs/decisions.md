@@ -225,7 +225,8 @@ unavailable format.*
 
 *Accepted. December 16, 2026. Decided by the maintainer, who approved, with the refinements below, the design Locali's
 session proposed on December 15, and overturned its proposal to leave a format selection out. Supersedes the project's
-backend of [D12](#d12-one-reader-of-the-format-at-a-forma-release-locali-names).*
+backend of [D12](#d12-one-reader-of-the-format-at-a-forma-release-locali-names). Its formats for each extension
+superseded on December 16, 2026 by [D15](#d15-one-format-for-each-application).*
 
 - **Decided:** a run reads each locale file through the format its runtime reads it with, found from what each
   project's build resolves, without running code to find it.
@@ -234,26 +235,30 @@ backend of [D12](#d12-one-reader-of-the-format-at-a-forma-release-locali-names).
     compilation references that references the core. One implementation reached through several references is one
     format. Discovering the formats, choosing the one a file needs, finding whether any file needs it, checking its
     compatibility and loading it are separate steps, and a format is loaded only where a file needs it.
-  - **A project's own reading.** A project reads its files through the formats its build resolves, one for each
-    extension, and a file of an extension none of them reads is no locale file to it, as to its runtime. A project
-    that resolves none, and a file no project owns, are read through the tool's built-in format for their extension,
-    Forma's JSON for `.json`.
-  - **An application's reading.** An application's runtime reads every library and locale pack it references through
-    the application's formats. So each application of the run that references a library, test projects aside, reads
-    the library's files and lookups again wherever its formats differ from the library's own, and a finding that holds
-    in only some readings names the applications it holds in. Readings that are the same are read once.
+  - **A project's own reading,** its formats for each extension superseded by
+    [D15](#d15-one-format-for-each-application). A project reads its files through the formats its build resolves,
+    one for each extension, and a file of an extension none of them reads is no locale file to it, as to its runtime.
+    A project that resolves none, and a file no project owns, are read through the tool's built-in format for their
+    extension, Forma's JSON for `.json`.
+  - **An application's reading,** its formats for each extension superseded by
+    [D15](#d15-one-format-for-each-application). An application's runtime reads every library and locale pack it
+    references through the application's formats. So each application of the run that references a library, test
+    projects aside, reads the library's files and lookups again wherever its formats differ from the library's own,
+    and a finding that holds in only some readings names the applications it holds in. Readings that are the same are
+    read once.
   - **Identity.** The extension says which files a format reads, and the implementation says which parser reads them.
     Forma's JSON backend, `JsonLocaleFileFormat` in `Forma.Framework.Localization.Json`, is read through the tool's
     own copy wherever a project resolves it, and a project on another version of it is a project on another version
     of the runtime, as D12's matching versions sets out. Any other implementation is itself, one reading `.json` among
     them.
-  - **Choosing.** Two implementations a project resolves for one extension are LOC0032, an error, unless the
-    `formats` entry of `.locali.json` chooses one. The entry pairs a glob matching projects with a format for each
-    extension, the last line matching a project speaking for it, as `localeSources` does. A selection names one of the
-    implementations the project resolves, by its type's full name, and its assembly's name where two assemblies
-    declare one; it never names a path or reaches anything the project doesn't resolve. No configuration is needed
-    where discovery leaves no choice. A selection naming no format the project resolves is LOC0034, an error, and a
-    line that is the last match for no project resolving its extension is LOC0021.
+  - **Choosing,** superseded by [D15](#d15-one-format-for-each-application). Two implementations a project resolves
+    for one extension are LOC0032, an error, unless the `formats` entry of `.locali.json` chooses one. The entry pairs
+    a glob matching projects with a format for each extension, the last line matching a project speaking for it, as
+    `localeSources` does. A selection names one of the implementations the project resolves, by its type's full name,
+    and its assembly's name where two assemblies declare one; it never names a path or reaches anything the project
+    doesn't resolve. No configuration is needed where discovery leaves no choice. A selection naming no format the
+    project resolves is LOC0034, an error, and a line that is the last match for no project resolving its extension
+    is LOC0021.
   - **Loading.** A backend the tool doesn't carry loads from the runtime assembly the project's build copies, into a
     load context of its own. The context binds the core, and `Forma.Framework.Culture` beneath it, to Locali's own;
     the shared framework to the framework's; and every other dependency to the project's runtime assets alone, never
@@ -309,6 +314,31 @@ backend of [D12](#d12-one-reader-of-the-format-at-a-forma-release-locali-names).
   a format selection out until a project needs one; falling back to Locali's copies of a backend's dependencies;
   sharing a load context by the backend's file alone; refusing a backend whose core version can't be read; leaving
   every rule that reads a project's files silent when one of its formats is unavailable.
+
+### D15. One format for each application
+
+*Accepted. December 16, 2026. Decided by the maintainer, who chose, of the two ways Locali's session proposed, to match
+the runtime. Supersedes the formats for each extension of
+[D14](#d14-each-file-read-through-the-formats-of-the-build-that-reads-it).*
+
+- **Decided:** a project reads its locale files through one format, the one its application's runtime registers, as
+  Forma's runtime does.
+  - **A project's own reading.** A project reads its files through the one format its build resolves. A file whose
+    name ends with that format's extension is one of its locale files, and any other file is none, as to its runtime.
+    A project that resolves no format is read through the tool's built-in format, as D14 sets out.
+  - **Choosing.** Two formats a project resolves, whatever their extensions, are LOC0032, an error, unless the
+    `formats` entry of `.locali.json` names the one its application registers. Each line of the entry pairs a glob
+    matching projects with one format, the last line matching a project speaking for it. A selection names a format
+    as D14 sets out. A selection naming no format the project resolves is LOC0034, an error, and a line that is the
+    last match for no project resolving a format is LOC0021.
+  - **An application's reading.** An application's runtime reads every library and locale pack it references through
+    the application's one format, and D14's application readings compare that format with each library's own.
+- **Why:** the core looks every entry up through the one `IStringLocaleFactory` the application's services resolve,
+  and Forma's JSON backend registers a factory reading through the single format it creates. So an application
+  resolving two backends reads the files of one of them and never the other's. Reading each extension through its own
+  format would read files the application never reads, and report them.
+- **Turned down:** one format for each extension, as D14 had it; asking Forma for a factory that reads each extension
+  through its own format, which changes the runtime to fit the linter.
 
 ## Open
 

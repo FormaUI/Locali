@@ -30,18 +30,21 @@ each CI run.
 Locali inspects a locale file for its file rules through its project's format, and reports what the format finds under
 the rule that names it. The project rules read each file through the runtime's read of the same parser. A run finds the
 formats each project's references declare. It reads a project through Forma's JSON where the project resolves no
-format or Forma's JSON, and through the one `.locali.json` chooses where it resolves two for an extension. Its engine
+format or Forma's JSON, and through the one `.locali.json` chooses where it resolves two for an extension, which
+[D15](decisions.md#d15-one-format-for-each-application) changes to one format for each project. Its engine
 references Forma's localization core alone, and the tool carries the runtime's JSON backend and loads no other. A
 release is held to the Forma release it records, and a run lists each project's runtime. A version difference is a
 notice rather than an error, and a finding that rests on what Locali's runtime doesn't define, in a project on another
 version, is inconclusive.
 
 [D14](decisions.md#d14-each-file-read-through-the-formats-of-the-build-that-reads-it) decided that a run reads each
-file through the formats of the build that reads it. Its steps, in order:
+file through the formats of the build that reads it, and [D15](decisions.md#d15-one-format-for-each-application)
+that a project reads through one format. Their steps, in order:
 
-1. **Choosing each project's formats:** done. Discovery from metadata, Forma's JSON told by its identity, the
-   `formats` selection, LOC0032 and LOC0034. Each application's reading of its libraries and packs moved to step 3,
-   since it reads them through formats only loading provides.
+1. **Choosing each project's format:** discovery from metadata, Forma's JSON told by its identity, the `formats`
+   selection, LOC0032 and LOC0034, built for a format for each extension and being reworked to D15's one format for
+   each project. Each application's reading of its libraries and packs moved to step 3, since it reads them through
+   formats only loading provides.
 2. **Loading a backend the tool doesn't carry:** its load context, its compatibility, LOC0031 and LOC0033, and
    finding the files of each format's extension. Until it lands, a run finds only `.json` files, and a folder run
    loads a project only through a `.json` or source file it finds. So it leaves unloaded a pack whose files are all of
@@ -65,19 +68,4 @@ run on the SDK's Roslyn, once the maintainer orders it on the roadmap.
 
 ## Decisions open
 
-The [decisions](decisions.md) record those settled.
-
-### One format for each application, or for each extension
-
-[D14](decisions.md#d14-each-file-read-through-the-formats-of-the-build-that-reads-it) has a project read its files
-through one format for each extension. Forma's runtime reads through one format for each application. The core
-looks every entry up through the one `IStringLocaleFactory` the application's services resolve, and Forma's JSON
-backend registers a factory reading through the single format it creates. So an application resolving Forma's JSON
-and a YAML backend reads either its `.json` files or its `.yaml` files, whichever backend's factory its services
-resolve, and never both. Until this is decided, a run reads such a project's `.json` files through Forma's JSON, and
-can report a file its application never reads.
-
-**Proposal:** amend D14 to match the runtime. A project resolving two formats, of any extensions, is LOC0032 unless
-the `formats` entry names the one its application registers, and each `formats` line then names one format for the
-projects it matches rather than one for each extension. The alternative is to ask Forma for a factory that reads each
-extension through its own format, which D14 would then describe as it stands.
+No decision is open; the [decisions](decisions.md) record those settled.
