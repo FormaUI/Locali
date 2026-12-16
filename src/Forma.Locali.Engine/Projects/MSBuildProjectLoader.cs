@@ -454,7 +454,8 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
     }
 
     // The build runs a framework's assemblies from the shared framework rather than its reference pack, and copies beside the
-    // application each dependency's files and the files a package holds for this platform.
+    // application each dependency's files and the files a package holds for this platform, less each file it drops for another of
+    // the same name.
     private static Dictionary<string, string> GetRuntimeAssets(ProjectInstance instance)
     {
         var assets = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -468,10 +469,14 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
             }
         }
 
+        HashSet<string> dropped = [with(StringComparer.OrdinalIgnoreCase), .. instance.GetItems("_ConflictPackageFiles")
+            .Where(static conflict => !conflict.GetMetadataValue("ConflictItemType").Equals("Reference", StringComparison.OrdinalIgnoreCase))
+            .Select(static conflict => conflict.GetMetadataValue("FullPath"))];
+
         // A file copied into a folder of its own, as a satellite assembly is, is no dependency bound by its name.
         foreach (var item in instance.GetItems("ReferenceCopyLocalPaths").Concat(instance.GetItems("RuntimeCopyLocalItems")))
         {
-            if (item.GetMetadataValue("DestinationSubDirectory").Length == 0 && AssemblyPathOf(item.GetMetadataValue("FullPath")) is { } path)
+            if (item.GetMetadataValue("DestinationSubDirectory").Length == 0 && !dropped.Contains(item.GetMetadataValue("FullPath")) && AssemblyPathOf(item.GetMetadataValue("FullPath")) is { } path)
             {
                 assets[Path.GetFileNameWithoutExtension(path)] = path;
             }
@@ -481,6 +486,7 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
         var platforms = PlatformsOf(RuntimeInformation.RuntimeIdentifier);
         foreach (var (item, _) in instance.GetItems("RuntimeTargetsCopyLocalItems")
             .Where(item => item.GetMetadataValue("AssetType").Equals("runtime", StringComparison.OrdinalIgnoreCase))
+            .Where(item => !dropped.Contains(item.GetMetadataValue("FullPath")))
             .Select(item => (Item: item, Nearness: platforms.IndexOf(item.GetMetadataValue("RuntimeIdentifier"))))
             .Where(candidate => candidate.Nearness >= 0)
             .OrderByDescending(candidate => candidate.Nearness))

@@ -773,6 +773,82 @@ public sealed class MSBuildProjectLoaderTests
     }
 
     [Fact]
+    public async Task Should_load_a_backend_whose_dependency_the_build_takes_from_a_shared_framework_over_a_package_holding_an_older_one()
+    {
+        // Arrange — the application references a package holding an older assembly of a name ASP.NET Core's shared framework holds,
+        // which the build drops for the framework's; only a backend that loads the framework's reads the file and finds its bad line.
+        using var directory = new TempDirectory();
+        var token = TestContext.Current.CancellationToken;
+        var core = typeof(IStringLocale).Assembly.Location;
+        Directory.CreateDirectory(Path.Combine(directory.Root, "feed"));
+        directory.Write("nuget.config", """
+            <?xml version="1.0" encoding="utf-8"?>
+            <configuration>
+              <packageSources>
+                <clear />
+                <add key="local" value="feed" />
+              </packageSources>
+            </configuration>
+            """);
+        directory.Write("Directory.Build.props", """
+            <Project>
+              <PropertyGroup>
+                <RestorePackagesPath>$(MSBuildThisFileDirectory)packages</RestorePackagesPath>
+              </PropertyGroup>
+            </Project>
+            """);
+        var package = directory.Write(Path.Combine("Older", "Microsoft.Extensions.Caching.Memory.csproj"), """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net11.0</TargetFramework>
+                <Version>1.0.0</Version>
+              </PropertyGroup>
+            </Project>
+            """);
+        directory.Write(Path.Combine("Older", "Placeholder.cs"), "namespace Microsoft.Extensions.Caching.Memory; public sealed class Placeholder;");
+        var packed = await DotnetRunner.RunAsync(directory.Root, token, "pack", package, "--output", "feed");
+        Assert.True(packed.ExitCode == 0, packed.Output);
+        var backendProject = directory.Write(Path.Combine("Backend", "Contoso.Backend.csproj"), $"""
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net11.0</TargetFramework>
+              </PropertyGroup>
+              <ItemGroup>
+                <FrameworkReference Include="Microsoft.AspNetCore.App" />
+                <Reference Include="Forma.Framework.Localization" HintPath="{core}" />
+              </ItemGroup>
+            </Project>
+            """);
+        directory.Write(Path.Combine("Backend", "LineFormat.cs"), LineBackendSource("_ = new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions();"));
+        var built = await DotnetRunner.RunAsync(directory.Root, token, "build", backendProject);
+        Assert.True(built.ExitCode == 0, built.Output);
+        var application = directory.Write(Path.Combine("App", "Contoso.App.csproj"), $"""
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net11.0</TargetFramework>
+                <RestoreEnablePackagePruning>false</RestoreEnablePackagePruning>
+              </PropertyGroup>
+              <ItemGroup>
+                <FrameworkReference Include="Microsoft.AspNetCore.App" />
+                <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="1.0.0" />
+                <Reference Include="Forma.Framework.Localization" HintPath="{core}" />
+                <Reference Include="Contoso.Backend" HintPath="{Path.Combine(directory.Root, "Backend", "bin", "Debug", "net11.0", "Contoso.Backend.dll")}" />
+              </ItemGroup>
+            </Project>
+            """);
+        directory.Write(Path.Combine("App", "Widget.cs"), "namespace Contoso.App; public sealed class Widget;");
+        directory.Write(Path.Combine("App", ".locales", "he.loc"), "not a line");
+        var restored = await DotnetRunner.RunAsync(directory.Root, token, "restore", application);
+        Assert.True(restored.ExitCode == 0, restored.Output);
+
+        // Act
+        var (_, output) = await LocaliToolRunner.RunAsync(token, "--path", application, "--severity", "warning");
+
+        // Assert
+        Assert.Contains("is not a name=value line", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Should_load_a_backend_whose_dependency_a_package_holds_for_this_platform_from_the_platforms_file()
     {
         // Arrange — the package's portable assembly throws where its file for this platform doesn't, as a build running here takes
