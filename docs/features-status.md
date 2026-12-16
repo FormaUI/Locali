@@ -44,11 +44,14 @@ Each file is read through the formats of the build that reads it, as
 [D14](decisions.md#d14-each-file-read-through-the-formats-of-the-build-that-reads-it) decided: each application reads
 its libraries and packs through its own format, and a file a format leaves unread is listed, with what it leaves
 inconclusive. A test backend is proved end to end, its application embedding its own files under the names the runtime
-reads, since Forma's build embeds only JSON.
+reads, since Forma's build embeds only JSON, and reading them through the core's `EmbeddedLocaleSource`, since Forma's
+localizer reads only JSON.
 
-What remains is Forma's: [L2](requests.md#l2-a-backends-locale-files-reach-the-application-through-the-build) asks it
-to define how a backend's files reach an application through the build. Once a Forma release defines it, the test
-backend ships its files through it rather than embedding them itself.
+What remains is Forma's, planned for its `1.0.0-preview.32`:
+[L2](requests.md#l2-a-backends-locale-files-reach-the-application-through-the-build) asks it to define how a backend's
+files reach an application through the build, and [L3](requests.md#l3-a-lookup-reads-a-backends-locale-files) how an
+application's lookups read through a backend's format. Once that release is out, the test backend's application
+ships its files through Forma's build and answers a lookup through `IStringLocale<T>`.
 
 ### F# projects
 

@@ -7,7 +7,24 @@ what was needed, never which consumer asked.
 ## Filed with other projects
 
 Each request Locali files keeps its number here until Locali takes the release that answers it, in the commit that
-names that release. The next is L3.
+names that release. The next is L4.
+
+### L3. A lookup reads a backend's locale files
+
+*Filed with Forma on December 16, 2026*
+
+- **Needed:** an application whose locale files are written in a backend's format has its `IStringLocale` lookups
+  answered from them. Forma's one localizer that reads locale files, `JsonStringLocaleFactory`, creates
+  `JsonLocaleFileFormat` itself, so the core's sources read a backend's files but no lookup does. Forma's contract
+  defines how an application names the format its lookups read through.
+- **Why:** [D14](decisions.md#d14-each-file-read-through-the-formats-of-the-build-that-reads-it) reads each file
+  through the format the application's runtime reads it with. While no lookup reads a backend's files, an application
+  written in one renders every lookup in the source language, and a run reading its files through the backend stays
+  silent there.
+- **Meanwhile:** Locali's test backend's application reads its entries through the core's `EmbeddedLocaleSource`,
+  the source a localizer reads embedded files through.
+- **Done when:** a Forma release lets an application's lookups read through a backend's format, and Locali's test
+  backend's application answers a lookup through `IStringLocale<T>`.
 
 ### L2. A backend's locale files reach the application through the build
 
