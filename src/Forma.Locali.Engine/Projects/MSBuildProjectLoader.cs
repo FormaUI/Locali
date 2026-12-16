@@ -203,6 +203,8 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
             LocalizationRuntime = GetLocalizationRuntime(instance),
             LocaleFileFormats = GetLocaleFileFormats(result),
             HasLocaleFileFormatsTarget = hasLocaleFileFormatsTarget,
+            DefaultItemExcludes = Patterns(instance, "DefaultItemExcludes"),
+            DefaultExcludesInProjectFolder = Patterns(instance, "DefaultExcludesInProjectFolder"),
             RuntimeAssets = GetRuntimeAssets(instance),
             BuiltAssemblies = builtAssemblies,
             MissingAssemblies = missingAssemblies,
@@ -314,6 +316,8 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
                 LocaleFileFormats = project.LocaleFileFormats,
                 HasLocaleFileFormatsTarget = project.HasLocaleFileFormatsTarget,
                 CopiedFiles = project.Resources?.CopiedFiles,
+                DefaultItemExcludes = project.DefaultItemExcludes,
+                DefaultExcludesInProjectFolder = project.DefaultExcludesInProjectFolder,
                 TargetPath = project.TargetPath,
                 IsRestored = project.IsRestored,
                 IsEveryReferenceRead = project.MissingAssemblies.All(standIns.ContainsKey),
@@ -405,11 +409,11 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
             }
         }
 
-        // A file any item copies beside the output reaches a referencing application's output too, however it was named.
+        // A file any item copies beside the output, or beside the published output, reaches an application's folder, however it was named.
         var copiedFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var item in instance.GetItems("Content").Concat(instance.GetItems("None")))
         {
-            if (item.GetMetadataValue("CopyToOutputDirectory") is { Length: > 0 } copy && !copy.Equals("Never", StringComparison.OrdinalIgnoreCase))
+            if (IsCopied(item.GetMetadataValue("CopyToOutputDirectory")) || IsCopied(item.GetMetadataValue("CopyToPublishDirectory")))
             {
                 copiedFiles.Add(Path.GetFullPath(item.GetMetadataValue("FullPath")));
             }
@@ -417,6 +421,13 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
 
         return new EmbeddedResources(names, satelliteCultures, copiedFiles);
     }
+
+    private static bool IsCopied(string copy)
+        => copy.Length > 0 && !copy.Equals("Never", StringComparison.OrdinalIgnoreCase);
+
+    // A property listing item patterns, each one apart.
+    private static string[] Patterns(ProjectInstance instance, string property)
+        => instance.GetPropertyValue(property).Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
     // A file the SDK moves into a satellite assembly is named there without its culture, which the runtime reads back in just before
     // the extension; one its item named keeps the culture its name holds.
@@ -715,6 +726,11 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
 
         // Whether the project's build has the target giving its formats, whether or not it ran to the end.
         public bool HasLocaleFileFormatsTarget { get; init; }
+
+        // The patterns the SDK leaves out of every default item, and out of those found in the project's own folder.
+        public IReadOnlyList<string>? DefaultItemExcludes { get; init; }
+
+        public IReadOnlyList<string>? DefaultExcludesInProjectFolder { get; init; }
 
         // Each assembly the build runs that no reference of the compiler's gives, keyed by its name.
         public IReadOnlyDictionary<string, string> RuntimeAssets { get; init; } = new Dictionary<string, string>();

@@ -48,6 +48,7 @@ public static class LintingCodes
             CultureOutsideSatellite,
             InvalidEntryValue,
             UnknownFormatFinding,
+            JsonFileWithoutFormat,
             UnsuppliedPluralArgument,
             ValueCountMismatch,
             SoleArgumentExpected,
@@ -303,6 +304,12 @@ public static class LintingCodes
         "LOC0126",
         LintingSeverity.Error,
         "A file's format finds something wrong with it that this release of Locali has no rule for: an error where the runtime refuses the file for it, a warning where the runtime reads the file regardless.");
+
+    /// <summary>A JSON file carries the metadata entry in a project whose build gives no format for JSON files.</summary>
+    public static LintingCode JsonFileWithoutFormat { get; } = new(
+        "LOC0127",
+        LintingSeverity.Warning,
+        "A JSON file carries $localization in a project whose build gives no format for '.json' files, so the build embeds it nowhere and no runtime reads it.");
 
     /// <summary>A plural expression names an argument the lookup never supplies.</summary>
     public static LintingCode UnsuppliedPluralArgument { get; } = new(

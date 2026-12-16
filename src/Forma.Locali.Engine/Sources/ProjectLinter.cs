@@ -2,6 +2,7 @@ namespace Forma.Locali.Sources;
 
 using Forma.Framework.Localization.Files;
 using Forma.Locali.Diagnostics;
+using Forma.Locali.Formats;
 using Forma.Locali.Projects;
 using Forma.Locali.Rules;
 
@@ -12,13 +13,15 @@ public sealed class ProjectLinter(IEnumerable<IProjectRuleChecker> checkers) : I
     private readonly IEnumerable<IProjectRuleChecker> _checkers = checkers ?? throw new ArgumentNullException(nameof(checkers));
 
     /// <inheritdoc />
-    public IReadOnlyList<LintingDiagnostic> Lint(LoadedProject project, IReadOnlyList<string> localizationFiles, IReadOnlyList<LocalizerLookup> callsites, IReadOnlyList<LocalePack> packs, RunLocalizations run, bool restsOnUnrecognized)
+    public IReadOnlyList<LintingDiagnostic> Lint(LoadedProject project, IReadOnlyList<string> localizationFiles, IReadOnlyList<LocalizerLookup> callsites, IReadOnlyList<LocalePack> packs, RunLocalizations run, bool restsOnUnrecognized, ProjectFormats? formats, IReadOnlyList<string> projectFiles, IReadOnlyList<LoadedProject> projects)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(localizationFiles);
         ArgumentNullException.ThrowIfNull(callsites);
         ArgumentNullException.ThrowIfNull(packs);
         ArgumentNullException.ThrowIfNull(run);
+        ArgumentNullException.ThrowIfNull(projectFiles);
+        ArgumentNullException.ThrowIfNull(projects);
 
         var context = new ProjectContext(
             project,
@@ -26,7 +29,10 @@ public sealed class ProjectLinter(IEnumerable<IProjectRuleChecker> checkers) : I
             run.ForProject(project),
             callsites,
             packs.FirstOrDefault(pack => pack.Project == project),
-            run);
+            run,
+            formats,
+            projectFiles,
+            projects);
 
         var found = new List<LintingDiagnostic>();
         var refusal = default(LocaleConfigException);

@@ -67,6 +67,10 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   runtime whose build gives no format has no locale file, and one whose build can't say its formats, as one loaded
   without its restore output, one whose `GetLocaleFileFormats` didn't succeed or one that would not load, has its files
   left unread. A file whose name ends with no extension of the project's formats is not one of its locale files.
+- [LOC0127](docs/linting-rules.md#loc0127--a-json-file-no-format-reads), a warning, reports a `.json` file carrying
+  `$localization` in a project whose runtime reads only the formats its build records, as one later than
+  `1.0.0-preview.31` does, and whose build gives no format for `.json` files, which the build embeds nowhere and no
+  runtime reads; reference `Forma.Framework.Localization.Json` to read it.
 - A format the tool doesn't carry is loaded from the runtime assembly the project's build copies, in a load context of
   its own, and the project's files are read through it, as
   [D14](docs/decisions.md#d14-each-file-read-through-the-formats-of-the-build-that-reads-it) decides: the run finds

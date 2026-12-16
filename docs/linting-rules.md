@@ -60,11 +60,11 @@ metadata of the assemblies the project references, says which of them holds each
 - A library's build hands an application the files of its own formats and each file it embeds
   by name, whatever its extension. In an application's reading, a library's locale files are
   those of these the application's formats read.
-- A library's file of another format that its build copies beside its output reaches the
-  application's output, where the host's folder may read it as the host's own, so the run lists
-  it unread in the application's reading. Any other file of another format reaches no
-  application. Where the library's build can't say its formats, or the run didn't read its
-  items, the run lists unread each file the library may hand over.
+- A library's file of another format that its build copies beside its output, or its published
+  output, reaches the application's folder, where the host's folder may read it as the host's
+  own, so the run lists it unread in the application's reading. Any other file of another
+  format reaches no application. Where the library's build can't say its formats, or the run
+  didn't read its items, the run lists unread each file the library may hand over.
 - A project no application of the run references is read on its own, through its own formats,
   and so is each project it references, for its lookups.
 - A project that applications read through different formats is read in each of their readings.
@@ -573,7 +573,7 @@ What the runtime refuses a file for is what its format finds, so a rule that rep
 reports exactly the format's finding, where the format places it: LOC0100, LOC0101, LOC0103,
 LOC0104, LOC0106 for another major or a version that is not three numbers, LOC0108, LOC0115,
 LOC0116 and LOC0125, and LOC0126 for a finding no rule names. The rest report what the runtime
-reads past.
+reads past, and LOC0127 a file it never reads.
 
 ### LOC0100 — Not readable JSON
 
@@ -969,6 +969,44 @@ back to the source text.
 on a construct the runtime doesn't define, or supports at another value, is inconclusive, as
 [Projects on another version of the runtime](#projects-on-another-version-of-the-runtime) sets
 out.
+
+### LOC0127 — A JSON file no format reads
+
+**Reports.** A `.json` file carrying `$localization` in a project whose runtime reads only the
+formats its build records and whose build gives no format for `.json` files, where the build
+would embed the file were Forma's JSON one of its formats. Such a runtime is one later than
+`1.0.0-preview.31`, or one whose version can't be read where the build answers Forma's
+`GetLocaleFileFormats`. Once per file, at the file, naming the project.
+
+**Why it matters.** The build embeds only the files of the project's own formats, and an
+application's runtime reads only the formats its build records, so nothing ships the file and no
+runtime reads it. A project taking the runtime without Forma's JSON format leaves every JSON
+file out, and its lookups render the source text with nothing pointing at why.
+
+**What fixes it.** Reference `Forma.Framework.Localization.Json`, whose format reads `.json`
+files, or a format of your own for them.
+
+**Silent where.**
+
+- The project's build can't say its formats, as [Each project's formats](#each-projects-formats)
+  sets out; the run didn't read its items or the patterns its SDK leaves out of them; or its
+  `.locale.json` won't read, so the folder of locale files its build reads can't be told.
+- The project compiles against no runtime, or against one that reads JSON alone, or is a test
+  project, whose JSON files its tests may read themselves.
+- The file is the project's `.locale.json`, or carries no match for the marker Forma's JSON
+  format declares, `"$localization"` followed by a colon.
+- A build hands the file over all the same: the project, or another project of the run, embeds
+  it by name or copies it beside its output or its published output, where an application or a
+  host's folder may read it through a JSON format of its own. A project of the run whose items
+  the run didn't read, and whose folder holds the file, may too, and so may a project file the
+  run didn't load in the project's folder or one above it.
+- The build's globs don't take the file. They take a file beneath the folder of locale files at
+  any depth, the `.locale.json` naming it, `.locales` by default and always for a locale pack,
+  and any other file among the project's default items. They leave out a file beneath
+  `node_modules`, one any pattern of the project's `DefaultItemExcludes` matches, as its build
+  output, and, outside the folder of locale files, one a pattern of its
+  `DefaultExcludesInProjectFolder` matches, as a dot folder. An extension written in another case
+  than `.json` is no JSON format's either.
 
 ## Callsites (LOC0200–LOC0299)
 

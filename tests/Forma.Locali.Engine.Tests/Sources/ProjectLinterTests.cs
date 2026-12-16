@@ -25,7 +25,7 @@ public sealed class ProjectLinterTests
         var project = new LoadedProject(projectPath, CompilationTestFactory.Unreferenced("namespace Scratch.Components; public sealed class Widget;"), false, false, EmbeddedResourceNames: resourceNames);
 
         // Act
-        var diagnostics = new ProjectLinter(ProjectLinterTestFactory.Checkers()).Lint(project, [first, second, file], [], [], RunLocalizations.Resolve(_ => [LocaleFormatTestFactory.Json.RuntimeFormat], [project], _ => [first, second, file], [], []), restsOnUnrecognized: false);
+        var diagnostics = new ProjectLinter(ProjectLinterTestFactory.Checkers()).Lint(project, [first, second, file], [], [], RunLocalizations.Resolve(_ => [LocaleFormatTestFactory.Json.RuntimeFormat], [project], _ => [first, second, file], [], []), restsOnUnrecognized: false, formats: null, projectFiles: [], projects: [project]);
 
         // Assert
         Assert.Multiple(
@@ -48,7 +48,7 @@ public sealed class ProjectLinterTests
             EmbeddedResourceNames: new Dictionary<string, string> { [Path.GetFullPath(config)] = "Scratch/Components/.locale.json" });
 
         // Act
-        var diagnostics = new ProjectLinter(ProjectLinterTestFactory.Checkers()).Lint(project, [config], [], [], RunLocalizations.Resolve(_ => [LocaleFormatTestFactory.Json.RuntimeFormat], [project], _ => [config], [], []), restsOnUnrecognized: true);
+        var diagnostics = new ProjectLinter(ProjectLinterTestFactory.Checkers()).Lint(project, [config], [], [], RunLocalizations.Resolve(_ => [LocaleFormatTestFactory.Json.RuntimeFormat], [project], _ => [config], [], []), restsOnUnrecognized: true, formats: null, projectFiles: [], projects: [project]);
 
         // Assert
         Assert.True(Assert.Single(diagnostics).IsUnrecognized);
@@ -62,7 +62,7 @@ public sealed class ProjectLinterTests
         var checker = new RuntimeVersionChecker(LocaliReleases.ReadShipped(), Options.Create(new LinterOptions { StrictRuntime = true }));
 
         // Act
-        var diagnostics = new ProjectLinter([checker]).Lint(project, [], [], [], RunLocalizations.Resolve(_ => [LocaleFormatTestFactory.Json.RuntimeFormat], [project], _ => [], [], []), restsOnUnrecognized: true);
+        var diagnostics = new ProjectLinter([checker]).Lint(project, [], [], [], RunLocalizations.Resolve(_ => [LocaleFormatTestFactory.Json.RuntimeFormat], [project], _ => [], [], []), restsOnUnrecognized: true, formats: null, projectFiles: [], projects: [project]);
 
         // Assert
         Assert.False(Assert.Single(diagnostics).IsUnrecognized);

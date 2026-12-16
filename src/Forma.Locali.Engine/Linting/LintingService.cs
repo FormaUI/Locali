@@ -193,7 +193,7 @@ public sealed class LintingService(
         }
 
         var holding = diagnostics.Where(diagnostic => diagnostic.IsUnrecognized).SelectMany(diagnostic => ReadersOf(diagnostic.Path)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var (projectDiagnostics, coverage, formatReports) = LintProjects(target, wanted, linted, delivery, readings, partial.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase), holding, ReadersOf, cancellationToken);
+        var (projectDiagnostics, coverage, formatReports) = LintProjects(target, wanted, linted, formats, delivery, readings, partial.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase), holding, ReadersOf, cancellationToken);
 
         // The linting configuration is asked about every file beneath the path, even one with nothing to report or one the run
         // leaves unread, such as another solution's in the same folder, so a glob matching only those is not mistaken for one
@@ -415,6 +415,7 @@ public sealed class LintingService(
         LintingTarget target,
         HashSet<string> wanted,
         List<(LoadedProject Project, SourceLintResult Sources)> linted,
+        IReadOnlyDictionary<string, ProjectFormats> formats,
         LocaleFileDelivery delivery,
         ProjectReadings readings,
         HashSet<string> partial,
@@ -509,7 +510,7 @@ public sealed class LintingService(
                 var restsOnUnrecognized = partial.Contains(projectPath) && holding.Contains(projectPath);
                 readingsFound[index].Add(new ProjectReading(reading.Formats, applications));
                 readingReports.AddRange(ReportFormats(reading.Formats, delivery, project, applications, target, projects, packFilesOutOfReach));
-                findings[index].Add(_projects.Lint(project, LocaleFilesOf(target, reading.Formats, delivery, project.Path), callsites, packs, localizations, restsOnUnrecognized));
+                findings[index].Add(_projects.Lint(project, LocaleFilesOf(target, reading.Formats, delivery, project.Path), callsites, packs, localizations, restsOnUnrecognized, formats.GetValueOrDefault(projectPath), target.LocalizationFilesOf(project.Path), projects.All));
                 checkedAgainst[index].Add(localizations);
             }
 

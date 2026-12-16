@@ -47,8 +47,14 @@ public sealed record LoadedProject(
     /// <summary>Whether the project's build has Forma's <c>GetLocaleFileFormats</c> target, whether or not it ran to the end.</summary>
     public bool HasLocaleFileFormatsTarget { get; init; }
 
-    /// <summary>Each file the project's build copies beside its output, by its full path, or null when its items were not read.</summary>
+    /// <summary>Each file the project's build copies beside its output or its published output, by its full path, or null when its items were not read.</summary>
     public IReadOnlySet<string>? CopiedFiles { get; init; }
+
+    /// <summary>The patterns the SDK leaves out of every default item of the project, from its <c>DefaultItemExcludes</c>, or null where the load didn't read them.</summary>
+    public IReadOnlyList<string>? DefaultItemExcludes { get; init; }
+
+    /// <summary>The patterns the SDK leaves out of the default items it finds in the project's own folder, from its <c>DefaultExcludesInProjectFolder</c>, or null where the load didn't read them.</summary>
+    public IReadOnlyList<string>? DefaultExcludesInProjectFolder { get; init; }
 
     /// <summary>The assembly the project's build writes, or null where the load didn't say it.</summary>
     public string? TargetPath { get; init; }

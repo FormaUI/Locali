@@ -3,6 +3,7 @@ namespace Forma.Locali.Rules;
 using System.Globalization;
 
 using Forma.Locali.Diagnostics;
+using Forma.Locali.Formats;
 using Forma.Locali.Projects;
 using Forma.Locali.Sources;
 
@@ -15,13 +16,19 @@ using Microsoft.CodeAnalysis;
 /// <param name="callsites">The callsites the source pass found.</param>
 /// <param name="pack">The locale pack the project is, its folders resolved against the run, or null when the project is not a locale pack or its items were not read.</param>
 /// <param name="run">The locale files of every project of the run, which a type of another assembly is read from, or null when the project is read alone.</param>
+/// <param name="formats">The formats the project's own build gives, or null where the run didn't resolve them.</param>
+/// <param name="projectFiles">Every file of the run the project owns that a format may read, a locale file or not; none unless given.</param>
+/// <param name="projects">Every project the run loaded; none unless given.</param>
 public sealed class ProjectContext(
     LoadedProject project,
     IReadOnlyList<string> localizationFiles,
     ProjectLocalization? localization,
     IReadOnlyList<LocalizerLookup> callsites,
     LocalePack? pack = null,
-    RunLocalizations? run = null)
+    RunLocalizations? run = null,
+    ProjectFormats? formats = null,
+    IReadOnlyList<string>? projectFiles = null,
+    IReadOnlyList<LoadedProject>? projects = null)
 {
     private readonly List<LintingDiagnostic> _reported = [];
 
@@ -42,6 +49,15 @@ public sealed class ProjectContext(
 
     /// <summary>The locale files of every project of the run, which a type of another assembly is read from, or null when the project is read alone.</summary>
     public RunLocalizations? Run { get; } = run;
+
+    /// <summary>The formats the project's own build gives, or null where the run didn't resolve them.</summary>
+    public ProjectFormats? Formats { get; } = formats;
+
+    /// <summary>Every file of the run the project owns that a format may read, a locale file or not.</summary>
+    public IReadOnlyList<string> ProjectFiles { get; } = projectFiles ?? [];
+
+    /// <summary>Every project the run loaded.</summary>
+    public IReadOnlyList<LoadedProject> Projects { get; } = projects ?? [];
 
     /// <summary>The locale files the runtime reads a type from: its own assembly's, where a project of the run builds it, or null where none does.</summary>
     /// <param name="type">The type, as a lookup of this project names it.</param>

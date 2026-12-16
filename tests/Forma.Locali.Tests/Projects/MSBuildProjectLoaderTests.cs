@@ -488,6 +488,42 @@ public sealed class MSBuildProjectLoaderTests
     }
 
     [Fact]
+    public async Task Should_warn_of_a_json_locale_file_no_format_of_its_project_reads_unless_its_project_copies_it()
+    {
+        // Arrange — the project's build gives no format, so it embeds neither JSON file, and it copies one of them beside its output.
+        using var directory = new TempDirectory();
+        var token = TestContext.Current.CancellationToken;
+        directory.Write("Directory.Build.targets", """
+            <Project>
+              <Target Name="GetLocaleFileFormats" Returns="@(LocaleFileFormat)" />
+            </Project>
+            """);
+        directory.Write("Widget.cs", "namespace Scratch; public sealed class Widget;");
+        var unread = directory.Write(Path.Combine(".locales", "he.json"), LocalizationFileFakeData.Valid);
+        var copied = directory.Write(Path.Combine(".locales", "Copied.he.json"), LocalizationFileFakeData.Valid);
+        var project = directory.Write("Scratch.csproj", $"""
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net10.0</TargetFramework>
+              </PropertyGroup>
+              <ItemGroup>
+                <Reference Include="Forma.Framework.Localization" HintPath="{typeof(IStringLocale).Assembly.Location}" />
+                <None Include=".locales/Copied.he.json" CopyToOutputDirectory="PreserveNewest" />
+              </ItemGroup>
+            </Project>
+            """);
+
+        // Act
+        var (_, output) = await LocaliToolRunner.RunAsync(token, "--path", project, "--severity", "warning");
+
+        // Assert
+        var warning = Assert.Single(output.Split('\n'), line => line.Contains(LintingCodes.JsonFileWithoutFormat.Id, StringComparison.Ordinal));
+        Assert.Multiple(
+            () => Assert.Contains(unread, warning, StringComparison.OrdinalIgnoreCase),
+            () => Assert.DoesNotContain(copied, output, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
     public async Task Should_read_every_reference_of_a_Visual_Basic_project_its_compiler_is_handed_together()
     {
         // Arrange — the build hands the compiler every reference in one argument; only a project reading them all finds the core's

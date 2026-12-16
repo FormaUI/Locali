@@ -1,5 +1,6 @@
 namespace Forma.Locali.Configuration;
 
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Text.Json;
 
@@ -83,24 +84,34 @@ public sealed class RuntimeConfigFile
     /// <param name="projectPath">The project file.</param>
     /// <remarks>A config file that will not read is LOC0022's, and the folder is then taken to be <c>.locales</c>.</remarks>
     public static string ReadLocalesDir(string projectPath)
+        => TryReadLocalesDir(projectPath, out var localesDir) ? localesDir : LocaleConfig.DefaultLocalesDir;
+
+    /// <summary>Reads the folder of locale files a project's build embeds from, which the <c>.locale.json</c> beside its project file names as <c>localesDir</c>, or <c>.locales</c> where it names none or there is none.</summary>
+    /// <param name="projectPath">The project file.</param>
+    /// <param name="localesDir">The folder, or null where the config file won't read.</param>
+    /// <returns>Whether the folder could be read: false where the config file is there and won't read.</returns>
+    public static bool TryReadLocalesDir(string projectPath, [NotNullWhen(true)] out string? localesDir)
     {
         ArgumentException.ThrowIfNullOrEmpty(projectPath);
 
         var configPath = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(projectPath))!, LocaleConfig.FileName);
         if (!File.Exists(configPath))
         {
-            return LocaleConfig.DefaultLocalesDir;
+            localesDir = LocaleConfig.DefaultLocalesDir;
+            return true;
         }
 
         try
         {
             using var stream = File.OpenRead(configPath);
 
-            return LocaleConfig.Read(stream, configPath).LocalesDir ?? LocaleConfig.DefaultLocalesDir;
+            localesDir = LocaleConfig.Read(stream, configPath).LocalesDir ?? LocaleConfig.DefaultLocalesDir;
+            return true;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or LocaleConfigException)
         {
-            return LocaleConfig.DefaultLocalesDir;
+            localesDir = null;
+            return false;
         }
     }
 

@@ -45,10 +45,9 @@ localizer reads only JSON.
 
 Forma's `dev` answers [L2](requests.md#l2-a-backends-locale-files-reach-the-application-through-the-build) and
 [L3](requests.md#l3-a-lookup-reads-a-backends-locale-files), for its `1.0.0-preview.32`: an application's build
-records every format reaching it, and its runtime reads each file through the format its extension names. Two steps of
-D18 remain: LOC0127, a warning for a JSON file no format reads, and asking an F# project's build for its formats. Once
-Forma's release is out, the test backend's application ships its files through Forma's build and answers a lookup
-through `IStringLocale<T>`.
+records every format reaching it, and its runtime reads each file through the format its extension names. One step of
+D18 remains: asking an F# project's build for its formats. Once Forma's release is out, the test backend's application
+ships its files through Forma's build and answers a lookup through `IStringLocale<T>`.
 
 ### F# projects
 

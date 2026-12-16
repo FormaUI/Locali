@@ -1,6 +1,7 @@
 namespace Forma.Locali.Tests.Support.Sources;
 
 using Forma.Locali.Diagnostics;
+using Forma.Locali.Formats;
 using Forma.Locali.Projects;
 using Forma.Locali.Rules;
 using Forma.Locali.Rules.Projects;
@@ -32,6 +33,7 @@ public static class ProjectLinterTestFactory
             new LocaleSourceChecker(lintingConfiguration ?? new LintingConfiguration(Path.GetTempPath()), LocaleFormatTestFactory.Json),
             new CultureInRootNamespaceChecker(),
             new RuntimeVersionChecker(LocaliReleases.ReadShipped(), Options.Create(new LinterOptions())),
+            new JsonFileWithoutFormatChecker(),
         ];
 
     /// <summary>What one project rule reports over a project's files, resolved as the linter resolves them.</summary>
@@ -41,13 +43,19 @@ public static class ProjectLinterTestFactory
     /// <param name="callsites">The callsites the source pass found, none unless given.</param>
     /// <param name="packs">Every locale pack of the run, none unless given.</param>
     /// <param name="builtAssemblies">Every assembly a project of the run builds, none unless given.</param>
+    /// <param name="formats">The formats the project's own build gives, none the run resolved unless given.</param>
+    /// <param name="projectFiles">Every file the project owns that a format may read, its locale files unless given.</param>
+    /// <param name="projects">Every project of the run, the project alone unless given.</param>
     public static IReadOnlyList<LintingDiagnostic> Check(
         IProjectRuleChecker checker,
         LoadedProject project,
         IReadOnlyList<string> localizationFiles,
         IReadOnlyList<LocalizerLookup>? callsites = null,
         IReadOnlyList<LocalePack>? packs = null,
-        IReadOnlyList<BuiltAssembly>? builtAssemblies = null)
+        IReadOnlyList<BuiltAssembly>? builtAssemblies = null,
+        ProjectFormats? formats = null,
+        IReadOnlyList<string>? projectFiles = null,
+        IReadOnlyList<LoadedProject>? projects = null)
     {
         ArgumentNullException.ThrowIfNull(checker);
         ArgumentNullException.ThrowIfNull(project);
@@ -55,6 +63,6 @@ public static class ProjectLinterTestFactory
 
         var run = RunLocalizations.Resolve(_ => [LocaleFormatTestFactory.Json.RuntimeFormat], [project], _ => localizationFiles, packs ?? [], builtAssemblies ?? []);
 
-        return new ProjectLinter([checker]).Lint(project, localizationFiles, callsites ?? [], packs ?? [], run, restsOnUnrecognized: false);
+        return new ProjectLinter([checker]).Lint(project, localizationFiles, callsites ?? [], packs ?? [], run, restsOnUnrecognized: false, formats, projectFiles ?? localizationFiles, projects ?? [project]);
     }
 }

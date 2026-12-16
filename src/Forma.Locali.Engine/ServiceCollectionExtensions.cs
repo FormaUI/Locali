@@ -71,6 +71,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IProjectRuleChecker, LocaleSourceChecker>();
         services.AddSingleton<IProjectRuleChecker, CultureInRootNamespaceChecker>();
         services.AddSingleton<IProjectRuleChecker, RuntimeVersionChecker>();
+        services.AddSingleton<IProjectRuleChecker, JsonFileWithoutFormatChecker>();
 
         services.AddSingleton<ISchemaLinter, SchemaLinter>();
         services.AddSingleton<ISourceLinter, SourceLinter>();

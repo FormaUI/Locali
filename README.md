@@ -458,6 +458,7 @@ under 100, a file rule in the 100s, and a callsite rule in the 200s.
 | LOC0124 | Error | A satellite assembly holds a locale file under a name whose culture is not the satellite's |
 | LOC0125 | Error | An entry is given a value that is neither text nor null |
 | LOC0126 | Error | The file's format finds something wrong with it that no rule of this release names |
+| LOC0127 | Warning | A JSON file carries `$localization` in a project whose build gives no format for `.json` files, so the build embeds it nowhere |
 | LOC0200 | Error | A plural expression reads a name nothing supplies |
 | LOC0201 | Error | The value count does not match the key's distinct holes and expression arguments |
 | LOC0202 | Error | An expression naming no argument is given no value |
@@ -498,7 +499,7 @@ either project.
 | Engine | `Rules/` | Rule contracts, rule contexts, shared hole-name reading |
 | Engine | `Rules/Files/` | Rules over a locale file |
 | Engine | `Rules/Sources/` | Rules over a callsite |
-| Engine | `Rules/Projects/` | Rules over a project: its locale files read whole, and the runtime it compiles against |
+| Engine | `Rules/Projects/` | Rules over a project: its locale files read whole, its files no format reads, and the runtime it compiles against |
 | Engine | `Flow/` | Following a lookup's locale back to where the runtime decided its type, and a key passed through parameters to the calls writing it, through each method's paths, across the projects of a run, and holding hints to it |
 | Engine | `Sources/` | Finding callsites, and resolving a project's locale files, the locale packs carrying files for it, and the assemblies of the run an application's files are read for, for the project rules |
 | Tool | `Cli/` | Argument parsing and exit codes |
