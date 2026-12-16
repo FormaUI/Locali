@@ -550,7 +550,9 @@ none of a file the format fails on, so nothing checks them.
 **Silent where.** The project's core version can't be read, as for a core built from source, and
 only running the backend shows the failure: a dependency that won't load, a type that doesn't
 implement both interfaces, a constructor that throws, an extension, or a file it fails on. The
-failure may then be the version difference the run can't see. A failure the assembly's metadata shows, as an abstract
+failure may then be the version difference the run can't see. A file the format fails inspecting
+is silent as well where the file claims to be no locale file, outside the folder of locale files,
+with no culture in its name and no marker, since the runtime never reads it. A failure the assembly's metadata shows, as an abstract
 type, is reported whatever the version. The project takes another version of Forma's
 localization core, whose backend the run doesn't load.
 

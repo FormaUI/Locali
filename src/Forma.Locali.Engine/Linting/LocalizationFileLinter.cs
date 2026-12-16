@@ -63,7 +63,8 @@ public sealed class LocalizationFileLinter(ISchemaLinter schema, ILocaleFormat l
         }
         catch (LocaleBackendException exception)
         {
-            return exception.Format.Diagnose(filePath, exception.Problem) is { } diagnostic ? [diagnostic] : [];
+            // A file claiming to be no locale file is none the runtime reads, whatever the format does inspecting it.
+            return (isNamedAsLocaleFile || HasMarker(content)) && exception.Format.Diagnose(filePath, exception.Problem) is { } diagnostic ? [diagnostic] : [];
         }
 
         // A file whose members the format read carries the marker at its top level; one it read none of, anywhere in its text.

@@ -753,6 +753,23 @@ public sealed class LintingServiceTests
         Assert.DoesNotContain(result.Diagnostics, diagnostic => diagnostic.Code == LintingCodes.UnusableLocaleFormat);
     }
 
+    [Fact]
+    public async Task Should_leave_a_file_claiming_to_be_no_locale_file_the_format_its_project_loads_throws_inspecting_alone()
+    {
+        // Arrange — the file sits outside the folder of locale files, names no culture and carries no marker, so the runtime never reads it.
+        using var directory = new TempDirectory();
+        var project = directory.Write("Contoso.App.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        directory.Write(Path.Combine("Docs", "notes.loc"), "just some notes");
+        var backend = LocaleBackendTestFactory.Shared("Contoso.Backend", LocaleBackendTestFactory.LineBackend(inspecting: ThrowsNotHere));
+        var loader = new StubProjectLoader(LineProject(project, CompilationTestFactory.ReferencedFiles("Contoso.App", WritePage(directory)), backend));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Empty(result.Diagnostics);
+    }
+
     [Theory]
     [InlineData("Contoso.Backend.NoInspection", "", "return null!;")]
     [InlineData("Contoso.Backend.NoMembers", "", "return new LocaleFileInspection(null!, [], true, LocaleFileAcceptance.Accepted, null);")]
