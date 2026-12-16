@@ -52,9 +52,9 @@ that a project reads through one format. Their steps, in order:
 3. **Each application's reading of its libraries and packs,** done: through the application's one format, each finding
    that holds in only some readings naming the applications it holds in.
 4. **What an unread format leaves:** inconclusive findings, `unavailableFormat`, the unavailable-format notice, and
-   the JSON report's formats. Until it lands, a project whose files the run doesn't read, and each project the files a
-   pack doing so embeds name, is left out of every rule that reads its files together, and the run doesn't say which
-   files it left unread.
+   the JSON report's formats. Until it lands, a project whose files the run doesn't read, or holding a file its format
+   throws reading, and each project the files a pack doing so embeds name, is left out of every rule that reads its
+   files together, and the run doesn't say which files it left unread.
 5. **A test backend, end to end.** Its application embeds its own files until Forma answers
    [L2](requests.md#l2-a-backends-locale-files-reach-the-application-through-the-build).
 

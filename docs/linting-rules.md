@@ -99,9 +99,10 @@ through a package or through another project. Forma's JSON backend,
   chooses no format for it.
 
 A project whose files the run doesn't read may keep any of its entries in them, and a locale
-pack doing so may keep the entries of each project its embedded files name. A pack that no
-project of a reading references is unread in that reading in the same way, counting every file
-it embeds, whatever its extension. The rules over
+pack doing so may keep the entries of each project its embedded files name. So may a project or
+a pack holding a file a loaded format throws reading. A pack that no project of a reading
+references is unread in that reading in the same way, counting every file it embeds, whatever its
+extension. The rules over
 names still hold each file that is certainly one of its locale files, such as LOC0025. No rule
 reads those projects' files together, and no rule holds their lookups, or a lookup of one of
 their types, to a type's entries.

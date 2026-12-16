@@ -754,6 +754,79 @@ public sealed class LintingServiceTests
     }
 
     [Fact]
+    public async Task Should_leave_a_lookup_a_file_the_format_throws_reading_may_answer_alone()
+    {
+        // Arrange — the throwing file may hold the entry the other file leaves out.
+        using var directory = new TempDirectory();
+        var project = directory.Write("Contoso.App.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        directory.Write(Path.Combine(".locales", "Page.he.loc"), LineFile("he", "Today=Hayom"));
+        directory.Write(Path.Combine(".locales", "he", "Page.loc"), LineFile("he", "Tomorrow=Machar"));
+        var backend = LocaleBackendTestFactory.Shared("Contoso.Backend.HeFolder", LocaleBackendTestFactory.LineBackend(reading: ThrowsIn("he/Page.loc")));
+        var loader = new StubProjectLoader(LineProject(project, CompilationTestFactory.ReferencedFiles("Contoso.App", WritePage(directory)), backend));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal([LintingCodes.UnusableLocaleFormat], result.Diagnostics.Codes());
+    }
+
+    [Fact]
+    public async Task Should_leave_a_culture_a_file_the_format_throws_reading_may_localize_a_type_in_alone()
+    {
+        // Arrange — the throwing file may localize Page in Spanish, which another file of the assembly carries.
+        using var directory = new TempDirectory();
+        var project = directory.Write("Contoso.App.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        directory.Write(Path.Combine(".locales", "Page.he.loc"), LineFile("he", "Tomorrow=Machar"));
+        directory.Write(Path.Combine(".locales", "Page.es.loc"), LineFile("es", "Tomorrow=Manana"));
+        directory.Write(Path.Combine(".locales", "Other.es.loc"), LineFile("es", "Today=Hoy"));
+        directory.Write("Other.cs", "namespace Contoso.App; public sealed class Other;");
+        var backend = LocaleBackendTestFactory.Shared("Contoso.Backend.Spanish", LocaleBackendTestFactory.LineBackend(reading: ThrowsIn("Page.es.loc")));
+        var loader = new StubProjectLoader(LineProject(project, CompilationTestFactory.ReferencedFiles("Contoso.App", WritePage(directory), Path.Combine(directory.Root, "Other.cs")), backend));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal([LintingCodes.UnusableLocaleFormat], result.Diagnostics.Codes());
+    }
+
+    [Fact]
+    public async Task Should_leave_a_lookup_a_file_the_format_throws_reading_may_answer_alone_where_the_projects_core_version_can_not_be_read()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var project = directory.Write("Contoso.App.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        directory.Write(Path.Combine(".locales", "Page.he.loc"), LineFile("he", "Today=Hayom"));
+        directory.Write(Path.Combine(".locales", "he", "Page.loc"), LineFile("he", "Tomorrow=Machar"));
+        var backend = LocaleBackendTestFactory.Shared("Contoso.Backend.HeFolder", LocaleBackendTestFactory.LineBackend(reading: ThrowsIn("he/Page.loc")));
+        var loaded = LineProject(project, CompilationTestFactory.ReferencedFiles("Contoso.App", WritePage(directory)), backend) with { LocalizationRuntime = new LocalizationRuntimeReference(LocalizationRuntimeSource.Assembly, null) };
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, new StubProjectLoader(loaded)).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Empty(result.Diagnostics);
+    }
+
+    [Fact]
+    public async Task Should_leave_a_lookup_a_pack_file_the_format_throws_reading_may_answer_alone()
+    {
+        // Arrange — the application reads the pack through its own format, which throws reading the pack's file.
+        using var directory = new TempDirectory();
+        var (pack, packProject) = LinePack(directory);
+        directory.Write(Path.Combine(".locales", "Page.he.loc"), LineFile("he", "Today=Hayom"));
+        var backend = LocaleBackendTestFactory.Shared("Contoso.Backend.Packs", LocaleBackendTestFactory.LineBackend(reading: ThrowsIn("Contoso.App/Page.he.loc")));
+        var loader = new StubProjectLoader(packProject, LineProject(directory.Write("Contoso.App.csproj", """<Project Sdk="Microsoft.NET.Sdk" />"""), Application("Contoso.App", pack, WritePage(directory)), backend));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal([LintingCodes.UnusableLocaleFormat], result.Diagnostics.Codes());
+    }
+
+    [Fact]
     public async Task Should_report_a_library_lookup_the_application_reading_it_finds_no_entry_for()
     {
         // Arrange — the application reads the library's files through its own format, to which a .json file is no locale file.
@@ -2301,6 +2374,10 @@ public sealed class LintingServiceTests
     // A project reading its files through the line backend, a format the tool doesn't carry, for '.loc' files.
     // A statement a test backend runs to throw.
     private const string ThrowsNotHere = "if (fileName.Length > 0) { throw new System.InvalidOperationException(\"Not here.\"); }";
+
+    // A statement a test backend runs to throw on a file whose path ends with the one given, written with forward slashes.
+    private static string ThrowsIn(string pathEnd)
+        => $$"""if (fileName.Replace('\\', '/').EndsWith("{{pathEnd}}", System.StringComparison.Ordinal)) { throw new System.InvalidOperationException("Not here."); }""";
 
     private static LoadedProject LineProject(string path, Compilation compilation, MetadataReference? backend = null)
         => new(path, LocaleBackendTestFactory.WithoutJson(compilation).AddReferences(backend ?? LocaleBackendTestFactory.Shared("Contoso.Backend", LocaleBackendTestFactory.LineBackend())), false, false)
