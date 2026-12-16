@@ -170,7 +170,7 @@ public sealed class LintingService(
         }
 
         var holding = diagnostics.Where(diagnostic => diagnostic.IsUnrecognized).SelectMany(diagnostic => ReadersOf(diagnostic.Path)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var (projectDiagnostics, coverage, formatReports) = LintProjects(target, wanted, linted, readings, partial.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase), holding, ReadersOf, cancellationToken);
+        var (projectDiagnostics, coverage, formatReports) = LintProjects(target, wanted, linted, formats, readings, partial.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase), holding, ReadersOf, cancellationToken);
 
         // The linting configuration is asked about every file beneath the path, even one with nothing to report or one the run
         // leaves unread, such as another solution's in the same folder, so a glob matching only those is not mistaken for one
@@ -396,6 +396,7 @@ public sealed class LintingService(
         LintingTarget target,
         HashSet<string> wanted,
         List<(LoadedProject Project, SourceLintResult Sources)> linted,
+        IReadOnlyDictionary<string, ProjectFormat> formats,
         ProjectReadings readings,
         HashSet<string> partial,
         HashSet<string> holding,
@@ -487,7 +488,7 @@ public sealed class LintingService(
 
                 var restsOnUnrecognized = partial.Contains(projectPath) && holding.Contains(projectPath);
                 readingsFound[index].Add(new ProjectReading(reading.Format, applications));
-                readingReports.Add(ReportFormat(reading.Format, project, applications, target, projects, packFilesOutOfReach));
+                readingReports.Add(ReportFormat(reading.Format, formats, project, applications, target, projects, packFilesOutOfReach));
                 findings[index].Add(_projects.Lint(project, LocaleFilesOf(target, reading.Format, project.Path), callsites, packs, localizations, restsOnUnrecognized));
                 checkedAgainst[index].Add(localizations);
             }
@@ -516,9 +517,11 @@ public sealed class LintingService(
 
     // How the run read a project's locale files in one of its readings: through the reading's format, chosen by the application whose
     // reading it is, or by the project where it's read on its own, every file read where the run reads through it but those it failed on,
-    // and each file of a pack the reading doesn't reach that names the project's assembly unread.
+    // and each file of a pack the reading doesn't reach that names the project's assembly unread. Readings through one loaded format share
+    // its first project's choice, so how the format was chosen is the choosing project's own.
     private static FormatReport ReportFormat(
         ProjectFormat format,
+        IReadOnlyDictionary<string, ProjectFormat> formats,
         LoadedProject project,
         IReadOnlyList<string> applications,
         LintingTarget target,
@@ -528,6 +531,7 @@ public sealed class LintingService(
         var projectPath = Path.GetFullPath(project.Path);
         var isOwn = applications.Count == 0 || applications.Contains(projectPath, StringComparer.OrdinalIgnoreCase);
         var chooser = isOwn ? project : projects.All.FirstOrDefault(candidate => Path.GetFullPath(candidate.Path).Equals(applications[0], StringComparison.OrdinalIgnoreCase)) ?? project;
+        var chosen = formats.GetValueOrDefault(Path.GetFullPath(chooser.Path)) ?? format;
         var readFailures = (format.Format?.RuntimeFormat as LocaleBackendFormat)?.ReadFailures ?? new Dictionary<string, (string Problem, string CultureName)>();
         var assemblyName = project.Compilation?.AssemblyName;
         UnreadFile[] packFiles = [.. packFilesOutOfReach
@@ -545,7 +549,7 @@ public sealed class LintingService(
             format.Identity is { } identity ? ResolvedVersionOf(chooser, identity) : null,
             format.Format?.RuntimeFormat is { } runtimeFormat ? VersionOf((runtimeFormat as LocaleBackendFormat)?.BackendType.Assembly ?? runtimeFormat.GetType().Assembly) : null,
             format.IsBuiltIn,
-            format.IsConfigured ? FormatSelection.Configured : format.Identity is null ? FormatSelection.None : format.Candidates.Count == 0 ? FormatSelection.Default : FormatSelection.Discovered,
+            chosen.IsConfigured ? FormatSelection.Configured : chosen.Identity is null ? FormatSelection.None : chosen.Candidates.Count == 0 ? FormatSelection.Default : FormatSelection.Discovered,
             format.Status,
             format.Format is null ? problem : null,
             format.Format is null ? [] : [.. files.Where(file => format.IsLocaleFile(file) && !readFailures.ContainsKey(file))],

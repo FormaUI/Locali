@@ -834,6 +834,27 @@ public sealed class LintingServiceTests
     }
 
     [Fact]
+    public async Task Should_report_how_each_project_reading_through_one_format_chose_it()
+    {
+        // Arrange — both read through Forma's JSON, one resolving it through a reference and the other resolving no format.
+        using var directory = new TempDirectory();
+        var resolving = directory.Write(Path.Combine("Resolving", "Resolving.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var bare = directory.Write(Path.Combine("Bare", "Bare.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        directory.Write(Path.Combine("Resolving", ".locales", "he.json"), LocalizationFileFakeData.Valid);
+        directory.Write(Path.Combine("Bare", ".locales", "he.json"), LocalizationFileFakeData.Valid);
+        var loader = new StubProjectLoader(
+            new LoadedProject(resolving, CompilationTestFactory.Referenced(), false, false),
+            new LoadedProject(bare, LocaleBackendTestFactory.WithoutJson(CompilationTestFactory.Referenced()), false, false));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal(
+            [(bare, FormatSelection.Default), (resolving, FormatSelection.Discovered)],
+            result.Formats.Select(report => (report.Project, report.Selection)));
+    }
+    [Fact]
     public async Task Should_report_the_files_a_format_the_run_can_not_use_leaves_unread_with_why()
     {
         // Arrange
