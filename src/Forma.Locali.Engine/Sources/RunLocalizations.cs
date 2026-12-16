@@ -12,7 +12,7 @@ public sealed class RunLocalizations
     private readonly Dictionary<string, ProjectLocalization> _byAssembly = [with(StringComparer.Ordinal)];
     private readonly Dictionary<string, ILocaleFileFormat> _formats = [with(StringComparer.OrdinalIgnoreCase)];
     private readonly HashSet<string> _unreadAssemblies = [with(StringComparer.Ordinal)];
-    private ILookup<string, CultureInfo> _unreadCultures = Enumerable.Empty<CultureInfo>().ToLookup(_ => string.Empty);
+    private ILookup<string, UnreadLocaleFile> _unreadFiles = Enumerable.Empty<UnreadLocaleFile>().ToLookup(file => file.AssemblyName);
     private string? _namesExtension;
 
     private RunLocalizations()
@@ -62,12 +62,12 @@ public sealed class RunLocalizations
         }
 
         // Which files a format failed on is known only once it has read them all.
-        run._unreadCultures = (unreadFiles?.Invoke() ?? []).ToLookup(file => file.AssemblyName, file => file.Culture, StringComparer.Ordinal);
+        run._unreadFiles = (unreadFiles?.Invoke() ?? []).ToLookup(file => file.AssemblyName, StringComparer.Ordinal);
 
         return run;
     }
 
-    /// <summary>Whether a locale file the run left unread may localize a type of the assembly in a culture the predicate accepts: one of the assembly's own, one a locale pack holds for it, or, where the assembly reading the type is an application, one of the application's.</summary>
+    /// <summary>Whether a locale file the run left unread may localize a type of the assembly in a culture the predicate accepts: one of the assembly's own, one a locale pack holds for it, or, where the assembly reading the type is an application, one of the application's named for the assembly.</summary>
     /// <param name="assemblyName">The assembly declaring the type.</param>
     /// <param name="readerAssemblyName">The assembly of the project whose lookup reads the type, or null where none does.</param>
     /// <param name="isCulture">Whether a culture is one the finding concerns.</param>
@@ -76,13 +76,10 @@ public sealed class RunLocalizations
         ArgumentException.ThrowIfNullOrEmpty(assemblyName);
         ArgumentNullException.ThrowIfNull(isCulture);
 
-        bool HoldsUnread(string name)
-        {
-            return _unreadCultures[name].Any(isCulture);
-        }
-
-        return HoldsUnread(assemblyName)
-            || (readerAssemblyName is { } reader && reader != assemblyName && _byAssembly.GetValueOrDefault(reader) is { IsApplication: true } && HoldsUnread(reader));
+        // Any file of the assembly may hold entries for any of its types, through a section named from its root.
+        return _unreadFiles[assemblyName].Any(file => isCulture(file.Culture))
+            || (readerAssemblyName is { } reader && reader != assemblyName && _byAssembly.GetValueOrDefault(reader) is { IsApplication: true } application
+                && _unreadFiles[reader].Any(file => isCulture(file.Culture) && application.IsUnreadFileFor(file.Path, assemblyName)));
     }
 
     /// <summary>Whether a project of the run builds the assembly and the run read none of its locale files, its format being one it can't read through.</summary>

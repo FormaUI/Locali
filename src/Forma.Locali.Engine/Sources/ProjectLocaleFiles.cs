@@ -42,6 +42,7 @@ public static class ProjectLocaleFiles
         var configPaths = GetConfigPaths(project);
         var localesDir = ReadLocalesDir(new ProjectLocaleSource([], configPaths, format), compilation.AssemblyName!);
         var files = new List<ProjectLocaleFile>();
+        var unreadFileNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var file in localizationFiles)
         {
@@ -74,9 +75,10 @@ public static class ProjectLocaleFiles
                 continue;
             }
 
-            // A file that will not read is the file rules' business, and the runtime reads nothing from it.
+            // A file that will not read is the file rules' business, and the runtime reads nothing from it; its name says what it may hold.
             if (Read(format, fullPath, fileName.Culture) is not { } read)
             {
+                unreadFileNames[fullPath] = name;
                 continue;
             }
 
@@ -101,6 +103,7 @@ public static class ProjectLocaleFiles
             compilation.AssemblyName!,
             ResourceTypeNames.GetAll(compilation),
             files,
+            unreadFileNames,
             source,
             localesDir,
             packLocalizations,

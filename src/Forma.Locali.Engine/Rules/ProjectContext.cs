@@ -54,7 +54,7 @@ public sealed class ProjectContext(
         return Localization is { } own && own.AssemblyName == assemblyName ? own : Run?.ForAssembly(assemblyName);
     }
 
-    /// <summary>Whether a locale file the run left unread may localize a type of the owner's assembly in a culture the predicate accepts: one of the assembly's own, one a locale pack holds for it, or, where this project is an application, one of its own.</summary>
+    /// <summary>Whether a locale file the run left unread may localize a type of the owner's assembly in a culture the predicate accepts: one of the assembly's own, one a locale pack holds for it, or, where this project is an application, one of its own named for the assembly.</summary>
     /// <param name="owner">The locale files of the assembly declaring the type.</param>
     /// <param name="isCulture">Whether a culture is one the finding concerns.</param>
     public bool MayBeSupplied(ProjectLocalization owner, Func<CultureInfo, bool> isCulture)

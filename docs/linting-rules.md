@@ -108,13 +108,13 @@ loaded format throws reading, or one of a locale pack that no project of a readi
 which is unread in that reading, whatever its extension. It may keep any entry for the types of
 the assembly it localizes, its project's or the one a pack's file names, in the culture its name
 gives it. So a finding that an entry or a type's localization is missing is **inconclusive**
-where such a file may supply it: one localizing the type's assembly, or one of the application
-whose lookup reads the type, in a culture the finding concerns, or in any culture where the run can't
-read the file's name. That holds for LOC0119, LOC0207 and LOC0217. An inconclusive finding never
-fails a run: the summary counts them apart from those of a project on another version,
-`--verbose` lists each under its code, and the JSON report counts them and lists each under its
-project's `formats`. Every other finding of the project is reported, and a lookup such a file
-may answer counts as short of fully checked, for `unavailableFormat`.
+where such a file may supply it, in a culture the finding concerns: one localizing the type's
+assembly, or one of the application whose lookup reads the type, named for the type's assembly as
+an application's files for another assembly are. That holds for LOC0119, LOC0207 and LOC0217.
+An inconclusive finding never fails a run: the summary counts them apart from those of a project
+on another version, `--verbose` lists each under its code, and the JSON report counts them and
+lists each under its project's `formats`. Every other finding of the project is reported, and a
+lookup such a file may answer counts as short of fully checked, for `unavailableFormat`.
 
 A restored project whose own files the run doesn't read, with no diagnostic saying so, as one on
 another version of the core whose format the tool doesn't carry, is a **notice**, which never

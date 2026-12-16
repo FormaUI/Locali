@@ -1275,29 +1275,11 @@ public sealed class LintingServiceTests
     }
 
     [Fact]
-    public async Task Should_hold_an_applications_lookup_of_a_library_type_a_file_of_the_application_the_format_throws_reading_may_answer_inconclusive()
+    public async Task Should_hold_an_applications_lookup_of_a_library_type_a_file_of_the_application_named_for_the_library_the_format_throws_reading_may_answer_inconclusive()
     {
-        // Arrange — the application's own Hebrew files may carry entries for the library's Widget, and its format throws reading one.
+        // Arrange — the application's Hebrew file named for the library's Widget may carry its entries, and its format throws reading it.
         using var directory = new TempDirectory();
-        var libraryPath = directory.Write(Path.Combine("Widgets", "Contoso.Widgets.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
-        directory.Write(Path.Combine("Widgets", ".locales", "Widget.he.loc"), LineFile("he", "Today=Hayom"));
-        var library = CompilationTestFactory.Referenced("namespace Contoso.Widgets; public sealed class Widget;").WithAssemblyName("Contoso.Widgets");
-        var page = directory.Write(Path.Combine("Contoso.App", "Page.cs"), """
-            using Forma.Framework.Localization;
-
-            namespace Contoso.App;
-
-            public sealed class Page
-            {
-                private IStringLocale<Contoso.Widgets.Widget> L { get; } = default!;
-
-                public void Show() => _ = L["Tomorrow"];
-            }
-            """);
-        directory.Write(Path.Combine("Contoso.App", ".locales", "Page.he.loc"), LineFile("he", "Today=Hayom"));
-        var backend = LocaleBackendTestFactory.Shared("Contoso.Backend.AppHebrew", LocaleBackendTestFactory.LineBackend(reading: ThrowsIn("Contoso.App/.locales/Page.he.loc")));
-        var app = LineProject(directory.Write(Path.Combine("Contoso.App", "Contoso.App.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />"""), Application("Contoso.App", library, page), backend);
-        var loader = new StubProjectLoader(new LoadedProject(libraryPath, library, false, false), app);
+        var loader = ApplicationLookingUpALibraryType(directory, "Contoso.Widgets.Widget.he.loc");
 
         // Act
         var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
@@ -1306,6 +1288,22 @@ public sealed class LintingServiceTests
         Assert.Multiple(
             () => Assert.Equal([LintingCodes.UnusableLocaleFormat], result.Diagnostics.Codes()),
             () => Assert.Equal([LintingCodes.MissingLocalization], result.Inconclusive.Select(finding => finding.Diagnostic.Code)));
+    }
+
+    [Fact]
+    public async Task Should_report_an_applications_lookup_of_a_library_type_a_file_of_the_application_named_for_its_own_type_the_format_throws_reading_can_not_answer()
+    {
+        // Arrange — the application's Hebrew file named for its own Page is read for its own types alone, and its format throws reading it.
+        using var directory = new TempDirectory();
+        var loader = ApplicationLookingUpALibraryType(directory, "Page.he.loc");
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal([LintingCodes.UnusableLocaleFormat, LintingCodes.MissingLocalization], result.Diagnostics.Codes().OrderBy(code => code.Id)),
+            () => Assert.Empty(result.Inconclusive));
     }
 
     [Fact]
@@ -2802,6 +2800,32 @@ public sealed class LintingServiceTests
             .AddSyntaxTrees(paths.Select(path => CSharpSyntaxTree.ParseText(File.ReadAllText(path), path: path)));
 
         return compilation.WithOptions(compilation.Options.WithOutputKind(OutputKind.ConsoleApplication));
+    }
+
+    // The library Contoso.Widgets, with a Hebrew file for its Widget lacking 'Tomorrow', and the application Contoso.App, whose Page looks
+    // 'Tomorrow' up for Widget, and whose format throws reading its own Hebrew file of the name given in its folder of locale files.
+    private static StubProjectLoader ApplicationLookingUpALibraryType(TempDirectory directory, string throwingFileName)
+    {
+        var libraryPath = directory.Write(Path.Combine("Widgets", "Contoso.Widgets.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        directory.Write(Path.Combine("Widgets", ".locales", "Widget.he.loc"), LineFile("he", "Today=Hayom"));
+        var library = CompilationTestFactory.Referenced("namespace Contoso.Widgets; public sealed class Widget;").WithAssemblyName("Contoso.Widgets");
+        var page = directory.Write(Path.Combine("Contoso.App", "Page.cs"), """
+            using Forma.Framework.Localization;
+
+            namespace Contoso.App;
+
+            public sealed class Page
+            {
+                private IStringLocale<Contoso.Widgets.Widget> L { get; } = default!;
+
+                public void Show() => _ = L["Tomorrow"];
+            }
+            """);
+        directory.Write(Path.Combine("Contoso.App", ".locales", throwingFileName), LineFile("he", "Today=Hayom"));
+        var backend = LocaleBackendTestFactory.Shared($"Contoso.Backend.{Path.GetFileNameWithoutExtension(throwingFileName).Replace(".", string.Empty, StringComparison.Ordinal)}", LocaleBackendTestFactory.LineBackend(reading: ThrowsIn($"Contoso.App/.locales/{throwingFileName}")));
+        var app = LineProject(directory.Write(Path.Combine("Contoso.App", "Contoso.App.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />"""), Application("Contoso.App", library, page), backend);
+
+        return new StubProjectLoader(new LoadedProject(libraryPath, library, false, false), app);
     }
 
     // A locale pack beneath the run's folder, resolving no format of its own, embedding a line file that gives Contoso.App's Page 'Tomorrow'
