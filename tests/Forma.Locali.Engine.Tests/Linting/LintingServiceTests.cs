@@ -812,6 +812,113 @@ public sealed class LintingServiceTests
     }
 
     [Fact]
+    public async Task Should_report_the_format_a_project_reads_its_files_through_with_the_files_it_read()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var project = directory.Write("Scratch.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var file = directory.Write(Path.Combine(".locales", "he.json"), LocalizationFileFakeData.Valid);
+        var loader = new StubProjectLoader(new LoadedProject(project, CompilationTestFactory.Referenced(), false, false));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        var report = Assert.Single(result.Formats);
+        Assert.Multiple(
+            () => Assert.Equal((project, ProjectFormatStatus.Available, FormatSelection.Discovered, true, false), (report.Project, report.Status, report.Selection, report.IsBuiltIn, report.IsNotice)),
+            () => Assert.Equal([file], report.ReadFiles),
+            () => Assert.Empty(report.UnreadFiles),
+            () => Assert.NotNull(report.LocaliVersion),
+            () => Assert.Equal(report.LocaliVersion, report.ResolvedVersion));
+    }
+
+    [Fact]
+    public async Task Should_report_the_files_a_format_the_run_can_not_use_leaves_unread_with_why()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var project = directory.Write("Contoso.App.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var file = directory.Write(Path.Combine(".locales", "he.yaml"), "Tomorrow: Machar");
+        var app = LocaleBackendTestFactory.WithoutJson(CompilationTestFactory.ReferencedFiles("Contoso.App", WritePage(directory))).AddReferences(YamlBackend());
+        var loader = new StubProjectLoader(new LoadedProject(project, app, false, false));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        var report = Assert.Single(result.Formats);
+        var unread = Assert.Single(report.UnreadFiles);
+        Assert.Multiple(
+            () => Assert.Equal((ProjectFormatStatus.Unavailable, false, 0), (report.Status, report.IsNotice, report.ReadFiles.Count)),
+            () => Assert.Equal(file, unread.Path),
+            () => Assert.Contains("has no runtime assembly", unread.Reason, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Should_report_a_file_the_format_throws_reading_as_unread_with_why()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var project = directory.Write("Contoso.App.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var hebrew = directory.Write(Path.Combine(".locales", "Page.he.loc"), LineFile("he", "Tomorrow=Machar"));
+        var french = directory.Write(Path.Combine(".locales", "Page.fr.loc"), LineFile("fr", "Tomorrow=Demain"));
+        var backend = LocaleBackendTestFactory.Shared("Contoso.Backend.French", LocaleBackendTestFactory.LineBackend(reading: ThrowsIn("Page.fr.loc")));
+        var loader = new StubProjectLoader(LineProject(project, CompilationTestFactory.ReferencedFiles("Contoso.App", WritePage(directory)), backend));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        var report = Assert.Single(result.Formats);
+        var unread = Assert.Single(report.UnreadFiles);
+        Assert.Multiple(
+            () => Assert.Equal([hebrew], report.ReadFiles),
+            () => Assert.Equal(french, unread.Path),
+            () => Assert.Contains("reading it throws", unread.Reason, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Should_hold_a_format_the_run_leaves_unread_with_no_diagnostic_saying_so_a_notice()
+    {
+        // Arrange — the project takes another version of the core, so its backend isn't run.
+        using var directory = new TempDirectory();
+        var project = directory.Write("Contoso.App.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        directory.Write(Path.Combine(".locales", "Page.he.loc"), LineFile("he", "Tomorrow=Machar"));
+        var loaded = LineProject(project, CompilationTestFactory.ReferencedFiles("Contoso.App", WritePage(directory))) with { LocalizationRuntime = new LocalizationRuntimeReference(LocalizationRuntimeSource.Package, "0.0.1") };
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, new StubProjectLoader(loaded)).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        var report = Assert.Single(result.Formats);
+        Assert.Multiple(
+            () => Assert.Empty(result.Diagnostics),
+            () => Assert.Equal((ProjectFormatStatus.Unavailable, true, 1), (report.Status, report.IsNotice, report.UnreadFiles.Count)),
+            () => Assert.Contains("another version", report.Problem, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Should_report_a_library_read_through_an_applications_format_under_the_application()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var (library, libraryProject, _) = LibraryProject(directory, ("Widget.he.loc", LineFile("he", "Tomorrow=Machar")));
+        var app = LineApplication(directory, "Contoso.App", library);
+        var loader = new StubProjectLoader(libraryProject, app);
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        var report = Assert.Single(result.Formats, report => report.Project == libraryProject.Path);
+        Assert.Multiple(
+            () => Assert.Equal([app.Path], report.Applications),
+            () => Assert.Equal((".loc", false), (Assert.Single(report.Extensions!), report.IsBuiltIn)),
+            () => Assert.Single(report.ReadFiles));
+    }
+
+    [Fact]
     public async Task Should_report_a_lookup_no_file_the_format_throws_reading_could_answer()
     {
         // Arrange — the throwing file is French, which no Hebrew reader of Page reads.
@@ -1139,7 +1246,7 @@ public sealed class LintingServiceTests
         // Arrange — the format's runtime assembly is on no disk, so the run reads none of the project's files.
         using var directory = new TempDirectory();
         var project = directory.Write("Contoso.App.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
-        var app = CompilationTestFactory.ReferencedFiles("Contoso.App", WritePage(directory)).AddReferences(YamlBackend());
+        var app = LocaleBackendTestFactory.WithoutJson(CompilationTestFactory.ReferencedFiles("Contoso.App", WritePage(directory))).AddReferences(YamlBackend());
         var loader = new StubProjectLoader(new LoadedProject(project, app, false, false));
 
         // Act

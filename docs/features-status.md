@@ -51,8 +51,8 @@ that a project reads through one format. Their steps, in order:
    finding the files of each format's extension, and reading a project's files through the format it loads.
 3. **Each application's reading of its libraries and packs,** done: through the application's one format, each finding
    that holds in only some readings naming the applications it holds in.
-4. **What an unread format leaves:** inconclusive findings and `unavailableFormat` done; the unavailable-format notice
-   and the JSON report's formats remain. Until they land, the run doesn't say which files it left unread.
+4. **What an unread format leaves,** done: inconclusive findings, `unavailableFormat`, the unavailable-format notice,
+   and the formats and unread files the summary counts and the JSON report lists.
 5. **A test backend, end to end.** Its application embeds its own files until Forma answers
    [L2](requests.md#l2-a-backends-locale-files-reach-the-application-through-the-build).
 

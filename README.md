@@ -222,10 +222,22 @@ throws reading, may supply what they find missing:
 1 finding(s) were inconclusive, since a locale file the run left unread may supply what they find missing; pass --verbose or --report to list each.
 ```
 
-A line after the summary counting lookups, referenced projects, unverified projects or findings
-says where each is listed. `--verbose` lists them before the summary, with each project on
-another version of the runtime, in the order the summary counts them: an unchecked lookup or an
-inconclusive finding at its position, and a project by its path, in the words of its count:
+A project whose locale files the run can't read through the format their application reads
+them with, where no diagnostic says so, as one whose format is built for another version of
+Forma's localization core, is a notice, which never fails a run. The console counts those
+projects after the summary, and counts each locale file the run left unread, whatever left it
+so, as [Rules](docs/linting-rules.md#each-projects-formats) sets out:
+
+```text
+1 project(s) read their locale files through a format the run can't use, which no diagnostic reports; pass --verbose or --report to list each and why.
+4 locale file(s) went unread; pass --verbose or --report to list each and why.
+```
+
+A line after the summary counting lookups, referenced projects, unverified projects, findings,
+projects reading through a format the run can't use, or unread files says where each is listed.
+`--verbose` lists them before the summary, with each project on another version of the runtime,
+in the order the summary counts them: an unchecked lookup or an inconclusive finding at its
+position, and a project or an unread file by its path, in the words of its count:
 
 ```text
 path(line,col): unchecked lookup: explanation
@@ -234,6 +246,8 @@ project: compiled from source, no assembly of its build on disk.
 project: takes 1.0.0-preview.33 of Forma's localization runtime while Locali targets 1.0.0-preview.31.
 project: compiles against a build of Forma's localization runtime Locali cannot hold to the 1.0.0-preview.31 it targets.
 path(line,col): inconclusive CODE: message
+project: reads its locale files through a format the run can't use, since reason.
+path: unread, since reason.
 ```
 
 The brief of what the run left out isn't listed: `--severity warning` reveals what the severity
@@ -283,6 +297,30 @@ and a line after the summary counts those projects of the version Locali targets
 otherwise; a partial entry names, as `localiRelease`, the latest release of Locali that targets
 its version where Locali records one, and lists under `inconclusive` each finding the run held
 inconclusive in the project, in the shape of a diagnostic.
+
+The report lists under `formats` each project the run checks, with its `project`, its
+`readings` and its `inconclusive` findings. The project has a reading for each format the run
+reads it through, and a reading carries:
+
+- `applications`: the applications of the run reading the project through the format, by path,
+  the project among them where it is an application, and none where no application reads it;
+- `extensions`: the extensions its locale files may end with, where the run sees the format;
+- `type` and `assembly`: the format's type and the assembly declaring it, where the run can tell
+  which format;
+- `version`: the version of that assembly the project choosing the format resolves, and
+  `localiVersion`, the version Locali ran;
+- `builtIn`: whether the run read the files through its own copy of the format;
+- `selection`: how the format was chosen, `default`, `discovered`, `configured` or `none`;
+- `status`: `available`, `ambiguous`, `unseen` or `unavailable`, with the `problem` that keeps
+  the run from reading the files where it doesn't read them;
+- `notice`: whether the run leaves the files unread with no diagnostic saying so;
+- `readFiles`: each locale file the run read;
+- `unreadFiles`: each locale file, or each that may be one, that the run left unread, with its
+  `path` and the `reason` it went unread.
+
+The project's `inconclusive` lists, in the shape of a diagnostic, each finding the run held
+inconclusive in it because a locale file the run left unread may supply what the finding finds
+missing.
 
 What Locali cannot check before the app runs, Forma's runtime checks while it runs. From Forma
 `1.0.0-preview.9`, `LocalizationOptions.Diagnostics`, set to `new() { Cultures = ["he", "es"] }`
@@ -452,7 +490,7 @@ either project.
 |---------|--------|-------|
 | Engine | `Cli/` | Target resolution, the options a run takes, the shared glob matcher |
 | Engine | `Configuration/` | Reading `.locali.json` into the linting configuration a run applies, with the hints it states and those each library of the run carries, and `.locale.json` for the runtime's rule |
-| Engine | `Diagnostics/` | `LintingCode`, the `LintingCodes` catalogue, `LintingDiagnostic`, and what a run found and how far it checked its lookups |
+| Engine | `Diagnostics/` | `LintingCode`, the `LintingCodes` catalogue, `LintingDiagnostic`, what a run found, how far it checked its lookups, and the formats it read each project through |
 | Engine | `Documents/` | The locale format, `ILocaleFormat`, and `LocaleFormat`, which inspects a locale file through the runtime's own format into its ordered entries and sections with their places |
 | Engine | `Formats/` | Finding the formats a project's references declare, choosing the one it reads its files through, and loading a backend the tool doesn't carry |
 | Engine | `Linting/` | The services that drive file and schema linting, and the rule each of a format's findings is reported under |

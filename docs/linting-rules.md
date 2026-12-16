@@ -112,9 +112,16 @@ where such a file may supply it: one localizing the type's assembly, or one of t
 whose lookup reads the type, in a culture the finding concerns, or in any culture where the run can't
 read the file's name. That holds for LOC0119, LOC0207 and LOC0217. An inconclusive finding never
 fails a run: the summary counts them apart from those of a project on another version,
-`--verbose` lists each under its code, and the JSON report counts them. Every other finding of
-the project is reported, and a lookup such a file may answer counts as short of fully checked,
-for `unavailableFormat`.
+`--verbose` lists each under its code, and the JSON report counts them and lists each under its
+project's `formats`. Every other finding of the project is reported, and a lookup such a file
+may answer counts as short of fully checked, for `unavailableFormat`.
+
+A restored project whose own files the run doesn't read, with no diagnostic saying so, as one on
+another version of the core whose format the tool doesn't carry, is a **notice**, which never
+fails a run. The summary counts those projects, and counts each locale file the run left unread,
+whatever left it so. `--verbose` lists each such project and file with why, and the JSON
+report's `formats` lists, for each project the run checks, each format it was read through, how
+the format was chosen, and the files the run read and left unread through it.
 
 ## Linting configuration (LOC0020–LOC0099)
 

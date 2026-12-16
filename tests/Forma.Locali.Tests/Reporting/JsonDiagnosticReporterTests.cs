@@ -207,6 +207,41 @@ public sealed class JsonDiagnosticReporterTests
     }
 
     [Fact]
+    public async Task Should_write_each_reading_of_a_projects_formats_under_the_project_with_its_files_and_what_their_absence_leaves_inconclusive()
+    {
+        // Arrange — an application reads its library through a format the run can't use.
+        using var directory = new TempDirectory();
+        var report = Path.Combine(directory.Root, "report.json");
+        var finding = new LintingDiagnostic("Widget.cs", 9, 31, LintingSeverity.Warning, LintingCodes.MissingLocalization, "Missing.") { RestsOnUnreadFiles = true };
+        UnreadFile unread = new("he.yaml", "'App.csproj' reads it, and 'Contoso.Yaml' has no runtime assembly");
+        var result = new LintingResult([], 1, [], 0)
+        {
+            Formats =
+            [
+                new("App.csproj", [], new("Contoso.Yaml.YamlFormat", "Contoso.Yaml"), [".yaml"], "2.0.0", null, false, FormatSelection.Discovered, ProjectFormatStatus.Unavailable, "'Contoso.Yaml' has no runtime assembly", [], []) { IsNotice = true },
+                new("Library.csproj", ["App.csproj"], new("Contoso.Yaml.YamlFormat", "Contoso.Yaml"), [".yaml"], "2.0.0", null, false, FormatSelection.Discovered, ProjectFormatStatus.Unavailable, "'Contoso.Yaml' has no runtime assembly", [], [unread]),
+            ],
+            Inconclusive = [new("Library.csproj", finding) { Reason = InconclusiveReason.UnreadFiles }],
+        };
+
+        // Act
+        await new JsonDiagnosticReporter(report).ReportAsync(result, TestContext.Current.CancellationToken);
+
+        // Assert
+        var written = LintReportTestReader.Read(await File.ReadAllTextAsync(report, TestContext.Current.CancellationToken));
+        var (app, library) = (written.Formats[0], written.Formats[1]);
+        var reading = Assert.Single(library.Readings);
+        Assert.Multiple(
+            () => Assert.Equal(("App.csproj", "Library.csproj"), (app.Project, library.Project)),
+            () => Assert.Equal((true, 0), (Assert.Single(app.Readings).Notice, app.Inconclusive.Count)),
+            () => Assert.Equal(["App.csproj"], reading.Applications),
+            () => Assert.Equal(("Contoso.Yaml.YamlFormat", "Contoso.Yaml", "2.0.0", null), (reading.Type, reading.Assembly, reading.Version, reading.LocaliVersion)),
+            () => Assert.Equal(("discovered", "unavailable", false), (reading.Selection, reading.Status, reading.Notice)),
+            () => Assert.Equal([unread], reading.UnreadFiles),
+            () => Assert.Equal([LintReportEntry.From(finding)], library.Inconclusive));
+    }
+
+    [Fact]
     public async Task Should_create_the_directory_the_report_goes_into()
     {
         // Arrange

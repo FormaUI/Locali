@@ -34,7 +34,7 @@ public sealed class LocaleBackends : ILocaleBackends
         var compatibility = RuntimeCompatibility.Of(project)?.Status;
         if (compatibility == RuntimeCompatibilityStatus.Mismatched)
         {
-            return Unavailable(chosen);
+            return Unavailable(chosen, $"'{identity}' is built for the version of Forma's localization core the project takes, and Locali runs no format built against another version than its own");
         }
 
         var (assemblyPath, isStoodIn) = RuntimeAssemblyOf(project, identity);
@@ -45,9 +45,10 @@ public sealed class LocaleBackends : ILocaleBackends
                 : $"at '{assemblyPath}'";
 
             // A project that wasn't restored is LOC0216's alone, since its formats can't be known.
+            var missing = $"'{identity}' has no runtime assembly {where}";
             return project.IsRestored
-                ? Unavailable(chosen, Diagnose(project, LintingCodes.MissingFormatAssembly, $"'{identity}', the format '{Path.GetFileName(project.Path)}' reads its locale files through, has no runtime assembly {where}, so Locali cannot load it and leaves them unread."))
-                : Unavailable(chosen);
+                ? Unavailable(chosen, missing, Diagnose(project, LintingCodes.MissingFormatAssembly, $"'{identity}', the format '{Path.GetFileName(project.Path)}' reads its locale files through, has no runtime assembly {where}, so Locali cannot load it and leaves them unread."))
+                : Unavailable(chosen, missing);
         }
 
         // What the backend throws on a file is reported only where the project's core is the version Locali targets.
@@ -71,9 +72,10 @@ public sealed class LocaleBackends : ILocaleBackends
         }
 
         // Where the project's core version can't be read, a failure only running the backend shows may be the version difference Locali can't see.
+        var unusable = $"'{identity}' cannot be used: {loaded.Problem}";
         return loaded.IsShownByRunning && compatibility != RuntimeCompatibilityStatus.Matched
-            ? Unavailable(chosen)
-            : Unavailable(chosen, Diagnose(project, LintingCodes.UnusableLocaleFormat, $"'{identity}', the format '{Path.GetFileName(project.Path)}' reads its locale files through, cannot be used: {loaded.Problem}, so Locali leaves them unread."));
+            ? Unavailable(chosen, $"{unusable}, which may be the difference between the version of Forma's localization core the project takes and the one Locali targets")
+            : Unavailable(chosen, unusable, Diagnose(project, LintingCodes.UnusableLocaleFormat, $"'{identity}', the format '{Path.GetFileName(project.Path)}' reads its locale files through, cannot be used: {loaded.Problem}, so Locali leaves them unread."));
     }
 
     private static Loaded Create(LocaleBackendLoadContext context, string assemblyPath, LocaleFormatIdentity identity, IReadOnlyList<string> extensions, bool isReported)
@@ -185,8 +187,8 @@ public sealed class LocaleBackends : ILocaleBackends
     private static bool IsFileNameEnding(string? extension)
         => extension is { Length: > 1 } && extension[0] == '.' && extension.IndexOfAny([.. Path.GetInvalidFileNameChars(), '/', '\\']) < 0;
 
-    private static ProjectFormat Unavailable(ProjectFormat chosen, LintingDiagnostic? diagnostic = null)
-        => chosen with { Format = null, Status = ProjectFormatStatus.Unavailable, Diagnostics = diagnostic is null ? chosen.Diagnostics : [.. chosen.Diagnostics, diagnostic] };
+    private static ProjectFormat Unavailable(ProjectFormat chosen, string problem, LintingDiagnostic? diagnostic = null)
+        => chosen with { Format = null, Status = ProjectFormatStatus.Unavailable, Problem = problem, Diagnostics = diagnostic is null ? chosen.Diagnostics : [.. chosen.Diagnostics, diagnostic] };
 
     private static LintingDiagnostic Diagnose(LoadedProject project, LintingCode code, string message)
         => new(project.Path, 1, 1, code.DefaultSeverity, code, message);

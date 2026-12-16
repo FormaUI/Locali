@@ -26,6 +26,9 @@ public sealed record LintingResult(
     /// <summary>Each finding the run holds inconclusive, with why, ordered by project and then by file and position: one resting on what the runtime Locali targets does not define, under each project on another version reading its file, and one saying something is missing that a locale file the run left unread may supply, under the project it was found for.</summary>
     public IReadOnlyList<InconclusiveFinding> Inconclusive { get; init; } = [];
 
+    /// <summary>The format the run read each project's locale files through in each of its readings, or why it read none, with the files it read and left unread, ordered by project.</summary>
+    public IReadOnlyList<FormatReport> Formats { get; init; } = [];
+
     /// <summary>Each place the linting configuration names something Locali has retired, ordered as the file writes them.</summary>
     public IReadOnlyList<ObsoleteNotice> Obsolete { get; init; } = [];
 

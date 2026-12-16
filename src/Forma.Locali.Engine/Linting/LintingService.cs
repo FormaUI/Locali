@@ -2,6 +2,7 @@ namespace Forma.Locali.Linting;
 
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.Reflection;
 
 using Forma.Framework.Localization.Files;
 using Forma.Locali.Cli;
@@ -169,7 +170,7 @@ public sealed class LintingService(
         }
 
         var holding = diagnostics.Where(diagnostic => diagnostic.IsUnrecognized).SelectMany(diagnostic => ReadersOf(diagnostic.Path)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var (projectDiagnostics, coverage) = LintProjects(target, wanted, linted, readings, partial.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase), holding, ReadersOf, cancellationToken);
+        var (projectDiagnostics, coverage, formatReports) = LintProjects(target, wanted, linted, readings, partial.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase), holding, ReadersOf, cancellationToken);
 
         // The linting configuration is asked about every file beneath the path, even one with nothing to report or one the run
         // leaves unread, such as another solution's in the same folder, so a glob matching only those is not mistaken for one
@@ -293,6 +294,7 @@ public sealed class LintingService(
             ReferencesReadFromBuiltAssembly = ReferencedProjects(linted, project => project.ReferencesReadFromBuiltAssembly),
             ReferencesCompiledFromSource = ReferencedProjects(linted, project => project.ReferencesCompiledFromSource),
             RuntimeCompatibility = compatibility,
+            Formats = [.. formatReports.OrderBy(report => report.Project, StringComparer.Ordinal).ThenBy(report => string.Join('|', report.Applications), StringComparer.Ordinal)],
             Obsolete = _lintingConfiguration.GetObsoleteNotices(),
             Inconclusive =
             [
@@ -390,7 +392,7 @@ public sealed class LintingService(
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     // Each finding comes with the project it was found for, where it is one project's rather than its file's.
-    private (IReadOnlyList<(LintingDiagnostic Diagnostic, string? Project)> Diagnostics, LookupCoverage Coverage) LintProjects(
+    private (IReadOnlyList<(LintingDiagnostic Diagnostic, string? Project)> Diagnostics, LookupCoverage Coverage, IReadOnlyList<FormatReport> Formats) LintProjects(
         LintingTarget target,
         HashSet<string> wanted,
         List<(LoadedProject Project, SourceLintResult Sources)> linted,
@@ -402,7 +404,7 @@ public sealed class LintingService(
     {
         if (target.Projects.Count == 0)
         {
-            return ([], LookupCoverage.None);
+            return ([], LookupCoverage.None, []);
         }
 
         var diagnostics = new List<(LintingDiagnostic Diagnostic, string? Project)>();
@@ -470,6 +472,7 @@ public sealed class LintingService(
         var readingsFound = checkedProjects.Select(_ => new List<ProjectReading>()).ToArray();
         var findings = checkedProjects.Select(_ => new List<IReadOnlyList<LintingDiagnostic>>()).ToArray();
         var checkedAgainst = new RunLocalizations?[checkedProjects.Count];
+        var formatReports = new List<FormatReport>();
         foreach (var reading in readings.Formats.OrderBy(reading => reading.Format.Format is null))
         {
             var (packs, localizations) = Read(reading, readings, target, projects, builtAssemblies);
@@ -483,6 +486,7 @@ public sealed class LintingService(
 
                 var restsOnUnrecognized = partial.Contains(projectPath) && holding.Contains(projectPath);
                 readingsFound[index].Add(new ProjectReading(reading.Format, applications));
+                formatReports.Add(ReportFormat(reading.Format, project, applications, target, projects));
                 findings[index].Add(_projects.Lint(project, LocaleFilesOf(target, reading.Format, project.Path), callsites, packs, localizations, restsOnUnrecognized));
                 checkedAgainst[index] ??= localizations;
             }
@@ -502,8 +506,52 @@ public sealed class LintingService(
             [.. linted.SelectMany(entry => entry.Sources.UnreadKeys)],
             [.. forwarded.Unforwarded.Where(key => wanted.Contains(key.Key.Path))]);
 
-        return (diagnostics, coverage);
+        return (diagnostics, coverage, formatReports);
     }
+
+    // How the run read a project's locale files in one of its readings: through the reading's format, chosen by the application whose
+    // reading it is, or by the project where it's read on its own, every file read where the run reads through it but those it failed on.
+    private static FormatReport ReportFormat(ProjectFormat format, LoadedProject project, IReadOnlyList<string> applications, LintingTarget target, LoadedProjects projects)
+    {
+        var projectPath = Path.GetFullPath(project.Path);
+        var isOwn = applications.Count == 0 || applications.Contains(projectPath, StringComparer.OrdinalIgnoreCase);
+        var chooser = isOwn ? project : projects.All.FirstOrDefault(candidate => Path.GetFullPath(candidate.Path).Equals(applications[0], StringComparison.OrdinalIgnoreCase)) ?? project;
+        var readFailures = (format.Format?.RuntimeFormat as LocaleBackendFormat)?.ReadFailures ?? new Dictionary<string, string>();
+        string[] files = [.. target.LocalizationFilesOf(project.Path).Where(file => !IsLocaleConfig(file) && format.MayBeLocaleFile(file)).Select(Path.GetFullPath)];
+        var problem = format.Problem ?? "the run can't read the format its project reads them through";
+        var unreadReason = isOwn ? problem : $"'{Path.GetFileName(chooser.Path)}' reads it, and {problem}";
+
+        return new FormatReport(
+            projectPath,
+            applications,
+            format.Identity,
+            format.Extensions,
+            format.Identity is { } identity ? ResolvedVersionOf(chooser, identity) : null,
+            format.Format?.RuntimeFormat is { } runtimeFormat ? VersionOf((runtimeFormat as LocaleBackendFormat)?.BackendType.Assembly ?? runtimeFormat.GetType().Assembly) : null,
+            format.IsBuiltIn,
+            format.IsConfigured ? FormatSelection.Configured : format.Identity is null ? FormatSelection.None : format.Candidates.Count == 0 ? FormatSelection.Default : FormatSelection.Discovered,
+            format.Status,
+            format.Format is null ? problem : null,
+            format.Format is null ? [] : [.. files.Where(file => format.IsLocaleFile(file) && !readFailures.ContainsKey(file))],
+            format.Format is null
+                ? [.. files.Select(file => new UnreadFile(file, unreadReason))]
+                : [.. files.Where(readFailures.ContainsKey).Select(file => new UnreadFile(file, $"'{format.Identity}', the format reading it, fails: {readFailures[file]}"))])
+        {
+            IsNotice = format.Format is null && format.Diagnostics.Count == 0 && isOwn && project.IsRestored,
+        };
+    }
+
+    // The version of the assembly a project's compilation references under the name, as its informational version gives it.
+    private static string? ResolvedVersionOf(LoadedProject project, LocaleFormatIdentity identity)
+        => project.Compilation?.SourceModule.ReferencedAssemblySymbols.FirstOrDefault(assembly => assembly.Name.Equals(identity.AssemblyName, StringComparison.Ordinal)) is { } referenced
+            ? referenced.GetAttributes().FirstOrDefault(attribute => attribute.AttributeClass?.ToDisplayString() == typeof(AssemblyInformationalVersionAttribute).FullName) is { ConstructorArguments: [{ Value: string informational }] }
+                ? informational.Split('+')[0]
+                : referenced.Identity.Version.ToString()
+            : null;
+
+    // The version of an assembly the run loaded, as its informational version gives it.
+    private static string? VersionOf(Assembly assembly)
+        => assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? assembly.GetName().Version?.ToString();
 
     // A project's locale files in a reading are those certainly its to the reading's format, whether or not the run reads that format,
     // since a rule over their names holds whatever the format; the runtime's config file is the project's whatever the format.

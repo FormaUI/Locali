@@ -18,6 +18,9 @@ internal sealed class LocaleBackendFormat(ILocaleFileFormat backend, string exte
     /// <inheritdoc />
     public string Extension { get; } = extension;
 
+    /// <summary>The backend's own type, as its load context bound it.</summary>
+    public Type BackendType { get; } = backend.GetType();
+
     /// <summary>The problem reading each file met, keyed by the name it was read under.</summary>
     public IReadOnlyDictionary<string, string> ReadFailures => _readFailures;
 

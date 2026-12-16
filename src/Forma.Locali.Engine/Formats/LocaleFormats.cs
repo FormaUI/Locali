@@ -83,7 +83,12 @@ public sealed class LocaleFormats(ILocaleFormat builtIn, ILintingConfiguration c
             $"The project resolves {List(candidates)} and its configuration chooses neither, so Locali cannot tell which one its application reads its locale files through and leaves them unread; choose one in the 'formats' entry of {LintingConfiguration.FileName}."));
 
         // Where the run can't see the project whole, the format its application registers may be one of another extension it can't see.
-        return new ProjectFormat(null, isEveryFormatSeen ? ExtensionsOf(declarations) : null, null, ProjectFormatStatus.Ambiguous, IsBuiltIn: false, IsConfigured: false) { Candidates = candidates, Diagnostics = diagnostics };
+        return new ProjectFormat(null, isEveryFormatSeen ? ExtensionsOf(declarations) : null, null, ProjectFormatStatus.Ambiguous, IsBuiltIn: false, IsConfigured: false)
+        {
+            Candidates = candidates,
+            Diagnostics = diagnostics,
+            Problem = $"the project resolves {List(candidates)} and its configuration chooses neither, so Locali cannot tell which one its application reads them through",
+        };
     }
 
     private static string List(IReadOnlyList<LocaleFormatIdentity> identities)
@@ -93,7 +98,11 @@ public sealed class LocaleFormats(ILocaleFormat builtIn, ILintingConfiguration c
         => [.. declarations.Select(declaration => declaration.Extension).Distinct(StringComparer.OrdinalIgnoreCase)];
 
     private static ProjectFormat Unseen(IReadOnlyList<LocaleFormatIdentity> candidates, bool isConfigured)
-        => new(null, null, null, ProjectFormatStatus.Unseen, IsBuiltIn: false, isConfigured) { Candidates = candidates };
+        => new(null, null, null, ProjectFormatStatus.Unseen, IsBuiltIn: false, isConfigured)
+        {
+            Candidates = candidates,
+            Problem = "the run can't see every format the project resolves, so its application may read them through one the run can't see, and its configuration chooses none the run sees",
+        };
 
     private ProjectFormat BuiltInFormat(bool isConfigured)
         => new(_builtInIdentity, [BuiltIn.RuntimeFormat.Extension], BuiltIn, ProjectFormatStatus.Available, IsBuiltIn: true, isConfigured);

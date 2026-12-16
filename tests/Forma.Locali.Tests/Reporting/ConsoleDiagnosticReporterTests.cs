@@ -200,6 +200,37 @@ public sealed class ConsoleDiagnosticReporterTests
     }
 
     [Fact]
+    public async Task Should_count_each_project_whose_format_no_diagnostic_reports_and_each_file_left_unread_once_after_the_summary()
+    {
+        // Arrange — two applications read the one library, whose file goes unread in both readings.
+        await using var writer = new StringWriter();
+        var reporter = new ConsoleDiagnosticReporter(writer);
+        UnreadFile unread = new("he.yaml", "'Contoso.Yaml' has no runtime assembly");
+        var result = new LintingResult([], 1, [], 0)
+        {
+            Formats =
+            [
+                Unavailable("App.csproj", [], []) with { IsNotice = true },
+                Unavailable("Library.csproj", ["Alpha.csproj"], [unread]),
+                Unavailable("Library.csproj", ["Beta.csproj"], [unread]),
+            ],
+        };
+
+        // Act
+        await reporter.ReportAsync(result, TestContext.Current.CancellationToken);
+
+        // Assert
+        var lines = writer.ToString().TrimEnd().Split(Environment.NewLine);
+        Assert.Equal(
+            [
+                "Linted 1 file(s); no diagnostics.",
+                "1 project(s) read their locale files through a format the run can't use, which no diagnostic reports; pass --verbose or --report to list each and why.",
+                "1 locale file(s) went unread; pass --verbose or --report to list each and why.",
+            ],
+            lines);
+    }
+
+    [Fact]
     public async Task Should_list_each_item_every_count_stands_for_before_the_summary_in_its_order_when_verbose()
     {
         // Arrange — one item behind each count the summary makes.
@@ -219,6 +250,7 @@ public sealed class ConsoleDiagnosticReporterTests
                 new("Gamma.csproj", LocalizationRuntimeSource.Project, LocalizationRuntime.Version, RuntimeCompatibilityStatus.Unverified),
             ],
             Inconclusive = [new("Alpha.csproj", finding)],
+            Formats = [Unavailable("Yaml.csproj", [], [new("he.yaml", "'Contoso.Yaml' has no runtime assembly")]) with { IsNotice = true }],
         };
 
         // Act
@@ -235,6 +267,8 @@ public sealed class ConsoleDiagnosticReporterTests
                 "Beta.csproj: takes a build of Forma's localization runtime whose version cannot be read.",
                 $"Gamma.csproj: compiles against a build of Forma's localization runtime Locali cannot hold to the {LocalizationRuntime.Version} it targets.",
                 "he.json(3,3): inconclusive LOC0115: Unknown.",
+                "Yaml.csproj: reads its locale files through a format the run can't use, since 'Contoso.Yaml' has no runtime assembly.",
+                "he.yaml: unread, since 'Contoso.Yaml' has no runtime assembly.",
                 "Linted 2 file(s); no diagnostics.",
                 "1 of 1 lookup(s) went unchecked; each is listed above with why.",
                 "1 referenced project(s) were read from the assembly their build wrote, their reference assembly missing; each is listed above.",
@@ -243,6 +277,8 @@ public sealed class ConsoleDiagnosticReporterTests
                 "1 project(s) take a build of Forma's localization runtime whose version cannot be read, so a finding resting on what Locali's runtime does not define there is inconclusive.",
                 $"1 project(s) compile against a build of Forma's localization runtime Locali cannot hold to the {LocalizationRuntime.Version} it targets; each is listed above.",
                 "1 finding(s) were inconclusive, since they rest on what Locali's runtime does not define in a project on another version; each is listed above.",
+                "1 project(s) read their locale files through a format the run can't use, which no diagnostic reports; each is listed above with why.",
+                "1 locale file(s) went unread; each is listed above with why.",
             ],
             lines);
     }
@@ -329,4 +365,7 @@ public sealed class ConsoleDiagnosticReporterTests
             ],
             lines);
     }
+
+    private static FormatReport Unavailable(string project, IReadOnlyList<string> applications, IReadOnlyList<UnreadFile> unreadFiles) =>
+        new(project, applications, new("Contoso.Yaml.YamlFormat", "Contoso.Yaml"), [".yaml"], "2.0.0", null, false, FormatSelection.Discovered, ProjectFormatStatus.Unavailable, "'Contoso.Yaml' has no runtime assembly", [], unreadFiles);
 }

@@ -18,6 +18,9 @@ public sealed record ProjectFormat(LocaleFormatIdentity? Identity, IReadOnlyList
     /// <summary>What choosing the format found wrong, at the project or at the configuration's choice.</summary>
     public IReadOnlyList<LintingDiagnostic> Diagnostics { get; init; } = [];
 
+    /// <summary>Why the run reads none of the project's files, in a clause, or null where it reads them.</summary>
+    public string? Problem { get; init; }
+
     /// <summary>Whether a file is certainly one of the project's locale files: its name ends with each extension they may end with.</summary>
     /// <param name="path">The file.</param>
     public bool IsLocaleFile(string path)

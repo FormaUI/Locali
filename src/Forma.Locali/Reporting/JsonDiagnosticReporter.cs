@@ -48,6 +48,12 @@ public sealed class JsonDiagnosticReporter(string path) : IDiagnosticReporter
                 .. result.RuntimeCompatibility.Select(compatibility => RuntimeCompatibilityEntry.From(
                     compatibility,
                     result.Inconclusive.Where(finding => finding.Reason == InconclusiveReason.UndefinedByRuntime && finding.Project == compatibility.Project).Select(finding => finding.Diagnostic))),
+            ],
+            [
+                .. result.Formats.GroupBy(report => report.Project, StringComparer.OrdinalIgnoreCase).Select(project => ProjectFormatsEntry.From(
+                    project.Key,
+                    project,
+                    result.Inconclusive.Where(finding => finding.Reason == InconclusiveReason.UnreadFiles && finding.Project.Equals(project.Key, StringComparison.OrdinalIgnoreCase)).Select(finding => finding.Diagnostic))),
             ]);
 
         var stream = File.Create(_path);

@@ -15,6 +15,7 @@ using Forma.Locali.Diagnostics;
 /// <param name="ReferencesCompiledFromSource">Each referenced project, by path, the run compiled from source, no assembly of its build being on disk.</param>
 /// <param name="LocalizationRuntime">The version of the runtime's localization core Locali targets.</param>
 /// <param name="RuntimeCompatibility">The core each project of the run compiles against, how it stands to the one Locali targets, and what the run holds inconclusive in the project.</param>
+/// <param name="Formats">The formats each project's locale files were read through, the files read and left unread, and what the run holds inconclusive in the project for an unread file.</param>
 public sealed record LintReport(
     int FileCount,
     int DiagnosticCount,
@@ -27,4 +28,5 @@ public sealed record LintReport(
     IReadOnlyList<string> ReferencesReadFromBuiltAssembly,
     IReadOnlyList<string> ReferencesCompiledFromSource,
     string LocalizationRuntime,
-    IReadOnlyList<RuntimeCompatibilityEntry> RuntimeCompatibility);
+    IReadOnlyList<RuntimeCompatibilityEntry> RuntimeCompatibility,
+    IReadOnlyList<ProjectFormatsEntry> Formats);

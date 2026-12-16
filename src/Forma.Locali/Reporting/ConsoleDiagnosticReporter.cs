@@ -30,6 +30,8 @@ public sealed class ConsoleDiagnosticReporter(TextWriter writer, bool verbose = 
         var versions = result.RuntimeCompatibility.Where(compatibility => compatibility.Analysis == RuntimeAnalysis.Partial).GroupBy(compatibility => compatibility.Version).ToArray();
         RuntimeCompatibility[] unverified = [.. result.RuntimeCompatibility.Where(compatibility => compatibility is { Status: RuntimeCompatibilityStatus.Unverified, Analysis: RuntimeAnalysis.Full })];
         var inconclusive = result.InconclusiveFindings;
+        FormatReport[] notices = [.. result.Formats.Where(report => report.IsNotice).DistinctBy(report => report.Project, StringComparer.OrdinalIgnoreCase)];
+        UnreadFile[] unreadFiles = [.. result.Formats.SelectMany(report => report.UnreadFiles).DistinctBy(file => file.Path, StringComparer.OrdinalIgnoreCase).OrderBy(file => file.Path, StringComparer.Ordinal)];
 
         // What the summary counts is no diagnostic, so each item is listed only when asked for, in the order the summary counts them.
         if (verbose)
@@ -62,6 +64,16 @@ public sealed class ConsoleDiagnosticReporter(TextWriter writer, bool verbose = 
             foreach (var finding in inconclusive)
             {
                 await WriteAsync($"{finding.Path}({finding.Line},{finding.Column}): inconclusive {finding.Code.Id}: {finding.Message}", cancellationToken).ConfigureAwait(false);
+            }
+
+            foreach (var notice in notices)
+            {
+                await WriteAsync($"{notice.Project}: reads its locale files through a format the run can't use, since {notice.Problem}.", cancellationToken).ConfigureAwait(false);
+            }
+
+            foreach (var file in unreadFiles)
+            {
+                await WriteAsync($"{file.Path}: unread, since {file.Reason}.", cancellationToken).ConfigureAwait(false);
             }
         }
 
@@ -107,6 +119,17 @@ public sealed class ConsoleDiagnosticReporter(TextWriter writer, bool verbose = 
         if (CountInconclusive(result, InconclusiveReason.UnreadFiles) is > 0 and var unreadCount)
         {
             await WriteAsync($"{unreadCount} finding(s) were inconclusive, since a locale file the run left unread may supply what they find missing; {where}.", cancellationToken).ConfigureAwait(false);
+        }
+
+        // A format the run can't use with no diagnostic saying so is a notice, and so is each file a format leaves unread, whatever says so.
+        if (notices.Length > 0)
+        {
+            await WriteAsync($"{notices.Length} project(s) read their locale files through a format the run can't use, which no diagnostic reports; {whereWithWhy}.", cancellationToken).ConfigureAwait(false);
+        }
+
+        if (unreadFiles.Length > 0)
+        {
+            await WriteAsync($"{unreadFiles.Length} locale file(s) went unread; {whereWithWhy}.", cancellationToken).ConfigureAwait(false);
         }
 
         if (result.Suppressed.Count == 0)
