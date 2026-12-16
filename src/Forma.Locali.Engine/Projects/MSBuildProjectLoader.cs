@@ -453,17 +453,26 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
         return properties;
     }
 
-    // The build runs a framework's assemblies from the shared framework rather than its reference pack, and copies beside the
-    // application each dependency's files and the files a package holds for this platform, less each file it drops for another of
-    // the same name.
+    // The build runs a framework's assemblies from the shared framework the application runs on rather than its reference pack, and
+    // copies beside the application each dependency's files and the files a package holds for this platform, less each file it drops
+    // for another of the same name.
     private static Dictionary<string, string> GetRuntimeAssets(ProjectInstance instance)
     {
         var assets = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var runtimeVersions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var runtimeFramework in instance.GetItems("RuntimeFramework"))
+        {
+            if (runtimeFramework.GetMetadataValue("FrameworkName") is { Length: > 0 } name && runtimeFramework.GetMetadataValue("Version") is { Length: > 0 } version)
+            {
+                runtimeVersions[name] = version;
+            }
+        }
+
         foreach (var reference in instance.GetItems("ReferencePath"))
         {
             if (reference.GetMetadataValue("FrameworkReferenceName") is { Length: > 0 } framework
                 && !framework.Equals(NetCoreFramework, StringComparison.OrdinalIgnoreCase)
-                && SharedFrameworks.FindAssembly(framework, reference.GetMetadataValue("NuGetPackageVersion"), Path.GetFileName(reference.GetMetadataValue("FullPath"))) is { } path)
+                && SharedFrameworks.FindAssembly(framework, runtimeVersions.GetValueOrDefault(framework, reference.GetMetadataValue("NuGetPackageVersion")), Path.GetFileName(reference.GetMetadataValue("FullPath"))) is { } path)
             {
                 assets[Path.GetFileNameWithoutExtension(path)] = path;
             }
