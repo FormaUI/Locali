@@ -244,7 +244,7 @@ public sealed class ConsoleDiagnosticReporterTests
         Assert.Equal(
             [
                 "Linted 1 file(s); no diagnostics.",
-                "1 project(s) read their locale files through a format the run can't use, which no diagnostic reports; pass --verbose or --report to list each and why.",
+                "1 project(s) read locale files through formats the run can't use or tell, which no diagnostic reports; pass --verbose or --report to list each and why.",
                 "1 locale file(s) went unread; pass --verbose or --report to list each and why.",
             ],
             lines);
@@ -287,7 +287,7 @@ public sealed class ConsoleDiagnosticReporterTests
                 "Beta.csproj: takes a build of Forma's localization runtime whose version cannot be read.",
                 $"Gamma.csproj: compiles against a build of Forma's localization runtime Locali cannot hold to the {LocalizationRuntime.Version} it targets.",
                 "he.json(3,3): inconclusive LOC0115: Unknown.",
-                "Yaml.csproj: reads its locale files through a format the run can't use, since 'Contoso.Yaml' has no runtime assembly.",
+                "Yaml.csproj: reads its '.yaml' files through a format the run can't use, since 'Contoso.Yaml' has no runtime assembly.",
                 "he.yaml: unread, since 'Contoso.Yaml' has no runtime assembly.",
                 "Linted 2 file(s); no diagnostics.",
                 "1 of 1 lookup(s) went unchecked; each is listed above with why.",
@@ -297,7 +297,7 @@ public sealed class ConsoleDiagnosticReporterTests
                 "1 project(s) take a build of Forma's localization runtime whose version cannot be read, so a finding resting on what Locali's runtime does not define there is inconclusive.",
                 $"1 project(s) compile against a build of Forma's localization runtime Locali cannot hold to the {LocalizationRuntime.Version} it targets; each is listed above.",
                 "1 finding(s) were inconclusive, since they rest on what Locali's runtime does not define in a project on another version; each is listed above.",
-                "1 project(s) read their locale files through a format the run can't use, which no diagnostic reports; each is listed above with why.",
+                "1 project(s) read locale files through formats the run can't use or tell, which no diagnostic reports; each is listed above with why.",
                 "1 locale file(s) went unread; each is listed above with why.",
             ],
             lines);
@@ -387,5 +387,5 @@ public sealed class ConsoleDiagnosticReporterTests
     }
 
     private static FormatReport Unavailable(string project, IReadOnlyList<string> applications, IReadOnlyList<UnreadFile> unreadFiles) =>
-        new(project, applications, new("Contoso.Yaml.YamlFormat", "Contoso.Yaml"), [".yaml"], "2.0.0", null, false, FormatSelection.Discovered, ProjectFormatStatus.Unavailable, "'Contoso.Yaml' has no runtime assembly", [], unreadFiles);
+        new(project, applications, new("Contoso.Yaml.YamlFormat", "Contoso.Yaml"), ".yaml", "2.0.0", null, false, ProjectFormatStatus.Unavailable, "'Contoso.Yaml' has no runtime assembly", [], unreadFiles);
 }

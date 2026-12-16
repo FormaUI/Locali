@@ -19,12 +19,12 @@ public sealed class LocaleBackendsTests
         var project = Project(directory, Backend(LocaleBackendTestFactory.LineBackend()));
 
         // Act
-        var format = Load(directory, project);
+        var format = Load(project);
 
         // Assert
         Assert.Multiple(
             () => Assert.Equal(ProjectFormatStatus.Available, format.Status),
-            () => Assert.Equal([".loc"], format.Extensions),
+            () => Assert.Equal(".loc", format.Extension),
             () => Assert.Empty(format.Diagnostics));
     }
 
@@ -33,7 +33,7 @@ public sealed class LocaleBackendsTests
     {
         // Arrange
         using var directory = new TempDirectory();
-        var format = Load(directory, Project(directory, Backend(LocaleBackendTestFactory.LineBackend())));
+        var format = Load(Project(directory, Backend(LocaleBackendTestFactory.LineBackend())));
         var content = Encoding.UTF8.GetBytes($"$localization=SchemaVersion: {LocalizationSchema.CurrentVersion}; Culture: he;\nSave=Shmor");
 
         // Act
@@ -56,8 +56,8 @@ public sealed class LocaleBackendsTests
         var other = app with { Path = Path.Combine(directory.Root, "Other", "Other.csproj") };
 
         // Act
-        var first = Load(directory, app, backends);
-        var second = Load(directory, other, backends);
+        var first = Load(app, backends);
+        var second = Load(other, backends);
 
         // Assert
         Assert.Same(first.Format, second.Format);
@@ -68,14 +68,38 @@ public sealed class LocaleBackendsTests
     {
         // Arrange
         using var directory = new TempDirectory();
-        var project = new LoadedProject(Path.Combine(directory.Root, "App", "App.csproj"), LocaleBackendTestFactory.Using(), false, false) { LocalizationRuntime = Targeted };
-        var chosen = new LocaleFormats(LocaleFormatTestFactory.Json, new LintingConfiguration(directory.Root)).Choose(project);
+        var project = new LoadedProject(Path.Combine(directory.Root, "App", "App.csproj"), LocaleBackendTestFactory.Using(), false, false)
+        {
+            LocalizationRuntime = Targeted,
+            LocaleFileFormats = [new(".json", "Forma.Framework.Localization.Json.JsonLocaleFileFormat", IsOwn: false)],
+        };
+        var chosen = new LocaleFormats(LocaleFormatTestFactory.Json).Resolve(project);
 
         // Act
-        var format = new LocaleBackends().Load(project, chosen);
+        var formats = new LocaleBackends().Load(project, chosen, _ => true);
 
         // Assert
-        Assert.Same(chosen, format);
+        Assert.Same(Assert.Single(chosen.Formats), Assert.Single(formats.Formats));
+    }
+
+    [Fact]
+    public void Should_leave_a_format_no_file_needs_unloaded()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var project = Project(directory, Backend(LocaleBackendTestFactory.LineBackend())) with
+        {
+            LocaleFileFormats = [new(".loc", "Contoso.Backend.LineFormat", IsOwn: false)],
+        };
+
+        // Act
+        var formats = new LocaleBackends().Load(project, new LocaleFormats(LocaleFormatTestFactory.Json).Resolve(project), _ => false);
+
+        // Assert
+        var format = Assert.Single(formats.Formats);
+        Assert.Multiple(
+            () => Assert.Equal(ProjectFormatStatus.NotCarried, format.Status),
+            () => Assert.Null(format.Format));
     }
 
     [Fact]
@@ -90,7 +114,7 @@ public sealed class LocaleBackendsTests
         };
 
         // Act
-        var format = Load(directory, project);
+        var format = Load(project);
 
         // Assert
         Assert.Multiple(
@@ -106,28 +130,10 @@ public sealed class LocaleBackendsTests
         var backend = CompilationTestFactory.Referencing("Contoso.Backend", [], LocaleBackendTestFactory.LineBackend()).ToMetadataReference();
 
         // Act
-        var format = Load(directory, Project(directory, backend));
+        var format = Load(Project(directory, backend));
 
         // Assert
         Assert.Equal([LintingCodes.MissingFormatAssembly], format.Diagnostics.Codes());
-    }
-
-    [Fact]
-    public void Should_leave_the_missing_format_of_a_project_loaded_without_its_restore_output_to_LOC0216()
-    {
-        // Arrange
-        using var directory = new TempDirectory();
-        directory.Write(".locali.json", """{ "formats": { "**": "Contoso.Backend.LineFormat" } }""");
-        var backend = CompilationTestFactory.Referencing("Contoso.Backend", [], LocaleBackendTestFactory.LineBackend()).ToMetadataReference();
-        var project = Project(directory, backend) with { IsRestored = false };
-
-        // Act
-        var format = Load(directory, project);
-
-        // Assert
-        Assert.Multiple(
-            () => Assert.Empty(format.Diagnostics),
-            () => Assert.Equal(ProjectFormatStatus.Unavailable, format.Status));
     }
 
     [Fact]
@@ -141,7 +147,7 @@ public sealed class LocaleBackendsTests
         };
 
         // Act
-        var format = Load(directory, project);
+        var format = Load(project);
 
         // Assert
         Assert.Multiple(
@@ -167,7 +173,7 @@ public sealed class LocaleBackendsTests
         var source = LocaleBackendTestFactory.LineBackend(modifiers, constructor, extension, ".loc", interfaces, declaredType);
 
         // Act
-        var format = Load(directory, Project(directory, Backend(source)));
+        var format = Load(Project(directory, Backend(source)));
 
         // Assert
         Assert.Multiple(
@@ -184,7 +190,7 @@ public sealed class LocaleBackendsTests
         var source = LocaleBackendTestFactory.LineBackend(constructor: "public LineFormat() => _ = new Contoso.Helpers.Helper();");
 
         // Act
-        var format = Load(directory, Project(directory, Backend(source, helpers)));
+        var format = Load(Project(directory, Backend(source, helpers)));
 
         // Assert
         Assert.Equal([LintingCodes.UnusableLocaleFormat], format.Diagnostics.Codes());
@@ -199,7 +205,7 @@ public sealed class LocaleBackendsTests
         var source = LocaleBackendTestFactory.LineBackend(constructor: "public LineFormat() => _ = new Contoso.Helpers.Helper();");
 
         // Act
-        var format = Load(directory, Project(directory, Backend(source, helpers), helpers));
+        var format = Load(Project(directory, Backend(source, helpers), helpers));
 
         // Assert
         Assert.Equal(ProjectFormatStatus.Available, format.Status);
@@ -214,7 +220,7 @@ public sealed class LocaleBackendsTests
         var project = Project(directory, Backend(source)) with { LocalizationRuntime = new LocalizationRuntimeReference(LocalizationRuntimeSource.Assembly, null) };
 
         // Act
-        var format = Load(directory, project);
+        var format = Load(project);
 
         // Assert
         Assert.Multiple(
@@ -232,7 +238,7 @@ public sealed class LocaleBackendsTests
         var project = Project(directory, Backend(source, helpers)) with { RuntimeAssets = new Dictionary<string, string> { ["Contoso.Helpers"] = PathOf(helpers) } };
 
         // Act
-        var format = Load(directory, project);
+        var format = Load(project);
 
         // Assert
         Assert.Equal(ProjectFormatStatus.Available, format.Status);
@@ -250,7 +256,7 @@ public sealed class LocaleBackendsTests
         var project = Project(directory, Backend(source, helpers), compiled) with { RuntimeAssemblyPaths = new Dictionary<string, string> { [referenceAssembly] = PathOf(helpers) } };
 
         // Act
-        var format = Load(directory, project);
+        var format = Load(project);
 
         // Assert
         Assert.Equal(ProjectFormatStatus.Available, format.Status);
@@ -266,7 +272,7 @@ public sealed class LocaleBackendsTests
         var project = Project(directory, wrapper) with { RuntimeAssets = new Dictionary<string, string> { ["Contoso.Backend"] = PathOf(backend) } };
 
         // Act
-        var format = Load(directory, project);
+        var format = Load(project);
 
         // Assert
         Assert.Equal(ProjectFormatStatus.Available, format.Status);
@@ -281,7 +287,7 @@ public sealed class LocaleBackendsTests
         var wrapper = LocaleBackendTestFactory.Redeclaring("Contoso.Wrapper", backend, "Contoso.Backend.LineFormat", ".loc");
 
         // Act
-        var format = Load(directory, Project(directory, wrapper));
+        var format = Load(Project(directory, wrapper));
 
         // Assert
         Assert.Equal([LintingCodes.MissingFormatAssembly], format.Diagnostics.Codes());
@@ -297,7 +303,7 @@ public sealed class LocaleBackendsTests
         project = project with { Compilation = Without(project.Compilation!, "Microsoft.CodeAnalysis") };
 
         // Act
-        var format = Load(directory, project);
+        var format = Load(project);
 
         // Assert
         Assert.Equal([LintingCodes.UnusableLocaleFormat], format.Diagnostics.Codes());
@@ -313,7 +319,7 @@ public sealed class LocaleBackendsTests
         project = project with { Compilation = Without(project.Compilation!, "Forma.Framework.Culture") };
 
         // Act
-        var format = Load(directory, project);
+        var format = Load(project);
 
         // Assert
         Assert.Equal(ProjectFormatStatus.Available, format.Status);
@@ -330,8 +336,8 @@ public sealed class LocaleBackendsTests
         var other = app with { Path = Path.Combine(directory.Root, "Other", "Other.csproj"), RuntimeAssets = new Dictionary<string, string> { ["Contoso.Helpers"] = PathOf(helpers) } };
 
         // Act
-        var first = Load(directory, app, backends);
-        var second = Load(directory, other, backends);
+        var first = Load(app, backends);
+        var second = Load(other, backends);
 
         // Assert
         Assert.NotSame(first.Format, second.Format);
@@ -346,7 +352,7 @@ public sealed class LocaleBackendsTests
         var source = LocaleBackendTestFactory.LineBackend(constructor: "public LineFormat() { } public LineFormat(Contoso.Helpers.Helper helper) { }");
 
         // Act
-        var format = Load(directory, Project(directory, Backend(source, helpers)));
+        var format = Load(Project(directory, Backend(source, helpers)));
 
         // Assert
         Assert.Equal([LintingCodes.UnusableLocaleFormat], format.Diagnostics.Codes());
@@ -362,7 +368,7 @@ public sealed class LocaleBackendsTests
         var project = Project(directory, backend) with { RuntimeAssemblyPaths = new Dictionary<string, string> { [PathOf(backend)] = runtimeAssembly } };
 
         // Act
-        var format = Load(directory, project);
+        var format = Load(project);
 
         // Assert
         Assert.Equal([LintingCodes.UnusableLocaleFormat], format.Diagnostics.Codes());
@@ -378,7 +384,7 @@ public sealed class LocaleBackendsTests
         var project = Project(directory, backend) with { RuntimeAssemblyPaths = new Dictionary<string, string> { [PathOf(backend)] = PathOf(helpers) } };
 
         // Act
-        var format = Load(directory, project);
+        var format = Load(project);
 
         // Assert
         Assert.Equal([LintingCodes.UnusableLocaleFormat], format.Diagnostics.Codes());
@@ -395,7 +401,7 @@ public sealed class LocaleBackendsTests
         var project = Project(directory, Backend(source)) with { LocalizationRuntime = new LocalizationRuntimeReference(LocalizationRuntimeSource.Assembly, null) };
 
         // Act
-        var format = Load(directory, project);
+        var format = Load(project);
 
         // Assert
         Assert.Multiple(
@@ -414,8 +420,8 @@ public sealed class LocaleBackendsTests
         var unverified = matched with { Path = Path.Combine(directory.Root, "Other", "Other.csproj"), LocalizationRuntime = new LocalizationRuntimeReference(LocalizationRuntimeSource.Assembly, null) };
 
         // Act
-        var first = Load(directory, unverified, backends);
-        var second = Load(directory, matched, backends);
+        var first = Load(unverified, backends);
+        var second = Load(matched, backends);
 
         // Assert
         Assert.Multiple(
@@ -432,7 +438,7 @@ public sealed class LocaleBackendsTests
         var project = Project(directory, Backend(source)) with { LocalizationRuntime = new LocalizationRuntimeReference(LocalizationRuntimeSource.Assembly, null) };
 
         // Act
-        var format = Load(directory, project);
+        var format = Load(project);
 
         // Assert
         Assert.Equal([LintingCodes.UnusableLocaleFormat], format.Diagnostics.Codes());
@@ -457,6 +463,11 @@ public sealed class LocaleBackendsTests
             LocalizationRuntime = Targeted,
         };
 
-    private static ProjectFormat Load(TempDirectory directory, LoadedProject project, LocaleBackends? backends = null)
-        => (backends ?? new LocaleBackends()).Load(project, new LocaleFormats(LocaleFormatTestFactory.Json, new LintingConfiguration(directory.Root)).Choose(project));
+    // The project's build gives the formats its references declare, as Forma's targets record them.
+    private static ProjectFormat Load(LoadedProject project, LocaleBackends? backends = null)
+    {
+        var built = project with { LocaleFileFormats = [.. LocaleFormatDiscovery.Discover(project.Compilation!).Select(declaration => new LocaleFileFormatItem(declaration.Extension, declaration.Identity.TypeName, IsOwn: false))] };
+
+        return Assert.Single((backends ?? new LocaleBackends()).Load(built, new LocaleFormats(LocaleFormatTestFactory.Json).Resolve(built), _ => true).Formats);
+    }
 }

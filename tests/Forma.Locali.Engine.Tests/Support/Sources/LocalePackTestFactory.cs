@@ -54,6 +54,6 @@ public static class LocalePackTestFactory
             EmbeddedResourceNames: resourceNames,
             IsLocalePack: true);
 
-        return LocalePackFiles.Resolve(LocaleFormatTestFactory.Json.RuntimeFormat, pack, files, new LoadedProjects([pack, .. projects], IsWholeSolution: true))!;
+        return LocalePackFiles.Resolve([LocaleFormatTestFactory.Json.RuntimeFormat], pack, files, new LoadedProjects([pack, .. projects], IsWholeSolution: true))!;
     }
 }

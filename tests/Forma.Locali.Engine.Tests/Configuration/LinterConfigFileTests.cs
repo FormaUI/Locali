@@ -205,59 +205,19 @@ public sealed class LinterConfigFileTests
             () => Assert.Equal(["**"], document.LocaleSources.Select(entry => entry.Glob)));
     }
 
-    [Fact]
-    public void Should_read_each_formats_line_with_the_format_it_chooses()
-    {
-        // Arrange
-        var document = LinterConfigFileTestFactory.Read("""{ "formats": { "**": "Vendor.CustomJson", "src/App/*": "Vendor.Yaml, Vendor.Yaml.Core" } }""");
-
-        // Assert
-        Assert.Multiple(
-            () => Assert.Equal(["**", "src/App/*"], document.Formats.Select(entry => entry.Glob)),
-            () => Assert.Equal(["Vendor.CustomJson", "Vendor.Yaml, Vendor.Yaml.Core"], document.Formats.Select(entry => entry.Name)),
-            () => Assert.Empty(document.MalformedValues));
-    }
-
-    [Fact]
-    public void Should_flag_formats_that_are_not_an_object()
-    {
-        // Arrange
-        var document = LinterConfigFileTestFactory.Read("""{ "formats": [".json"] }""");
-
-        // Assert
-        var malformedValue = Assert.Single(document.MalformedValues);
-        Assert.Multiple(
-            () => Assert.Contains("'formats'", malformedValue.Reason, StringComparison.Ordinal),
-            () => Assert.Empty(document.Formats));
-    }
-
-    [Fact]
-    public void Should_flag_an_empty_formats_glob()
-    {
-        // Arrange
-        var document = LinterConfigFileTestFactory.Read("""{ "formats": { "": "Vendor.Json" } }""");
-
-        // Assert
-        Assert.Multiple(
-            () => Assert.Single(document.MalformedValues),
-            () => Assert.Empty(document.Formats));
-    }
-
     [Theory]
-    [InlineData("5")]
-    [InlineData("\"\"")]
-    [InlineData("[\"Vendor.Json\"]")]
-    [InlineData("{ \".json\": \"Vendor.Json\" }")]
-    public void Should_flag_a_formats_line_that_names_no_format(string name)
+    [InlineData("""{ "**": "Vendor.Json" }""")]
+    [InlineData("""[".json"]""")]
+    public void Should_read_the_retired_formats_entry_as_retired_whatever_it_holds(string value)
     {
-        // Arrange — the line after the bad one is still read.
-        var document = LinterConfigFileTestFactory.Read($$"""{ "formats": { "src/**": {{name}}, "**": "Vendor.Json" } }""");
+        // Arrange
+        var document = LinterConfigFileTestFactory.Read($$"""{ "formats": {{value}} }""");
 
         // Assert
-        var malformedValue = Assert.Single(document.MalformedValues);
+        var entry = Assert.Single(document.RetiredEntries);
         Assert.Multiple(
-            () => Assert.Contains("'src/**'", malformedValue.Reason, StringComparison.Ordinal),
-            () => Assert.Equal(["**"], document.Formats.Select(entry => entry.Glob)));
+            () => Assert.Equal(("formats", 2), (entry.Name, entry.Offset)),
+            () => Assert.Empty(document.MalformedValues));
     }
 
     [Fact]

@@ -59,13 +59,14 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
 - [LOC0126](docs/linting-rules.md#loc0126--a-finding-no-rule-names) reports, in the format's own words, what a file's
   format finds wrong with it that no rule of this release names: an error where the runtime refuses the file for it,
   and a warning where the runtime reads the file regardless.
-- A project's locale files are read through the one format its build resolves, found from the `LocaleFileFormat`
-  attributes of the assemblies it references, as
-  [D14](docs/decisions.md#d14-each-file-read-through-the-formats-of-the-build-that-reads-it) and
-  [D15](docs/decisions.md#d15-one-format-for-each-application) decide and
-  [Each project's formats](docs/linting-rules.md#each-projects-formats) sets out. A project resolving no format, or
-  Forma's JSON alone, is read as before. A file whose name ends with no extension of the project's format is not one
-  of its locale files.
+- A project's locale files are read through every format its build gives through Forma's `GetLocaleFileFormats`
+  target, each file through the one whose extension its name ends with, as
+  [D18](docs/decisions.md#d18-every-format-a-projects-build-gives-each-file-through-its-own) decides and
+  [Each project's formats](docs/linting-rules.md#each-projects-formats) sets out. A project on Forma's runtime
+  `1.0.0-preview.31` or earlier, or compiling against none, reads its `.json` files as before. A project on a later
+  runtime whose build gives no format has no locale file, and one whose build can't say its formats, as one loaded
+  without its restore output, one whose `GetLocaleFileFormats` didn't succeed or one that would not load, has its files
+  left unread. A file whose name ends with no extension of the project's formats is not one of its locale files.
 - A format the tool doesn't carry is loaded from the runtime assembly the project's build copies, in a load context of
   its own, and the project's files are read through it, as
   [D14](docs/decisions.md#d14-each-file-read-through-the-formats-of-the-build-that-reads-it) decides: the run finds
@@ -77,8 +78,8 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   isn't read through such a format.
   [LOC0031](docs/linting-rules.md#loc0031--a-format-with-no-runtime-assembly), an error, reports a format whose runtime
   assembly isn't on disk, and [LOC0033](docs/linting-rules.md#loc0033--a-format-that-cant-be-used), an error, one the
-  run can't use, or a file such a format fails reading or inspecting, by throwing or by returning what can't be read,
-  which the run leaves unread rather than stopping.
+  run can't use, Forma's JSON declared for another extension among them, or a file such a format fails reading or
+  inspecting, by throwing or by returning what can't be read, which the run leaves unread rather than stopping.
 - A finding that an entry or a type's localization is missing, under
   [LOC0119](docs/linting-rules.md#loc0119--a-type-answered-in-one-culture-family-and-left-out-of-another),
   [LOC0207](docs/linting-rules.md#loc0207--a-key-is-not-answered-in-a-culture-its-type-is-localized-in) or
@@ -90,23 +91,16 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
 - A restored project whose files the run doesn't read with no diagnostic saying so, as one on another version of the
   core whose format the tool doesn't carry, is a notice, which never fails a run. The summary counts those projects and
   each locale file the run left unread, `--verbose` lists each with why, and the JSON report's `formats` lists, for each
-  project, each format it was read through, how the format was chosen, the version resolved and run, and the files read
-  and left unread, as [Rules](docs/linting-rules.md#each-projects-formats) sets out.
-- A library or a locale pack that an application of the run references is read through the application's format, its
-  files and its lookups alike, as its runtime reads them, rather than through the library's own, as
-  [D14](docs/decisions.md#d14-each-file-read-through-the-formats-of-the-build-that-reads-it) decides. A library that
-  applications read through different formats is read in each of their readings, and a finding that holds in only some
-  ends naming the applications it holds in, as "This holds for 'Contoso.App'.".
-- A project the run can't see whole, one loaded without its restore output, missing a reference, or that would not
-  load, as a project in a language Locali doesn't read, is read only through the format its `formats` entry chooses,
-  as [D17](docs/decisions.md#d17-a-project-the-run-cant-see-whole-is-read-through-its-choice) decides, since its
-  application may read through a format the run can't see. Choose Forma's JSON there to have its files read.
-- [LOC0032](docs/linting-rules.md#loc0032--a-project-resolves-two-formats), an error, reports a project resolving two
-  formats, whatever their extensions, whose files go unread.
-- A `formats` entry in `.locali.json` chooses the format a project reads its files through, and
-  [LOC0034](docs/linting-rules.md#loc0034--a-format-choice-the-project-doesnt-resolve), an error, reports a choice
-  naming no format the project resolves. A choice that is the last match for no project resolving a format is
-  [LOC0021](docs/linting-rules.md#loc0021--an-entry-applied-to-nothing).
+  project, each format it was read through, the version resolved and run, and the files read and left unread, as
+  [Rules](docs/linting-rules.md#each-projects-formats) sets out.
+- A library or a locale pack that an application of the run references is read through the application's formats,
+  its files and its lookups alike, as its runtime reads them, rather than through the library's own, as
+  [D14](docs/decisions.md#d14-each-file-read-through-the-formats-of-the-build-that-reads-it) decides. A library's
+  locale files there are those of the files its build hands the application that the application's formats read: the
+  files of the library's own formats and each it embeds by name. A file of another format it copies beside the
+  application is listed unread. A library that applications read through different formats is read in each of their
+  readings, and a finding that holds in only some ends naming the applications it holds in, as "This holds for
+  'Contoso.App'.".
 
 ## `1.0.0-preview.29`
 

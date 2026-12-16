@@ -45,7 +45,7 @@ public sealed class ProjectLocalizationTests
         using var directory = new TempDirectory();
         var file = directory.Write(Path.Combine(".locales", "Contoso.Server", "he.json"), LocalizationFileFakeData.Valid);
         var project = new LoadedProject(Path.Combine(directory.Root, "Scratch.csproj"), CompilationTestFactory.Unreferenced("namespace Scratch;"), false, false);
-        var localization = ProjectLocaleFiles.Resolve(LocaleFormatTestFactory.Json.RuntimeFormat, project, [file], builtAssemblies: [new BuiltAssembly("Contoso.Server", [], "Contoso.Server")])!;
+        var localization = ProjectLocaleFiles.Resolve([LocaleFormatTestFactory.Json.RuntimeFormat], project, [file], builtAssemblies: [new BuiltAssembly("Contoso.Server", [], "Contoso.Server")])!;
 
         // Act
         var named = localization.GetNamedAssemblies(Assert.Single(localization.Files));
@@ -67,7 +67,7 @@ public sealed class ProjectLocalizationTests
             [Path.GetFullPath(file)] = "Scratch/.locales/Forma.Framework.Localization/he.json",
         };
         var project = new LoadedProject(Path.Combine(directory.Root, "Scratch.csproj"), CompilationTestFactory.Referenced("namespace Scratch;"), false, false, EmbeddedResourceNames: resourceNames);
-        var localization = ProjectLocaleFiles.Resolve(LocaleFormatTestFactory.Json.RuntimeFormat, project, [file])!;
+        var localization = ProjectLocaleFiles.Resolve([LocaleFormatTestFactory.Json.RuntimeFormat], project, [file])!;
 
         // Act
         var named = localization.GetNamedAssemblies(Assert.Single(localization.Files));
@@ -104,7 +104,7 @@ public sealed class ProjectLocalizationTests
             false,
             false,
             EmbeddedResourceNames: new Dictionary<string, string> { [Path.GetFullPath(file)] = "Scratch..locales.Forma.Framework.Localization.he.json" });
-        var localization = ProjectLocaleFiles.Resolve(LocaleFormatTestFactory.Json.RuntimeFormat, project, [file])!;
+        var localization = ProjectLocaleFiles.Resolve([LocaleFormatTestFactory.Json.RuntimeFormat], project, [file])!;
 
         // Act
         var named = localization.GetNamedAssemblies(Assert.Single(localization.Files));
@@ -121,7 +121,7 @@ public sealed class ProjectLocalizationTests
         var file = directory.Write(Path.Combine(".locales", "Forma.Framework.Localization", "he.json"), LocalizationFileFakeData.Valid);
         var compilation = CompilationTestFactory.Referenced("""[assembly: Forma.Framework.Localization.LocaleApplicationAttribute("Contoso.Web")]""").WithAssemblyName("Contoso.Host");
         var project = new LoadedProject(Path.Combine(directory.Root, "Contoso.Host.csproj"), compilation, false, false, RootNamespace: "Contoso.Web");
-        var localization = ProjectLocaleFiles.Resolve(LocaleFormatTestFactory.Json.RuntimeFormat, project, [file])!;
+        var localization = ProjectLocaleFiles.Resolve([LocaleFormatTestFactory.Json.RuntimeFormat], project, [file])!;
 
         // Act
         var named = localization.GetNamedAssemblies(Assert.Single(localization.Files));
@@ -143,7 +143,7 @@ public sealed class ProjectLocalizationTests
             false,
             false,
             RootNamespace: "Contoso.Web");
-        var localization = ProjectLocaleFiles.Resolve(LocaleFormatTestFactory.Json.RuntimeFormat, project, [file])!;
+        var localization = ProjectLocaleFiles.Resolve([LocaleFormatTestFactory.Json.RuntimeFormat], project, [file])!;
 
         // Act
         var named = localization.GetNamedAssemblies(Assert.Single(localization.Files));
@@ -170,7 +170,7 @@ public sealed class ProjectLocalizationTests
                 [Path.GetFullPath(config)] = "Contoso.Web/.locale.json",
                 [Path.GetFullPath(file)] = "Contoso.Web/Strings/.locales/Forma.Framework.Localization/he.json",
             });
-        var localization = ProjectLocaleFiles.Resolve(LocaleFormatTestFactory.Json.RuntimeFormat, project, [file])!;
+        var localization = ProjectLocaleFiles.Resolve([LocaleFormatTestFactory.Json.RuntimeFormat], project, [file])!;
 
         // Act
         var named = localization.GetNamedAssemblies(Assert.Single(localization.Files));
@@ -187,7 +187,7 @@ public sealed class ProjectLocalizationTests
         var file = directory.Write(Path.Combine(".locales", "Scratch.App.Core", "he.json"), LocalizationFileFakeData.Valid);
         var compilation = CompilationTestFactory.Unreferenced("namespace Scratch.App;").WithAssemblyName("Scratch.App");
         var project = new LoadedProject(Path.Combine(directory.Root, "Scratch.App.csproj"), compilation.WithOptions(compilation.Options.WithOutputKind(OutputKind.ConsoleApplication)), false, false);
-        var localization = ProjectLocaleFiles.Resolve(LocaleFormatTestFactory.Json.RuntimeFormat, project, [file], builtAssemblies: [new BuiltAssembly("Scratch.App.Core", [], "Scratch.App.Core")])!;
+        var localization = ProjectLocaleFiles.Resolve([LocaleFormatTestFactory.Json.RuntimeFormat], project, [file], builtAssemblies: [new BuiltAssembly("Scratch.App.Core", [], "Scratch.App.Core")])!;
 
         // Act
         var isForAnotherAssembly = localization.IsForAnotherAssembly(Assert.Single(localization.Files));
@@ -258,9 +258,9 @@ public sealed class ProjectLocalizationTests
             });
         var formaBlazor = new BuiltAssembly("Forma.Blazor", ["Forma.Blazor.Components.Bars.FormaToolbar"], "Forma.Blazor");
 
-        return ProjectLocaleFiles.Resolve(LocaleFormatTestFactory.Json.RuntimeFormat, project, [config, file], builtAssemblies: [formaBlazor])!;
+        return ProjectLocaleFiles.Resolve([LocaleFormatTestFactory.Json.RuntimeFormat], project, [config, file], builtAssemblies: [formaBlazor])!;
     }
 
     private static ProjectLocalization Resolve(TempDirectory directory, Compilation compilation, params string[] files)
-        => ProjectLocaleFiles.Resolve(LocaleFormatTestFactory.Json.RuntimeFormat, new LoadedProject(Path.Combine(directory.Root, "Scratch.csproj"), compilation, false, false), files)!;
+        => ProjectLocaleFiles.Resolve([LocaleFormatTestFactory.Json.RuntimeFormat], new LoadedProject(Path.Combine(directory.Root, "Scratch.csproj"), compilation, false, false), files)!;
 }

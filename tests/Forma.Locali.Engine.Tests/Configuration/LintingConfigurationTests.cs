@@ -168,86 +168,46 @@ public sealed class LintingConfigurationTests
     }
 
     [Fact]
-    public void Should_let_the_last_formats_line_matching_a_project_choose_its_format()
+    public void Should_tell_of_the_retired_formats_entry_in_an_obsolete_notice_at_its_name()
     {
-        // Arrange
+        // Arrange — a configuration written for a release that read the formats entry.
         using var directory = new TempDirectory();
-        directory.Write(".locali.json", """
-            {
-              "formats": {
-                "src/**": "Vendor.Json",
-                "src/App/*": "Vendor.Yaml"
-              }
-            }
-            """);
-        var app = Path.Combine(directory.Root, "src", "App", "App.csproj");
-        var library = Path.Combine(directory.Root, "src", "Widgets", "Widgets.csproj");
-        var tests = Path.Combine(directory.Root, "tests", "Tests", "Tests.csproj");
-
-        // Act
-        var configuration = new LintingConfiguration(directory.Root);
-
-        // Assert
-        Assert.Multiple(
-            () => Assert.Equal("Vendor.Yaml", configuration.GetFormatSelection(app)?.Name),
-            () => Assert.Equal("Vendor.Json", configuration.GetFormatSelection(library)?.Name),
-            () => Assert.Null(configuration.GetFormatSelection(tests)));
-    }
-
-    [Fact]
-    public void Should_place_a_format_selection_at_the_name_it_writes()
-    {
-        // Arrange
-        using var directory = new TempDirectory();
-        var config = directory.Write(".locali.json", """
+        var path = directory.Write(".locali.json", """
             {
               "formats": { "**": "Vendor.Json" }
             }
             """);
-
-        // Act
-        var selection = new LintingConfiguration(directory.Root).GetFormatSelection(Path.Combine(directory.Root, "App.csproj"));
-
-        // Assert
-        Assert.NotNull(selection);
-        Assert.Multiple(
-            () => Assert.Equal(Path.GetFullPath(config), Path.GetFullPath(selection.Path)),
-            () => Assert.Equal((2, 22), (selection.Line, selection.Column)));
-    }
-
-    [Fact]
-    public void Should_report_a_formats_line_that_is_the_last_match_for_no_project()
-    {
-        // Arrange — the general line comes last, so it chooses for every project the specific one matches.
-        using var directory = new TempDirectory();
-        directory.Write(".locali.json", """{ "formats": { "src/App/*": "Vendor.CustomJson", "**": "Vendor.Json" } }""");
         var configuration = new LintingConfiguration(directory.Root);
-        _ = configuration.GetFormatSelection(Path.Combine(directory.Root, "src", "App", "App.csproj"));
 
         // Act
-        var diagnostics = configuration.GetDiagnostics();
+        var notices = configuration.GetObsoleteNotices();
 
         // Assert
-        var diagnostic = Assert.Single(diagnostics);
+        var notice = Assert.Single(notices);
         Assert.Multiple(
-            () => Assert.Equal(LintingCodes.StaleConfigurationEntry, diagnostic.Code),
-            () => Assert.Contains("'src/App/*'", diagnostic.Message, StringComparison.Ordinal));
+            () => Assert.Equal((path, 2, 3), (notice.Path, notice.Line, notice.Column)),
+            () => Assert.StartsWith("'formats' is an entry this linter has retired", notice.Message, StringComparison.Ordinal),
+            () => Assert.Empty(configuration.GetDiagnostics()));
     }
 
     [Fact]
-    public void Should_leave_a_formats_line_a_project_resolved_to_unreported()
+    public void Should_order_obsolete_notices_as_the_file_writes_them()
     {
         // Arrange
         using var directory = new TempDirectory();
-        directory.Write(".locali.json", """{ "formats": { "**": "Vendor.Json" } }""");
+        directory.Write(".locali.json", """{ "formats": { "**": "Vendor.Json" }, "ignoreDiagnostics": { "Widget.he.json": ["LOC0032"] } }""");
+        var file = directory.Write("Widget.he.json", "{}");
         var configuration = new LintingConfiguration(directory.Root);
-        _ = configuration.GetFormatSelection(Path.Combine(directory.Root, "App.csproj"));
+        configuration.GetIgnoredCodes(file);
 
         // Act
-        var diagnostics = configuration.GetDiagnostics();
+        var notices = configuration.GetObsoleteNotices();
 
         // Assert
-        Assert.Empty(diagnostics);
+        Assert.Collection(
+            notices,
+            notice => Assert.StartsWith("'formats'", notice.Message, StringComparison.Ordinal),
+            notice => Assert.StartsWith("'LOC0032'", notice.Message, StringComparison.Ordinal));
     }
 
     [Fact]

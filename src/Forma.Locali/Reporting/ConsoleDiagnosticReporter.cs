@@ -38,7 +38,7 @@ public sealed class ConsoleDiagnosticReporter(TextWriter writer, bool verbose = 
                 .ThenBy(finding => finding.Diagnostic.Line)
                 .ThenBy(finding => finding.Diagnostic.Column),
         ];
-        FormatReport[] notices = [.. result.Formats.Where(report => report.IsNotice).DistinctBy(report => report.Project, StringComparer.OrdinalIgnoreCase)];
+        FormatReport[] notices = [.. result.Formats.Where(report => report.IsNotice).DistinctBy(report => (report.Project, report.Extension))];
         UnreadFile[] unreadFiles = [.. result.Formats.SelectMany(report => report.UnreadFiles).DistinctBy(file => file.Path, StringComparer.OrdinalIgnoreCase).OrderBy(file => file.Path, StringComparer.Ordinal)];
 
         // What the summary counts is no diagnostic, so each item is listed only when asked for, in the order the summary counts them.
@@ -76,7 +76,7 @@ public sealed class ConsoleDiagnosticReporter(TextWriter writer, bool verbose = 
 
             foreach (var notice in notices)
             {
-                await WriteAsync($"{notice.Project}: reads its locale files through a format the run can't use, since {notice.Problem}.", cancellationToken).ConfigureAwait(false);
+                await WriteAsync(notice.Extension is { } extension ? $"{notice.Project}: reads its '{extension}' files through a format the run can't use, since {notice.Problem}." : $"{notice.Project}: reads its locale files through formats the run can't tell, since {notice.Problem}.", cancellationToken).ConfigureAwait(false);
             }
 
             foreach (var file in unreadFiles)
@@ -132,7 +132,7 @@ public sealed class ConsoleDiagnosticReporter(TextWriter writer, bool verbose = 
         // A format the run can't use with no diagnostic saying so is a notice, and so is each file a format leaves unread, whatever says so.
         if (notices.Length > 0)
         {
-            await WriteAsync($"{notices.Length} project(s) read their locale files through a format the run can't use, which no diagnostic reports; {whereWithWhy}.", cancellationToken).ConfigureAwait(false);
+            await WriteAsync($"{notices.DistinctBy(notice => notice.Project, StringComparer.OrdinalIgnoreCase).Count()} project(s) read locale files through formats the run can't use or tell, which no diagnostic reports; {whereWithWhy}.", cancellationToken).ConfigureAwait(false);
         }
 
         if (unreadFiles.Length > 0)

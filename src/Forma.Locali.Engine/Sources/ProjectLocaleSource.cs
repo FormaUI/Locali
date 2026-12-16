@@ -11,9 +11,9 @@ public sealed class ProjectLocaleSource : LocaleSource
     /// <summary>Indexes the files by the name the build embeds each under.</summary>
     /// <param name="files">The project's locale files.</param>
     /// <param name="configPaths">The full path of each config file the project embeds, keyed by the name the build embeds it under.</param>
-    /// <param name="format">The format the files are written in.</param>
-    public ProjectLocaleSource(IReadOnlyList<ProjectLocaleFile> files, IReadOnlyDictionary<string, string> configPaths, ILocaleFileFormat format)
-        : base(format)
+    /// <param name="formats">The formats the files are written in, each file read through the one whose extension its name ends with.</param>
+    public ProjectLocaleSource(IReadOnlyList<ProjectLocaleFile> files, IReadOnlyDictionary<string, string> configPaths, IReadOnlyList<ILocaleFileFormat> formats)
+        : base(formats)
     {
         ArgumentNullException.ThrowIfNull(files);
         ArgumentNullException.ThrowIfNull(configPaths);

@@ -25,6 +25,9 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
     private const string RazorSuffix = "_razor.g.cs";
     private const string PrepareResourceNamesTarget = "PrepareResourceNames";
 
+    // The target Forma's build answers with the formats reaching a project, each a LocaleFileFormat item.
+    private const string LocaleFileFormatsTarget = "GetLocaleFileFormats";
+
     // The build hands each language's compiler its arguments under an item named for that compiler.
     private static readonly Dictionary<string, ProjectLanguage> Languages = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -156,9 +159,12 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
             return Evaluate(path, language, run, cancellationToken, first);
         }
 
-        // Each target answers for itself, so a project that does not compile may still name what it embeds, and the reverse.
+        // Each target answers for itself, so a project that does not compile may still name what it embeds, and the reverse. A project
+        // importing Forma's build answers with its formats too.
+        var hasLocaleFileFormatsTarget = instance.Targets.ContainsKey(LocaleFileFormatsTarget);
+        string[] targets = hasLocaleFileFormatsTarget ? [.. Targets, LocaleFileFormatsTarget] : Targets;
         var result = BuildManager.DefaultBuildManager.BuildRequest(
-            new BuildRequestData(instance, Targets, hostServices: null, BuildRequestDataFlags.ProvideProjectStateAfterBuild));
+            new BuildRequestData(instance, targets, hostServices: null, BuildRequestDataFlags.ProvideProjectStateAfterBuild));
 
         instance = result.ProjectStateAfterBuild ?? instance;
         var resources = result.ResultsByTarget is { } results
@@ -195,6 +201,8 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
             IsRestored(instance))
         {
             LocalizationRuntime = GetLocalizationRuntime(instance),
+            LocaleFileFormats = GetLocaleFileFormats(result),
+            HasLocaleFileFormatsTarget = hasLocaleFileFormatsTarget,
             RuntimeAssets = GetRuntimeAssets(instance),
             BuiltAssemblies = builtAssemblies,
             MissingAssemblies = missingAssemblies,
@@ -303,6 +311,10 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
                 IsTestProject = project.IsTestProject,
                 Packages = project.Packages ?? [],
                 LocalizationRuntime = project.LocalizationRuntime,
+                LocaleFileFormats = project.LocaleFileFormats,
+                HasLocaleFileFormatsTarget = project.HasLocaleFileFormatsTarget,
+                CopiedFiles = project.Resources?.CopiedFiles,
+                TargetPath = project.TargetPath,
                 IsRestored = project.IsRestored,
                 IsEveryReferenceRead = project.MissingAssemblies.All(standIns.ContainsKey),
                 ReferencesReadFromBuiltAssembly = isCompiled ? [.. project.BuiltAssemblies.Values.Select(built => built.ProjectPath).Distinct(StringComparer.OrdinalIgnoreCase)] : [],
@@ -393,7 +405,17 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
             }
         }
 
-        return new EmbeddedResources(names, satelliteCultures);
+        // A file any item copies beside the output reaches a referencing application's output too, however it was named.
+        var copiedFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in instance.GetItems("Content").Concat(instance.GetItems("None")))
+        {
+            if (item.GetMetadataValue("CopyToOutputDirectory") is { Length: > 0 } copy && !copy.Equals("Never", StringComparison.OrdinalIgnoreCase))
+            {
+                copiedFiles.Add(Path.GetFullPath(item.GetMetadataValue("FullPath")));
+            }
+        }
+
+        return new EmbeddedResources(names, satelliteCultures, copiedFiles);
     }
 
     // A file the SDK moves into a satellite assembly is named there without its culture, which the runtime reads back in just before
@@ -566,6 +588,12 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
         return paths;
     }
 
+    // The formats a project's build gave, or null where it ran no such target or the target didn't succeed.
+    private static List<LocaleFileFormatItem>? GetLocaleFileFormats(BuildResult result)
+        => result.ResultsByTarget is { } results && results.TryGetValue(LocaleFileFormatsTarget, out var formats) && formats.ResultCode == TargetResultCode.Success
+            ? [.. formats.Items.Select(item => new LocaleFileFormatItem(item.ItemSpec, item.GetMetadata("ImplementationType"), item.GetMetadata("IsOwn").Equals("true", StringComparison.OrdinalIgnoreCase)))]
+            : null;
+
     // Restore writes the assets file the build reads a project's packages from, so a project referencing packages without it reads none.
     private static bool IsRestored(ProjectInstance instance)
         => instance.GetItems("PackageReference").Count == 0
@@ -682,6 +710,12 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
         // The runtime's localization core the project compiles against, or null where it compiles against none.
         public LocalizationRuntimeReference? LocalizationRuntime { get; init; }
 
+        // The formats the project's build gave, or null where its build doesn't answer for them.
+        public IReadOnlyList<LocaleFileFormatItem>? LocaleFileFormats { get; init; }
+
+        // Whether the project's build has the target giving its formats, whether or not it ran to the end.
+        public bool HasLocaleFileFormatsTarget { get; init; }
+
         // Each assembly the build runs that no reference of the compiler's gives, keyed by its name.
         public IReadOnlyDictionary<string, string> RuntimeAssets { get; init; } = new Dictionary<string, string>();
 
@@ -710,5 +744,5 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
     // The language as Roslyn names it, and the build item its compiler's arguments come back under.
     private sealed record ProjectLanguage(string Name, string ArgumentsItem);
 
-    private sealed record EmbeddedResources(IReadOnlyDictionary<string, string> Names, IReadOnlyDictionary<string, string> SatelliteCultures);
+    private sealed record EmbeddedResources(IReadOnlyDictionary<string, string> Names, IReadOnlyDictionary<string, string> SatelliteCultures, IReadOnlySet<string> CopiedFiles);
 }

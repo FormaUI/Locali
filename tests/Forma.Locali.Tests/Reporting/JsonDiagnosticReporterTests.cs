@@ -218,8 +218,8 @@ public sealed class JsonDiagnosticReporterTests
         {
             Formats =
             [
-                new("App.csproj", [], new("Contoso.Yaml.YamlFormat", "Contoso.Yaml"), [".yaml"], "2.0.0", null, false, FormatSelection.Discovered, ProjectFormatStatus.Unavailable, "'Contoso.Yaml' has no runtime assembly", [], []) { IsNotice = true },
-                new("Library.csproj", ["App.csproj"], new("Contoso.Yaml.YamlFormat", "Contoso.Yaml"), [".yaml"], "2.0.0", null, false, FormatSelection.Discovered, ProjectFormatStatus.Unavailable, "'Contoso.Yaml' has no runtime assembly", [], [unread]),
+                new("App.csproj", [], new("Contoso.Yaml.YamlFormat", "Contoso.Yaml"), ".yaml", "2.0.0", null, false, ProjectFormatStatus.Unavailable, "'Contoso.Yaml' has no runtime assembly", [], []) { IsNotice = true },
+                new("Library.csproj", ["App.csproj"], new("Contoso.Yaml.YamlFormat", "Contoso.Yaml"), ".yaml", "2.0.0", null, false, ProjectFormatStatus.Unavailable, "'Contoso.Yaml' has no runtime assembly", [], [unread]),
             ],
             Inconclusive = [new("Library.csproj", finding) { Reason = InconclusiveReason.UnreadFiles }],
         };
@@ -236,7 +236,7 @@ public sealed class JsonDiagnosticReporterTests
             () => Assert.Equal((true, 0), (Assert.Single(app.Readings).Notice, app.Inconclusive.Count)),
             () => Assert.Equal(["App.csproj"], reading.Applications),
             () => Assert.Equal(("Contoso.Yaml.YamlFormat", "Contoso.Yaml", "2.0.0", null), (reading.Type, reading.Assembly, reading.Version, reading.LocaliVersion)),
-            () => Assert.Equal(("discovered", "unavailable", false), (reading.Selection, reading.Status, reading.Notice)),
+            () => Assert.Equal((".yaml", "unavailable", false), (reading.Extension, reading.Status, reading.Notice)),
             () => Assert.Equal([unread], reading.UnreadFiles),
             () => Assert.Equal([LintReportEntry.From(finding)], library.Inconclusive));
     }

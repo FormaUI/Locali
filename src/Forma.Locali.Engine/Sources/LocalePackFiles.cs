@@ -12,13 +12,13 @@ using Microsoft.CodeAnalysis;
 public static class LocalePackFiles
 {
     /// <summary>The pack's files, each resolved to the longest assembly name the run builds or references that its name starts with, or null when the project is not a locale pack or its items were not read.</summary>
-    /// <param name="format">The format the files are written in, read as the runtime reads it.</param>
+    /// <param name="formats">The formats the files are written in, each file read through the one whose extension its name ends with, as the runtime reads it.</param>
     /// <param name="project">The project the files belong to.</param>
     /// <param name="localizationFiles">The locale files this project owns, which the target attributed.</param>
     /// <param name="projects">Every project the run loaded, which the files are resolved against.</param>
-    public static LocalePack? Resolve(ILocaleFileFormat format, LoadedProject project, IReadOnlyCollection<string> localizationFiles, LoadedProjects projects)
+    public static LocalePack? Resolve(IReadOnlyList<ILocaleFileFormat> formats, LoadedProject project, IReadOnlyCollection<string> localizationFiles, LoadedProjects projects)
     {
-        ArgumentNullException.ThrowIfNull(format);
+        ArgumentNullException.ThrowIfNull(formats);
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(localizationFiles);
         ArgumentNullException.ThrowIfNull(projects);
@@ -37,7 +37,9 @@ public static class LocalePackFiles
         foreach (var file in localizationFiles)
         {
             var fullPath = Path.GetFullPath(file);
-            if (!resourceNames.TryGetValue(fullPath, out var name) || LocalizationFileName.Read(name, format.Extension, LocaleConfig.DefaultLocalesDir) is not { } fileName)
+            if (!resourceNames.TryGetValue(fullPath, out var name)
+                || formats.FormatOf(name) is not { } format
+                || LocalizationFileName.Read(name, format.Extension, LocaleConfig.DefaultLocalesDir) is not { } fileName)
             {
                 continue;
             }
@@ -73,18 +75,18 @@ public static class LocalePackFiles
     }
 
     /// <summary>Every locale pack of the run, each resolved against the run's projects.</summary>
-    /// <param name="formatOf">The format a pack's files are written in, read as the runtime reads it.</param>
+    /// <param name="formatsOf">The formats a pack's files are written in, read as the runtime reads them.</param>
     /// <param name="projects">Every project the run loaded.</param>
     /// <param name="localizationFilesOf">The locale files a project owns, by the project's path.</param>
-    public static IReadOnlyList<LocalePack> ResolveAll(Func<LoadedProject, ILocaleFileFormat> formatOf, LoadedProjects projects, Func<string, IReadOnlyList<string>> localizationFilesOf)
+    public static IReadOnlyList<LocalePack> ResolveAll(Func<LoadedProject, IReadOnlyList<ILocaleFileFormat>> formatsOf, LoadedProjects projects, Func<string, IReadOnlyList<string>> localizationFilesOf)
     {
-        ArgumentNullException.ThrowIfNull(formatOf);
+        ArgumentNullException.ThrowIfNull(formatsOf);
         ArgumentNullException.ThrowIfNull(projects);
         ArgumentNullException.ThrowIfNull(localizationFilesOf);
 
         return [.. projects.All
             .Where(project => project.IsLocalePack)
-            .Select(project => Resolve(formatOf(project), project, localizationFilesOf(project.Path), projects))
+            .Select(project => Resolve(formatsOf(project), project, localizationFilesOf(project.Path), projects))
             .OfType<LocalePack>()];
     }
 

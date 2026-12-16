@@ -11,7 +11,7 @@ public sealed class LinterConfigFile
     private const string IgnoreDiagnosticsKey = "ignoreDiagnostics";
     private const string ExcludeFilesKey = "excludeFiles";
     private const string LocaleSourcesKey = "localeSources";
-    private const string FormatsKey = "formats";
+    private const string RetiredFormatsKey = "formats";
     private const string HintsKey = "hints";
     private const string EmptyGlob = "a glob is empty, so it names no file.";
 
@@ -28,7 +28,7 @@ public sealed class LinterConfigFile
         IReadOnlyList<ConfigIgnoreDiagnostic> ignoreDiagnostics,
         IReadOnlyList<string> excludeFiles,
         IReadOnlyList<ConfigLocaleSource> localeSources,
-        IReadOnlyList<ConfigFormatSelection> formats,
+        IReadOnlyList<ConfigRetiredEntry> retiredEntries,
         Hints hints,
         IReadOnlyList<ConfigMalformedValue> malformedValues)
     {
@@ -37,7 +37,7 @@ public sealed class LinterConfigFile
         IgnoreDiagnostics = ignoreDiagnostics;
         ExcludeFiles = excludeFiles;
         LocaleSources = localeSources;
-        Formats = formats;
+        RetiredEntries = retiredEntries;
         LocaleMembers = hints.LocaleMembers;
         LocaleKeys = hints.LocaleKeys;
         MalformedValues = malformedValues;
@@ -58,8 +58,8 @@ public sealed class LinterConfigFile
     /// <summary>Every line of the file's <c>localeSources</c> entry, in the order written.</summary>
     public IReadOnlyList<ConfigLocaleSource> LocaleSources { get; }
 
-    /// <summary>Every line of the file's <c>formats</c> entry, in the order written.</summary>
-    public IReadOnlyList<ConfigFormatSelection> Formats { get; }
+    /// <summary>Every entry of the file this linter has retired, in the order written.</summary>
+    public IReadOnlyList<ConfigRetiredEntry> RetiredEntries { get; }
 
     /// <summary>Every item of the <c>localeMembers</c> list of the file's <c>hints</c> entry, in the order written.</summary>
     public IReadOnlyList<ConfigLocaleMember> LocaleMembers { get; }
@@ -88,7 +88,7 @@ public sealed class LinterConfigFile
         var excludeFiles = new List<string>();
         var malformedValues = new List<ConfigMalformedValue>();
         var localeSources = new List<ConfigLocaleSource>();
-        var formats = new List<ConfigFormatSelection>();
+        var retiredEntries = new List<ConfigRetiredEntry>();
         var hints = new Hints();
 
         try
@@ -101,7 +101,7 @@ public sealed class LinterConfigFile
                 return false;
             }
 
-            ReadRoot(ref reader, ignoreDiagnostics, excludeFiles, localeSources, formats, hints, malformedValues);
+            ReadRoot(ref reader, ignoreDiagnostics, excludeFiles, localeSources, retiredEntries, hints, malformedValues);
         }
         catch (JsonException exception)
         {
@@ -110,7 +110,7 @@ public sealed class LinterConfigFile
             return false;
         }
 
-        document = new LinterConfigFile(path, new TextMap(utf8), ignoreDiagnostics, excludeFiles, localeSources, formats, hints, malformedValues);
+        document = new LinterConfigFile(path, new TextMap(utf8), ignoreDiagnostics, excludeFiles, localeSources, retiredEntries, hints, malformedValues);
 
         return true;
     }
@@ -134,7 +134,7 @@ public sealed class LinterConfigFile
             ? content[3..]
             : content;
 
-    private static void ReadRoot(ref Utf8JsonReader reader, List<ConfigIgnoreDiagnostic> ignoreDiagnostics, List<string> excludeFiles, List<ConfigLocaleSource> localeSources, List<ConfigFormatSelection> formats, Hints hints, List<ConfigMalformedValue> malformedValues)
+    private static void ReadRoot(ref Utf8JsonReader reader, List<ConfigIgnoreDiagnostic> ignoreDiagnostics, List<string> excludeFiles, List<ConfigLocaleSource> localeSources, List<ConfigRetiredEntry> retiredEntries, Hints hints, List<ConfigMalformedValue> malformedValues)
     {
         while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
         {
@@ -157,8 +157,9 @@ public sealed class LinterConfigFile
                 case LocaleSourcesKey:
                     ReadLocaleSources(ref reader, localeSources, malformedValues);
                     break;
-                case FormatsKey:
-                    ReadFormats(ref reader, formats, malformedValues);
+                case RetiredFormatsKey:
+                    retiredEntries.Add(new ConfigRetiredEntry(name, nameOffset));
+                    reader.Skip();
                     break;
                 case HintsKey:
                     ReadHints(ref reader, hints, malformedValues);
@@ -172,7 +173,7 @@ public sealed class LinterConfigFile
     }
 
     private static string FormatKeys()
-        => string.Join(", ", new[] { IgnoreDiagnosticsKey, ExcludeFilesKey, LocaleSourcesKey, FormatsKey, HintsKey }.Select(key => $"'{key}'"));
+        => string.Join(", ", new[] { IgnoreDiagnosticsKey, ExcludeFilesKey, LocaleSourcesKey, HintsKey }.Select(key => $"'{key}'"));
 
     private static void ReadHints(ref Utf8JsonReader reader, Hints hints, List<ConfigMalformedValue> malformedValues)
     {
@@ -336,44 +337,6 @@ public sealed class LinterConfigFile
         }
 
         return allowed;
-    }
-
-    private static void ReadFormats(ref Utf8JsonReader reader, List<ConfigFormatSelection> formats, List<ConfigMalformedValue> malformedValues)
-    {
-        if (reader.TokenType != JsonTokenType.StartObject)
-        {
-            malformedValues.Add(new ConfigMalformedValue((int)reader.TokenStartIndex, $"'{FormatsKey}' is not an object; it pairs a glob with the format a project it matches reads its locale files through."));
-            reader.Skip();
-
-            return;
-        }
-
-        while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
-        {
-            var globOffset = (int)reader.TokenStartIndex;
-            var glob = reader.GetString() ?? string.Empty;
-
-            if (!reader.Read())
-            {
-                return;
-            }
-
-            if (glob.Length == 0)
-            {
-                malformedValues.Add(new ConfigMalformedValue(globOffset, EmptyGlob));
-                reader.Skip();
-                continue;
-            }
-
-            if (reader.TokenType != JsonTokenType.String || reader.GetString() is not { Length: > 0 } name)
-            {
-                malformedValues.Add(new ConfigMalformedValue((int)reader.TokenStartIndex, $"'{glob}' names no format; one is a format's type's full name, and its assembly's after a comma where two assemblies declare one."));
-                reader.Skip();
-                continue;
-            }
-
-            formats.Add(new ConfigFormatSelection(glob, name, (int)reader.TokenStartIndex));
-        }
     }
 
     private static void ReadExcludeFiles(ref Utf8JsonReader reader, List<string> excludeFiles, List<ConfigMalformedValue> malformedValues)

@@ -21,9 +21,7 @@ public static class LintingCodes
             ConflictingHint,
             RuntimeVersionMismatch,
             MissingFormatAssembly,
-            AmbiguousLocaleFormat,
             UnusableLocaleFormat,
-            UnresolvedFormatSelection,
             InvalidJson,
             MissingMarker,
             MarkerNotFirst,
@@ -70,7 +68,7 @@ public static class LintingCodes
         ];
 
     /// <summary>The identifiers of the rules this linter has retired, which no run reports, and which a linting configuration still naming is told of in an obsolete notice.</summary>
-    public static IReadOnlySet<string> Retired { get; } = new HashSet<string>(StringComparer.Ordinal) { "LOC0117", "LOC0208", "LOC0214", "LOC0215" };
+    public static IReadOnlySet<string> Retired { get; } = new HashSet<string>(StringComparer.Ordinal) { "LOC0032", "LOC0034", "LOC0117", "LOC0208", "LOC0214", "LOC0215" };
 
     /// <summary>The linting configuration is not readable JSON, does not follow its shape, or names a rule this linter does not define.</summary>
     public static LintingCode MalformedConfiguration { get; } = new(
@@ -138,29 +136,17 @@ public static class LintingCodes
         LintingSeverity.Error,
         "A project takes a package of Forma's localization runtime at a version other than the one Locali targets, so Locali reads its files and lookups as a runtime the project does not run.");
 
-    /// <summary>The format a project reads its locale files through has no runtime assembly on disk for the run to load.</summary>
+    /// <summary>A format a project reads locale files through has no runtime assembly on disk for the run to load.</summary>
     public static LintingCode MissingFormatAssembly { get; } = new(
         "LOC0031",
         LintingSeverity.Error,
-        "The format a project reads its locale files through has no runtime assembly on disk, as where the project was never built, so Locali cannot load it and leaves the project's locale files unread.");
+        "A format a project reads locale files through has no runtime assembly on disk, as where the project was never built, so Locali cannot load it and leaves the files of that format unread.");
 
-    /// <summary>A project resolves two formats, and its configuration chooses neither.</summary>
-    public static LintingCode AmbiguousLocaleFormat { get; } = new(
-        "LOC0032",
-        LintingSeverity.Error,
-        "A project resolves two formats and its configuration chooses neither, so Locali cannot tell which one its application reads its locale files through, and leaves them unread.");
-
-    /// <summary>The format a project reads its locale files through can't be used: its type can't be created, its extension isn't its own, its assembly won't load, or it fails reading a file.</summary>
+    /// <summary>A format a project reads locale files through can't be used: its type can't be created, its extension isn't the one its build declares, its assembly won't load, or it fails reading a file.</summary>
     public static LintingCode UnusableLocaleFormat { get; } = new(
         "LOC0033",
         LintingSeverity.Error,
-        "The format a project reads its locale files through cannot be used, as one whose type cannot be created, whose assembly will not load, or that fails reading a file, so Locali leaves the files unread.");
-
-    /// <summary>A configuration chooses a format for a project that resolves no format by that name, or two.</summary>
-    public static LintingCode UnresolvedFormatSelection { get; } = new(
-        "LOC0034",
-        LintingSeverity.Error,
-        "A configuration chooses a format for a project that the project does not resolve, or names two it does, so the choice reaches nothing the project's build provides.");
+        "A format a project reads locale files through cannot be used, as one whose type cannot be created, whose extension is not the one its build declares, whose assembly will not load, or that fails reading a file, so Locali leaves the files unread.");
 
     /// <summary>The file is not one readable JSON object.</summary>
     public static LintingCode InvalidJson { get; } = new(

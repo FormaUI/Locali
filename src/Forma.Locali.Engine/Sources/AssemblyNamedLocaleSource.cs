@@ -17,9 +17,9 @@ public sealed class AssemblyNamedLocaleSource : LocaleSource
     /// <param name="files">Every file of the source with the name the source reads it by, whatever assembly that name starts with; of two files of one name, the later is read.</param>
     /// <param name="rootNamespaces">The root namespace each assembly's own config declares, by the assembly's name, or null where it declares none.</param>
     /// <param name="localesDir">The folder of locale files the names are read without: an application's own, or <c>.locales</c> for a pack.</param>
-    /// <param name="format">The format the files are written in.</param>
-    public AssemblyNamedLocaleSource(string displayPrefix, IEnumerable<(string Name, ProjectLocaleFile File)> files, Func<string, string?> rootNamespaces, string localesDir, ILocaleFileFormat format)
-        : base(format)
+    /// <param name="formats">The formats the files are written in, each file read through the one whose extension its name ends with.</param>
+    public AssemblyNamedLocaleSource(string displayPrefix, IEnumerable<(string Name, ProjectLocaleFile File)> files, Func<string, string?> rootNamespaces, string localesDir, IReadOnlyList<ILocaleFileFormat> formats)
+        : base(formats)
     {
         ArgumentNullException.ThrowIfNull(displayPrefix);
         ArgumentNullException.ThrowIfNull(files);

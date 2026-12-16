@@ -1,15 +1,12 @@
 namespace Forma.Locali.Formats;
 
-/// <summary>Whether a run reads a project's locale files, and why not where it doesn't.</summary>
+/// <summary>Whether a run reads the locale files of a project's format, and why not where it doesn't.</summary>
 public enum ProjectFormatStatus
 {
     /// <summary>The run reads the files through the format.</summary>
     Available,
 
-    /// <summary>The project resolves two formats and its configuration chooses neither, so the run can't tell which one its application registers.</summary>
-    Ambiguous,
-
-    /// <summary>The run can't see every format the project resolves, as one of a package it didn't restore, and its configuration chooses none the run sees.</summary>
+    /// <summary>The run can't tell the project's formats, as where the project was loaded without its restore output, so it reads none of its files.</summary>
     Unseen,
 
     /// <summary>The format is one the tool doesn't carry, which the run loads before reading through it.</summary>

@@ -34,7 +34,7 @@ public sealed class SecondCultureInNameChecker : IProjectRuleChecker
                 continue;
             }
 
-            Report(context, localization, file, LocalizationFileName.Read(localization.GetOwnName(file.Name), localization.Format.Extension, localization.LocalesDir));
+            Report(context, localization, file, localization.ExtensionOf(file.Name) is { } extension ? LocalizationFileName.Read(localization.GetOwnName(file.Name), extension, localization.LocalesDir) : null);
         }
 
         // A pack's file is read for the project whose assembly its name starts with, so its parts are held to that project's types.

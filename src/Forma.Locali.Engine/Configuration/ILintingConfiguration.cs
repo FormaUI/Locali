@@ -20,10 +20,6 @@ public interface ILintingConfiguration
     /// <param name="file">The file, as a full path.</param>
     LocaleSources? GetLocaleSources(string file);
 
-    /// <summary>The format the last <c>formats</c> line matching a project chooses for its locale files, or null when no line matches it; asking counts the line as applied.</summary>
-    /// <param name="project">The project file, as a full path.</param>
-    LocaleFormatSelection? GetFormatSelection(string project);
-
     /// <summary>What the configuration got wrong, and which of its entries that can match only what the run reads applied to no file it reached.</summary>
     IReadOnlyList<LintingDiagnostic> GetDiagnostics();
 

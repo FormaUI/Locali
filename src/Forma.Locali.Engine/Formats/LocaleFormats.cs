@@ -1,116 +1,96 @@
 namespace Forma.Locali.Formats;
 
-using Forma.Locali.Configuration;
 using Forma.Locali.Diagnostics;
 using Forma.Locali.Documents;
 using Forma.Locali.Projects;
 
-/// <summary>Chooses each project's format from the ones its references declare, reading the implementation the tool carries through the tool's own copy.</summary>
+/// <summary>Finds the formats each project reads its locale files through from those its build gives, reading the implementation the tool carries through the tool's own copy.</summary>
 /// <param name="builtIn">The format the tool carries.</param>
-/// <param name="configuration">The run's configuration, whose <c>formats</c> entry chooses between two a project resolves.</param>
-public sealed class LocaleFormats(ILocaleFormat builtIn, ILintingConfiguration configuration) : ILocaleFormats
+public sealed class LocaleFormats(ILocaleFormat builtIn) : ILocaleFormats
 {
-    private readonly ILintingConfiguration _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
     private readonly LocaleFormatIdentity _builtInIdentity = LocaleFormatIdentity.Of((builtIn ?? throw new ArgumentNullException(nameof(builtIn))).RuntimeFormat.GetType());
 
     /// <inheritdoc />
     public ILocaleFormat BuiltIn { get; } = builtIn;
 
     /// <inheritdoc />
-    public ProjectFormat Choose(LoadedProject project)
+    public ProjectFormats Resolve(LoadedProject project)
     {
         ArgumentNullException.ThrowIfNull(project);
 
-        var projectPath = Path.GetFullPath(project.Path);
-        var declarations = project.Compilation is { } compilation ? LocaleFormatDiscovery.Discover(compilation) : [];
-
-        // One implementation is one format, however many references declare it and for whatever extensions.
-        LocaleFormatIdentity[] candidates = [.. declarations.Select(declaration => declaration.Identity).Distinct().OrderBy(identity => identity.ToString(), StringComparer.Ordinal)];
-
-        // A project loaded without its restore output, missing a reference, or not loaded at all may resolve formats the run can't see.
-        var isEveryFormatSeen = project.IsRestored && project.IsEveryReferenceRead && project.Compilation is not null;
-
-        // A project resolving no format is a library, or an application reading what the tool reads, whose host or runtime reads its files as the tool does.
-        if (candidates.Length == 0 && isEveryFormatSeen)
+        // A build without its restore output lacks the formats its packages bring, whatever it answers.
+        if (!project.IsRestored)
         {
-            return BuiltInFormat(isConfigured: false);
+            return Unknown("the project was loaded without its restore output, so its build couldn't say its formats");
         }
 
-        var selection = _configuration.GetFormatSelection(projectPath);
-        var diagnostics = new List<LintingDiagnostic>();
-
-        if (selection is not null)
+        if (project.LocaleFileFormats is { } items)
         {
-            LocaleFormatIdentity[] named = [.. candidates.Where(candidate => candidate.IsNamedBy(selection.Name))];
-            if (named.Length == 1)
-            {
-                return Resolve(named[0], declarations, isConfigured: true) with { Candidates = candidates };
-            }
+            var declarations = project.Compilation is { } compilation ? LocaleFormatDiscovery.Discover(compilation) : [];
 
-            if (named.Length == 0 && !isEveryFormatSeen)
-            {
-                // The choice may name the format of a reference the run can't see, which the project's runtime reads its files through; the
-                // tool's own it reads as its own.
-                return _builtInIdentity.IsNamedBy(selection.Name)
-                    ? BuiltInFormat(isConfigured: true) with { Candidates = candidates }
-                    : Unseen(candidates, isConfigured: true);
-            }
-
-            diagnostics.Add(selection.Diagnose(
-                LintingCodes.UnresolvedFormatSelection,
-                named.Length == 0
-                    ? $"'{selection.Name}' is no format '{Path.GetFileName(project.Path)}' resolves, so the choice reaches nothing; it resolves {List(candidates)}."
-                    : $"'{selection.Name}' names {named.Length} formats '{Path.GetFileName(project.Path)}' resolves, so it chooses neither; name the assembly after a comma, as {List(named)}."));
+            return new ProjectFormats([.. items.Select(item => Resolve(item, declarations, project))], IsKnown: true);
         }
 
-        if (candidates.Length == 1 && isEveryFormatSeen)
+        if (project.HasLocaleFileFormatsTarget)
         {
-            return Resolve(candidates[0], declarations, isConfigured: false) with { Candidates = candidates, Diagnostics = diagnostics };
+            return Unknown("the project's build has Forma's GetLocaleFileFormats target, which didn't succeed, so it couldn't say its formats");
         }
 
-        // A project the run can't see whole, choosing nothing, may read through a format the run can't see in place of the one it sees.
-        if (candidates.Length < 2)
+        if (project.Compilation is null)
         {
-            return Unseen(candidates, isConfigured: false);
+            return Unknown("the project didn't load, so its build couldn't say its formats");
         }
 
-        diagnostics.Add(new LintingDiagnostic(
-            project.Path,
-            1,
-            1,
-            LintingCodes.AmbiguousLocaleFormat.DefaultSeverity,
-            LintingCodes.AmbiguousLocaleFormat,
-            $"The project resolves {List(candidates)} and its configuration chooses neither, so Locali cannot tell which one its application reads its locale files through and leaves them unread; choose one in the 'formats' entry of {LintingConfiguration.FileName}."));
-
-        // Where the run can't see the project whole, the format its application registers may be one of another extension it can't see.
-        return new ProjectFormat(null, isEveryFormatSeen ? ExtensionsOf(declarations) : null, null, ProjectFormatStatus.Ambiguous, IsBuiltIn: false, IsConfigured: false)
+        // A project compiling against no runtime has none reading its files, which are read as a file no project owns is.
+        if (project.LocalizationRuntime is not { } runtime)
         {
-            Candidates = candidates,
-            Diagnostics = diagnostics,
-            Problem = $"the project resolves {List(candidates)} and its configuration chooses neither, so Locali cannot tell which one its application reads them through",
+            return BuiltInFormats();
+        }
+
+        // A runtime that reads JSON alone came before builds gave formats; a later one reads only those the build records, and a build
+        // without Forma's targets records none.
+        return LocalizationRuntime.ReadsJsonAlone(runtime.Version) switch
+        {
+            true => BuiltInFormats(),
+            false => new ProjectFormats([], IsKnown: true),
+            null => Unknown("the project's build doesn't say its formats, and the version of Forma's localization runtime it takes can't be read"),
         };
     }
 
-    private static string List(IReadOnlyList<LocaleFormatIdentity> identities)
-        => string.Join(" and ", identities.Select(identity => $"'{identity}'"));
+    private static ProjectFormats Unknown(string problem)
+        => new([], IsKnown: false) { Problem = problem };
 
-    private static string[] ExtensionsOf(IEnumerable<LocaleFormatDeclaration> declarations)
-        => [.. declarations.Select(declaration => declaration.Extension).Distinct(StringComparer.OrdinalIgnoreCase)];
+    private ProjectFormats BuiltInFormats()
+        => new([BuiltInFormat()], IsKnown: true);
 
-    private static ProjectFormat Unseen(IReadOnlyList<LocaleFormatIdentity> candidates, bool isConfigured)
-        => new(null, null, null, ProjectFormatStatus.Unseen, IsBuiltIn: false, isConfigured)
+    private ProjectFormat BuiltInFormat()
+        => new(_builtInIdentity, BuiltIn.RuntimeFormat.Extension, BuiltIn, ProjectFormatStatus.Available, IsBuiltIn: true);
+
+    // The implementation the tool carries is read through the tool's own copy, built against the core Locali carries; another is found
+    // in the assembly declaring it, the project's own where the project's file declares the format.
+    private ProjectFormat Resolve(LocaleFileFormatItem item, IReadOnlyList<LocaleFormatDeclaration> declarations, LoadedProject project)
+    {
+        var assemblyName = declarations.FirstOrDefault(declaration => declaration.Identity.TypeName.Equals(item.ImplementationType, StringComparison.Ordinal))?.Identity.AssemblyName
+            ?? (item.IsOwn ? project.Compilation?.AssemblyName : null);
+        var identity = new LocaleFormatIdentity(item.ImplementationType, assemblyName);
+
+        if (identity == _builtInIdentity)
         {
-            Candidates = candidates,
-            Problem = "the run can't see every format the project resolves, so its application may read them through one the run can't see, and its configuration chooses none the run sees",
-        };
+            // The runtime refuses a format whose extension isn't the one its declaration gives.
+            return item.Extension.Equals(BuiltIn.RuntimeFormat.Extension, StringComparison.Ordinal)
+                ? BuiltInFormat()
+                : new ProjectFormat(identity, item.Extension, null, ProjectFormatStatus.Unavailable, IsBuiltIn: true)
+                {
+                    Problem = $"'{identity}' is declared for '{item.Extension}' files, and its extension is '{BuiltIn.RuntimeFormat.Extension}'",
+                    Diagnostics = [new LintingDiagnostic(project.Path, 1, 1, LintingCodes.UnusableLocaleFormat.DefaultSeverity, LintingCodes.UnusableLocaleFormat, $"'{identity}', a format '{Path.GetFileName(project.Path)}' reads its locale files through, cannot be used: its extension '{BuiltIn.RuntimeFormat.Extension}' is not the '{item.Extension}' its build declares it for, so Locali leaves its files unread.")],
+                };
+        }
 
-    private ProjectFormat BuiltInFormat(bool isConfigured)
-        => new(_builtInIdentity, [BuiltIn.RuntimeFormat.Extension], BuiltIn, ProjectFormatStatus.Available, IsBuiltIn: true, isConfigured);
-
-    // The implementation the tool carries is read through the tool's own copy, built against the core Locali carries, whose extension is
-    // its own whatever a reference declares; another's files are those of each extension its references declare for it.
-    private ProjectFormat Resolve(LocaleFormatIdentity chosen, IEnumerable<LocaleFormatDeclaration> declarations, bool isConfigured)
-        => chosen == _builtInIdentity
-            ? BuiltInFormat(isConfigured)
-            : new ProjectFormat(chosen, ExtensionsOf(declarations.Where(declaration => declaration.Identity == chosen)), null, ProjectFormatStatus.NotCarried, IsBuiltIn: false, isConfigured);
+        return assemblyName is null
+            ? new ProjectFormat(identity, item.Extension, null, ProjectFormatStatus.Unavailable, IsBuiltIn: false)
+            {
+                Problem = $"no assembly the project compiles against declares '{item.ImplementationType}' through the core's LocaleFileFormat attribute, so Locali can't find its implementation",
+            }
+            : new ProjectFormat(identity, item.Extension, null, ProjectFormatStatus.NotCarried, IsBuiltIn: false);
+    }
 }

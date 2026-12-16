@@ -40,7 +40,8 @@ public sealed class CultureInRootNamespaceChecker : IProjectRuleChecker
                 && name.Length > rootNamespace.Length
                 && name[rootNamespace.Length] is '/' or '.'
                 && name.StartsWith(rootNamespace, StringComparison.Ordinal)
-                && LocalizationFileName.Read(name, localization.Format.Extension, localization.LocalesDir)?.Culture == culture)
+                && localization.ExtensionOf(name) is { } extension
+                && LocalizationFileName.Read(name, extension, localization.LocalesDir)?.Culture == culture)
             .Order(StringComparer.Ordinal)
             .FirstOrDefault();
 

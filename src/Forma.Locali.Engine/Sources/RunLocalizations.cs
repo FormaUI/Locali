@@ -10,49 +10,49 @@ public sealed class RunLocalizations
 {
     private readonly Dictionary<string, ProjectLocalization?> _byProject = [with(StringComparer.OrdinalIgnoreCase)];
     private readonly Dictionary<string, ProjectLocalization> _byAssembly = [with(StringComparer.Ordinal)];
-    private readonly Dictionary<string, ILocaleFileFormat> _formats = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly Dictionary<string, IReadOnlyList<ILocaleFileFormat>> _formats = [with(StringComparer.OrdinalIgnoreCase)];
     private readonly HashSet<string> _unreadAssemblies = [with(StringComparer.Ordinal)];
     private ILookup<string, UnreadLocaleFile> _unreadFiles = Enumerable.Empty<UnreadLocaleFile>().ToLookup(file => file.AssemblyName);
-    private string? _namesExtension;
+    private IReadOnlyCollection<string> _namesExtensions = [];
 
     private RunLocalizations()
     {
     }
 
     /// <summary>Resolves every project's locale files, each against the projects of the run and the packs naming its assembly.</summary>
-    /// <param name="formatOf">The format a project's files are written in, read as the runtime reads it.</param>
+    /// <param name="formatsOf">The formats a project's files are written in, each file read through the one whose extension its name ends with, as the runtime reads it.</param>
     /// <param name="projects">Every project the run loaded.</param>
     /// <param name="localizationFilesOf">The locale files a project owns, by the project's path.</param>
     /// <param name="packs">Every locale pack of the run.</param>
     /// <param name="builtAssemblies">Every assembly a project of the run builds.</param>
-    /// <param name="namesExtension">The extension the locale files of a project the run reads none of end with, which their names are read by, or null where the run can't tell it.</param>
+    /// <param name="namesExtensions">The extensions of the formats the run reads no file through, which the names of their files are read by; none unless given.</param>
     /// <param name="unreadFiles">The locale files of the projects given that the run left unread, asked for once every project's files are read; none unless given.</param>
     /// <param name="unreadAssemblies">The assemblies built by projects of the run whose locale files it read none of, none unless given.</param>
     public static RunLocalizations Resolve(
-        Func<LoadedProject, ILocaleFileFormat> formatOf,
+        Func<LoadedProject, IReadOnlyList<ILocaleFileFormat>> formatsOf,
         IReadOnlyList<LoadedProject> projects,
         Func<string, IReadOnlyList<string>> localizationFilesOf,
         IReadOnlyList<LocalePack> packs,
         IReadOnlyList<BuiltAssembly> builtAssemblies,
-        string? namesExtension = null,
+        IReadOnlyCollection<string>? namesExtensions = null,
         Func<IReadOnlyList<UnreadLocaleFile>>? unreadFiles = null,
         IReadOnlyCollection<string>? unreadAssemblies = null)
     {
-        ArgumentNullException.ThrowIfNull(formatOf);
+        ArgumentNullException.ThrowIfNull(formatsOf);
         ArgumentNullException.ThrowIfNull(projects);
         ArgumentNullException.ThrowIfNull(localizationFilesOf);
         ArgumentNullException.ThrowIfNull(packs);
         ArgumentNullException.ThrowIfNull(builtAssemblies);
 
-        var run = new RunLocalizations { _namesExtension = namesExtension };
+        var run = new RunLocalizations { _namesExtensions = namesExtensions ?? [] };
         run._unreadAssemblies.UnionWith(unreadAssemblies ?? []);
 
         // Projects building one assembly, one per platform, are told apart by path, and the first by path speaks for the assembly.
         foreach (var project in projects.OrderBy(project => project.Path, StringComparer.Ordinal))
         {
-            var format = formatOf(project);
-            var localization = ProjectLocaleFiles.Resolve(format, project, localizationFilesOf(project.Path), packs, builtAssemblies);
-            run._formats[project.Path] = format;
+            var formats = formatsOf(project);
+            var localization = ProjectLocaleFiles.Resolve(formats, project, localizationFilesOf(project.Path), packs, builtAssemblies);
+            run._formats[project.Path] = formats;
             run._byProject[project.Path] = localization;
 
             if (localization is not null)
@@ -82,7 +82,7 @@ public sealed class RunLocalizations
                 && _unreadFiles[reader].Any(file => isCulture(file.Culture) && application.IsUnreadFileFor(file.Path, assemblyName)));
     }
 
-    /// <summary>Whether a project of the run builds the assembly and the run read none of its locale files, its format being one it can't read through.</summary>
+    /// <summary>Whether a project of the run builds the assembly and the run read none of its locale files, since it can't tell the formats the project reads them through.</summary>
     /// <param name="assemblyName">The assembly's name.</param>
     public bool IsUnread(string assemblyName)
     {
@@ -91,13 +91,18 @@ public sealed class RunLocalizations
         return _unreadAssemblies.Contains(assemblyName);
     }
 
-    /// <summary>The extension the project's locale files end with, which their names are read by: that of the format the run read them through, the one given for a project it read none of, or null where the run can't tell it.</summary>
+    /// <summary>The extension a locale file of the project ends with, which its name is read by: that of the format the run read it through, or of one it reads no file through, or null where the run can't tell it.</summary>
     /// <param name="project">The project, one of the run's.</param>
-    public string? ExtensionOf(LoadedProject project)
+    /// <param name="file">The file, one of the project's.</param>
+    public string? ExtensionOf(LoadedProject project, string file)
     {
         ArgumentNullException.ThrowIfNull(project);
+        ArgumentException.ThrowIfNullOrEmpty(file);
 
-        return _formats.TryGetValue(project.Path, out var format) ? format.Extension : _namesExtension;
+        var name = Path.GetFileName(file);
+
+        return _formats.GetValueOrDefault(project.Path)?.FormatOf(name)?.Extension
+            ?? _namesExtensions.Where(extension => name.Length > extension.Length && name.EndsWith(extension, StringComparison.Ordinal)).MaxBy(extension => extension.Length);
     }
 
     /// <summary>The project's locale files resolved against its types, or null when the project did not compile or is a locale pack.</summary>

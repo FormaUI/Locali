@@ -87,19 +87,18 @@ each pack as a source of its own, and LOC0024 reports a file whose name starts w
 the solution builds or references. `Forma.Framework.Localization`'s README walks the whole
 layout; this document covers the linter.
 
-A project's files are read through the one format its build resolves, as its application reads
-them through the one backend it registers, and a library or a locale pack an application of the
-run references is read through that application's format, once for each format its applications
-read it through. A finding that holds in only some of those readings names the applications it
-holds in. A backend declares its format through the core's
-`LocaleFileFormat` attribute, and a project resolves each format an assembly it references
-declares. Forma's JSON is the format the tool carries, told by its implementation rather than its
-extension; it reads a project that resolves no format, as a library referencing only the core,
-and a `.json` file no project reads. Any other format is loaded from the runtime assembly the
-project's build copies, in a load context of its own. A project resolving two formats is
-[LOC0032](docs/linting-rules.md#loc0032--a-project-resolves-two-formats) until its `.locali.json`
-chooses one, and [Rules](docs/linting-rules.md#each-projects-formats) sets out what a run does
-with a format it can't load or doesn't read.
+A project's files are read through the formats its build gives, each file through the one whose
+extension its name ends with, as its application's runtime reads them, and a library or a locale
+pack an application of the run references is read through that application's formats, once for
+each set of formats its applications read it through. A finding that holds in only some of those
+readings names the applications it holds in. The run asks each project's build for its formats
+through Forma's `GetLocaleFileFormats` target. Forma's JSON is the format the tool carries, told
+by its implementation rather than its extension; it reads a project on Forma's runtime
+`1.0.0-preview.31` or earlier, which reads JSON alone, a project whose build has no
+`GetLocaleFileFormats` and that compiles against no runtime, and a `.json` file no project
+owns. Any other format is loaded from the runtime assembly the project's build copies, in a load
+context of its own, and [Rules](docs/linting-rules.md#each-projects-formats) sets out what a run
+does with a format it can't load or a project whose build can't say its formats.
 
 ## Options
 
@@ -148,12 +147,10 @@ or embeds it, so a sandbox beside them, or a project the solution does not list,
 `--exclude` is what makes a test tree lintable: a fixture that is malformed on purpose reports
 what it exists to prove. A `.locali.json` file's `excludeFiles` entry does the same without a
 flag on every invocation, its `ignoreDiagnostics` entry leaves a named file out of named rules,
-its `localeSources` entry says where each part of the tree keeps its entries, its `formats` entry
-chooses the format a project reads its files through where its build resolves two or the run
-can't see every format it resolves, and its `hints` entry tells the linter what it cannot read
-in the code, such as the member a compiled library's locale is read for. A run reads one such
-file, the nearest at or above the path it was given; [Rules](docs/linting-rules.md) describes all
-five entries under the linting configuration.
+its `localeSources` entry says where each part of the tree keeps its entries, and its `hints` entry
+tells the linter what it cannot read in the code, such as the member a compiled library's locale
+is read for. A run reads one such file, the nearest at or above the path it was given;
+[Rules](docs/linting-rules.md) describes all four entries under the linting configuration.
 
 `--severity` decides what counts as a finding. An error is something the runtime will get wrong;
 a warning is something worth changing that still loads.
@@ -184,8 +181,8 @@ path(line,col): severity CODE: message
 ```
 
 Only a diagnostic fails a run. After the diagnostics, the console writes an obsolete notice
-wherever the linting configuration names a rule Locali has retired, under no code, which never
-fails a run, as [Rules](docs/linting-rules.md#linting-configuration-loc0020loc0099) sets out:
+wherever the linting configuration names a rule or an entry Locali has retired, under no code,
+which never fails a run, as [Rules](docs/linting-rules.md#linting-configuration-loc0020loc0099) sets out:
 
 ```text
 path(line,col): obsolete: message
@@ -222,22 +219,22 @@ throws reading, may supply what they find missing:
 1 finding(s) were inconclusive, since a locale file the run left unread may supply what they find missing; pass --verbose or --report to list each.
 ```
 
-A project whose locale files the run can't read through the format their application reads
-them with, where no diagnostic says so, as one whose format is built for another version of
-Forma's localization core, is a notice, which never fails a run. The console counts those
-projects after the summary, and counts each locale file the run left unread, whatever left it
-so, as [Rules](docs/linting-rules.md#each-projects-formats) sets out:
+A project whose locale files the run can't read through the formats their application reads
+them with, or whose formats its build can't say, where no diagnostic says so, as one whose format
+is built for another version of Forma's localization core, is a notice, which never fails a run.
+The console counts those projects after the summary, and counts each locale file the run left
+unread, whatever left it so, as [Rules](docs/linting-rules.md#each-projects-formats) sets out:
 
 ```text
-1 project(s) read their locale files through a format the run can't use, which no diagnostic reports; pass --verbose or --report to list each and why.
+1 project(s) read locale files through formats the run can't use or tell, which no diagnostic reports; pass --verbose or --report to list each and why.
 4 locale file(s) went unread; pass --verbose or --report to list each and why.
 ```
 
 A line after the summary counting lookups, referenced projects, unverified projects, findings,
-projects reading through a format the run can't use, or unread files says where each is listed.
-`--verbose` lists them before the summary, with each project on another version of the runtime,
-in the order the summary counts them: an unchecked lookup or an inconclusive finding at its
-position, and a project or an unread file by its path, in the words of its count:
+projects reading through formats the run can't use or tell, or unread files says where each is
+listed. `--verbose` lists them before the summary, with each project on another version of the
+runtime, in the order the summary counts them: an unchecked lookup or an inconclusive finding at
+its position, and a project or an unread file by its path, in the words of its count:
 
 ```text
 path(line,col): unchecked lookup: explanation
@@ -246,7 +243,8 @@ project: compiled from source, no assembly of its build on disk.
 project: takes 1.0.0-preview.33 of Forma's localization runtime while Locali targets 1.0.0-preview.31.
 project: compiles against a build of Forma's localization runtime Locali cannot hold to the 1.0.0-preview.31 it targets.
 path(line,col): inconclusive CODE: message
-project: reads its locale files through a format the run can't use, since reason.
+project: reads its '.yaml' files through a format the run can't use, since reason.
+project: reads its locale files through formats the run can't tell, since reason.
 path: unread, since reason.
 ```
 
@@ -299,20 +297,23 @@ its version where Locali records one, and lists under `inconclusive` each findin
 inconclusive in the project, in the shape of a diagnostic.
 
 The report lists under `formats` each project the run checks, with its `project`, its
-`readings` and its `inconclusive` findings. The project has a reading for each format the run
-reads it through, and a reading carries:
+`readings` and its `inconclusive` findings. The project has a reading for each format the run reads it
+through, once for each set of applications reading it through the same formats, or a single
+reading where the run can't tell its formats. A reading carries:
 
 - `applications`: the applications of the run reading the project through the format, by path,
   the project among them where it is an application, and none where no application reads it;
-- `extensions`: the extensions its locale files may end with, where the run sees the format;
+- `extension`: the extension the format's files end with, where the run can tell the project's
+  formats;
 - `type` and `assembly`: the format's type and the assembly declaring it, where the run can tell
   which format;
-- `version`: the version of that assembly the project choosing the format resolves, and
-  `localiVersion`, the version Locali ran;
+- `version`: the version of that assembly the project resolves, and `localiVersion`, the version
+  Locali ran;
 - `builtIn`: whether the run read the files through its own copy of the format;
-- `selection`: how the format was chosen, `default`, `discovered`, `configured` or `none`;
-- `status`: `available`, `ambiguous`, `unseen` or `unavailable`, with the `problem` that keeps
-  the run from reading the files where it doesn't read them;
+- `status`: `available` where the run reads the files, `notCarried` for a format the tool
+  doesn't carry that no file needed loaded, `unseen` where the run can't tell the project's
+  formats, or `unavailable`, with the `problem` that keeps the run from reading the files where
+  it doesn't read them;
 - `notice`: whether the run leaves the files unread with no diagnostic saying so;
 - `readFiles`: each locale file the run read;
 - `unreadFiles`: each locale file, or each that may be one, that the run left unread, and each
@@ -429,10 +430,8 @@ under 100, a file rule in the 100s, and a callsite rule in the 200s.
 | LOC0028 | Error | A hint names a type, a member or a package that is not there or not of the kind the hint reads |
 | LOC0029 | Error | A hint disagrees with another written for the same member, or with the type the flow reaches on its own |
 | LOC0030 | Error | Under `--strict-runtime`, a project takes a package of Forma's localization runtime at a version other than the one Locali targets |
-| LOC0031 | Error | The format a project reads through, one the tool doesn't carry, has no runtime assembly on disk |
-| LOC0032 | Error | A project resolves two formats, and its `formats` entry chooses neither |
-| LOC0033 | Error | The format a project reads through, one the tool doesn't carry, can't be used, as one whose type can't be created, whose assembly won't load, or that fails reading a file |
-| LOC0034 | Error | A `formats` choice names no format the project resolves, or two |
+| LOC0031 | Error | A format a project reads through, one the tool doesn't carry, has no runtime assembly on disk |
+| LOC0033 | Error | A format a project reads through can't be used, as one whose type can't be created, whose extension isn't the one its build declares, whose assembly won't load, or that fails reading a file |
 | LOC0100 | Error | The file is not one readable JSON object |
 | LOC0101 | Error | The file carries no `$localization` entry |
 | LOC0102 | Warning | The metadata entry is not the file's first property |
@@ -493,9 +492,9 @@ either project.
 | Engine | `Configuration/` | Reading `.locali.json` into the linting configuration a run applies, with the hints it states and those each library of the run carries, and `.locale.json` for the runtime's rule |
 | Engine | `Diagnostics/` | `LintingCode`, the `LintingCodes` catalogue, `LintingDiagnostic`, what a run found, how far it checked its lookups, and the formats it read each project through |
 | Engine | `Documents/` | The locale format, `ILocaleFormat`, and `LocaleFormat`, which inspects a locale file through the runtime's own format into its ordered entries and sections with their places |
-| Engine | `Formats/` | Finding the formats a project's references declare, choosing the one it reads its files through, and loading a backend the tool doesn't carry |
+| Engine | `Formats/` | Resolving the formats a project's build gives to the implementations its references declare, and loading a backend the tool doesn't carry |
 | Engine | `Linting/` | The services that drive file and schema linting, and the rule each of a format's findings is reported under |
-| Engine | `Projects/` | MSBuild loading, the runtime's localization core each project compiles against, and the record of which release of Locali targets which version of it |
+| Engine | `Projects/` | MSBuild loading, the formats each project's build gives, the runtime's localization core each project compiles against, and the record of which release of Locali targets which version of it |
 | Engine | `Rules/` | Rule contracts, rule contexts, shared hole-name reading |
 | Engine | `Rules/Files/` | Rules over a locale file |
 | Engine | `Rules/Sources/` | Rules over a callsite |

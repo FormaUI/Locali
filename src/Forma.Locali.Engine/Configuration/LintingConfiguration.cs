@@ -117,39 +117,6 @@ public sealed class LintingConfiguration : ILintingConfiguration
         return winner.Allowed;
     }
 
-    // A choice of format cannot be merged either, so the last line matching a project speaks for it.
-    /// <inheritdoc />
-    public LocaleFormatSelection? GetFormatSelection(string project)
-    {
-        ArgumentException.ThrowIfNullOrEmpty(project);
-
-        if (_file.Value is not { File: { } config } tracked)
-        {
-            return null;
-        }
-
-        var relative = Relative(tracked, project);
-        ConfigFormatSelection? last = null;
-
-        foreach (var entry in config.Formats)
-        {
-            if (GlobPattern.Matches(entry.Glob, relative))
-            {
-                last = entry;
-            }
-        }
-
-        if (last is not { } winner)
-        {
-            return null;
-        }
-
-        tracked.UsedFormats.TryAdd(winner.NameOffset, true);
-        var (line, column) = config.Map.Locate(winner.NameOffset);
-
-        return new LocaleFormatSelection(winner.Name, config.Path, line, column);
-    }
-
     /// <inheritdoc />
     public IReadOnlyList<LintingDiagnostic> GetDiagnostics()
     {
@@ -171,18 +138,24 @@ public sealed class LintingConfiguration : ILintingConfiguration
             return [];
         }
 
-        // A retired rule reports nowhere, so a configuration still naming it leaves nothing out.
+        ObsoleteNotice Notice(int offset, string message)
+        {
+            var (line, column) = config.Map.Locate(offset);
+
+            return new ObsoleteNotice(config.Path, line, column, message);
+        }
+
+        // A retired rule reports nowhere, so a configuration still naming it leaves nothing out, and each project's build says the formats
+        // it reads its locale files through, so the formats entry chooses nothing.
         return
         [
             .. config.IgnoreDiagnostics
                 .SelectMany(entry => entry.Entries)
                 .Where(diagnostic => LintingCodes.Retired.Contains(diagnostic.Id))
-                .Select(diagnostic =>
-                {
-                    var (line, column) = config.Map.Locate(diagnostic.Offset);
-
-                    return new ObsoleteNotice(config.Path, line, column, $"'{diagnostic.Id}' is a rule this linter has retired, so naming it leaves nothing out.");
-                }),
+                .Select(diagnostic => (diagnostic.Offset, Notice: Notice(diagnostic.Offset, $"'{diagnostic.Id}' is a rule this linter has retired, so naming it leaves nothing out.")))
+                .Concat(config.RetiredEntries.Select(entry => (entry.Offset, Notice: Notice(entry.Offset, $"'{entry.Name}' is an entry this linter has retired, since each project's build says the formats it reads its locale files through, so it chooses nothing."))))
+                .OrderBy(entry => entry.Offset)
+                .Select(entry => entry.Notice),
         ];
     }
 
@@ -334,18 +307,6 @@ public sealed class LintingConfiguration : ILintingConfiguration
                     $"'{entry.Glob}' is the last line matching no locale file the run reached, so it allows and forbids nothing."));
             }
         }
-
-        // A choice is asked about only for a project resolving a format, or one whose formats the run can't see, so one never asked about chooses nothing.
-        foreach (var entry in config.Formats)
-        {
-            if (!tracked.UsedFormats.ContainsKey(entry.NameOffset) && IsWithin(entry.Glob, scope))
-            {
-                diagnostics.Add(config.Diagnose(
-                    entry.NameOffset,
-                    LintingCodes.StaleConfigurationEntry,
-                    $"'{entry.Glob}' is the last line choosing a format for no project of the run that resolves one, so it chooses nothing."));
-            }
-        }
     }
 
     private static LintingCode? Resolve(string identifier)
@@ -425,7 +386,5 @@ public sealed class LintingConfiguration : ILintingConfiguration
         public ConcurrentDictionary<int, bool> UsedIgnore { get; } = new();
 
         public ConcurrentDictionary<int, bool> UsedLocaleSources { get; } = new();
-
-        public ConcurrentDictionary<int, bool> UsedFormats { get; } = new();
     }
 }

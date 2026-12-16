@@ -41,6 +41,18 @@ public sealed record LoadedProject(
     /// <summary>The runtime's localization core the project compiles against, or null where it compiles against none, as the core itself does.</summary>
     public LocalizationRuntimeReference? LocalizationRuntime { get; init; }
 
+    /// <summary>The formats the project's build gives through Forma's <c>GetLocaleFileFormats</c> target, or null where its build doesn't answer it.</summary>
+    public IReadOnlyList<LocaleFileFormatItem>? LocaleFileFormats { get; init; }
+
+    /// <summary>Whether the project's build has Forma's <c>GetLocaleFileFormats</c> target, whether or not it ran to the end.</summary>
+    public bool HasLocaleFileFormatsTarget { get; init; }
+
+    /// <summary>Each file the project's build copies beside its output, by its full path, or null when its items were not read.</summary>
+    public IReadOnlySet<string>? CopiedFiles { get; init; }
+
+    /// <summary>The assembly the project's build writes, or null where the load didn't say it.</summary>
+    public string? TargetPath { get; init; }
+
     /// <summary>Each package the project compiles against, with the folder it was restored into and the assemblies it ships.</summary>
     public IReadOnlyList<RestoredPackage> Packages { get; init; } = [];
 

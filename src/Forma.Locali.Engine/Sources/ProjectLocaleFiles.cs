@@ -13,19 +13,19 @@ using Microsoft.CodeAnalysis;
 public static class ProjectLocaleFiles
 {
     /// <summary>Every readable culture-named file the project embeds, and every pack's files naming its assembly, resolved against the compilation, or null when the project would not load or is a locale pack, whose files are other assemblies'.</summary>
-    /// <param name="format">The format the files are written in, read as the runtime reads it.</param>
+    /// <param name="formats">The formats the files are written in, each file read through the one whose extension its name ends with, as the runtime reads it.</param>
     /// <param name="project">The project the files belong to.</param>
     /// <param name="localizationFiles">The locale files this project owns, which the target attributed.</param>
     /// <param name="packs">Every locale pack of the run, none unless given.</param>
     /// <param name="builtAssemblies">Every assembly a project of the run builds, none unless given.</param>
     public static ProjectLocalization? Resolve(
-        ILocaleFileFormat format,
+        IReadOnlyList<ILocaleFileFormat> formats,
         LoadedProject project,
         IReadOnlyCollection<string> localizationFiles,
         IReadOnlyList<LocalePack>? packs = null,
         IReadOnlyList<BuiltAssembly>? builtAssemblies = null)
     {
-        ArgumentNullException.ThrowIfNull(format);
+        ArgumentNullException.ThrowIfNull(formats);
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(localizationFiles);
 
@@ -40,7 +40,7 @@ public static class ProjectLocaleFiles
         // The build embeds under RootNamespace, which a project may declare apart from its assembly name.
         var root = project.RootNamespace ?? compilation.AssemblyName!;
         var configPaths = GetConfigPaths(project);
-        var localesDir = ReadLocalesDir(new ProjectLocaleSource([], configPaths, format), compilation.AssemblyName!);
+        var localesDir = ReadLocalesDir(new ProjectLocaleSource([], configPaths, formats), compilation.AssemblyName!);
         var files = new List<ProjectLocaleFile>();
         var unreadFileNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
@@ -69,8 +69,9 @@ public static class ProjectLocaleFiles
                 continue;
             }
 
-            // The runtime reads a file's culture from the name it is embedded under, without the assembly's folder of locale files.
-            if (LocalizationFileName.Read(name, format.Extension, localesDir) is not { } fileName)
+            // The runtime reads a file through the format its name's extension names, and its culture from the name it is embedded under,
+            // without the assembly's folder of locale files.
+            if (formats.FormatOf(name) is not { } format || LocalizationFileName.Read(name, format.Extension, localesDir) is not { } fileName)
             {
                 continue;
             }
@@ -85,7 +86,7 @@ public static class ProjectLocaleFiles
             files.Add(new ProjectLocaleFile(fullPath, CultureInfo.GetCultureInfo(fileName.Culture), name, read));
         }
 
-        var source = new ProjectLocaleSource(files, configPaths, format);
+        var source = new ProjectLocaleSource(files, configPaths, formats);
 
         // A pack is read whole for the project, as the runtime reads it, laid out by the root namespace the project's own config
         // declares and read without .locales, as the runtime reads every pack.
@@ -94,7 +95,7 @@ public static class ProjectLocaleFiles
         {
             foreach (var assembly in pack.Assemblies.Where(assembly => assembly.Target == project))
             {
-                var packSource = new AssemblyNamedLocaleSource($"{GetPackName(pack)}/", pack.Files.Select(file => (file.Name, file)), source.GetRootNamespace, LocaleConfig.DefaultLocalesDir, format);
+                var packSource = new AssemblyNamedLocaleSource($"{GetPackName(pack)}/", pack.Files.Select(file => (file.Name, file)), source.GetRootNamespace, LocaleConfig.DefaultLocalesDir, formats);
                 packLocalizations.Add(new PackLocalization(pack, assembly, packSource));
             }
         }
@@ -111,7 +112,7 @@ public static class ProjectLocaleFiles
             GetMark(compilation) is { ConstructorArguments: [{ Value: string markedRootNamespace }] } ? markedRootNamespace : null,
             [.. compilation.ReferencedAssemblyNames.Select(identity => identity.Name)],
             builtAssemblies ?? [],
-            format);
+            formats);
     }
 
     // The runtime reports a pack's file under the pack assembly's name, which its project file also spells where it did not compile.

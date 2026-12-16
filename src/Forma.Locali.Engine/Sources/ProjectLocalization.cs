@@ -23,7 +23,7 @@ public sealed class ProjectLocalization
     /// <param name="assemblyName">The name of the assembly the project builds.</param>
     /// <param name="typeNames">The name of every type the project declares.</param>
     /// <param name="embeddedFiles">The locale files the project embeds.</param>
-    /// <param name="unreadFileNames">The name the runtime reads each locale file the project embeds by that the format couldn't read, by the file's full path.</param>
+    /// <param name="unreadFileNames">The name the runtime reads each locale file the project embeds by that its format couldn't read, by the file's full path.</param>
     /// <param name="source">The embedded files as the runtime's walk reads them.</param>
     /// <param name="localesDir">The folder of locale files the assembly's names are read without, its files for other assemblies' included.</param>
     /// <param name="packs">Every locale pack's files naming the project's assembly, with the pack read as the runtime reads it for the project.</param>
@@ -31,7 +31,7 @@ public sealed class ProjectLocalization
     /// <param name="markedRootNamespace">The root namespace the build records on the mark it writes into an application, which the runtime begins its names at where it has no config, or null where the build marks none.</param>
     /// <param name="referencedAssemblyNames">The name of every assembly the project references.</param>
     /// <param name="builtAssemblies">Every assembly a project of the run builds, which an application's files are read for as well as its own types.</param>
-    /// <param name="format">The format the files are written in.</param>
+    /// <param name="formats">The formats the files are written in, each file read through the one whose extension its name ends with.</param>
     public ProjectLocalization(
         string assemblyName,
         IReadOnlyList<string> typeNames,
@@ -44,7 +44,7 @@ public sealed class ProjectLocalization
         string? markedRootNamespace,
         IReadOnlyCollection<string> referencedAssemblyNames,
         IReadOnlyList<BuiltAssembly> builtAssemblies,
-        ILocaleFileFormat format)
+        IReadOnlyList<ILocaleFileFormat> formats)
     {
         ArgumentException.ThrowIfNullOrEmpty(assemblyName);
         ArgumentNullException.ThrowIfNull(typeNames);
@@ -55,7 +55,7 @@ public sealed class ProjectLocalization
         ArgumentNullException.ThrowIfNull(packs);
         ArgumentNullException.ThrowIfNull(referencedAssemblyNames);
         ArgumentNullException.ThrowIfNull(builtAssemblies);
-        ArgumentNullException.ThrowIfNull(format);
+        ArgumentNullException.ThrowIfNull(formats);
 
         AssemblyName = assemblyName;
         IsApplication = isApplication;
@@ -68,13 +68,13 @@ public sealed class ProjectLocalization
         }
 
         _assemblyNames = [.. referencedAssemblyNames.Concat(_builtAssemblies.Keys).Prepend(assemblyName).Distinct(StringComparer.Ordinal)];
-        _applicationSource = new(() => isApplication ? CreateApplicationSource(format) : null);
+        _applicationSource = new(() => isApplication ? CreateApplicationSource(formats) : null);
         _nameSegments = new(() => [.. typeNames.Concat(_assemblyNames).Concat(_builtAssemblies.Values.SelectMany(built => built.TypeNames)).SelectMany(name => name.Split('.'))]);
         TypeNames = typeNames;
         EmbeddedFiles = embeddedFiles;
         Source = source;
         LocalesDir = localesDir;
-        Format = format;
+        Formats = formats;
         Packs = packs;
         Files = [.. embeddedFiles, .. packs.SelectMany(pack => pack.Files)];
         Cultures = [.. Files.Select(file => file.Culture).DistinctBy(culture => culture.Name)];
@@ -120,8 +120,13 @@ public sealed class ProjectLocalization
     /// <summary>The folder of locale files the assembly's names are read without, its own files' and its files for other assemblies' alike: the one its config names, or <c>.locales</c>.</summary>
     public string LocalesDir { get; }
 
-    /// <summary>The format the files are written in, whose extension ends every name the runtime reads.</summary>
-    public ILocaleFileFormat Format { get; }
+    /// <summary>The formats the files are written in, each file read through the one whose extension its name ends with.</summary>
+    public IReadOnlyList<ILocaleFileFormat> Formats { get; }
+
+    /// <summary>The extension of the format a name ends with, which the runtime reads the name by, or null where it ends with none.</summary>
+    /// <param name="name">The file's name, or its path.</param>
+    public string? ExtensionOf(string name)
+        => Formats.FormatOf(name)?.Extension;
 
     // Where the names an application reads for other assemblies begin, followed by a /: where its config puts them or, where it has
     // none, at the root namespace its build recorded on its mark, or at its name.
@@ -290,7 +295,7 @@ public sealed class ProjectLocalization
     public bool IsForAnotherAssembly(ProjectLocaleFile file)
         => IsApplication && GetNamedAssemblies(file).MaxBy(assemblyName => assemblyName.Length) is { } assemblyName && assemblyName != AssemblyName;
 
-    /// <summary>Whether a file the project embeds that the format couldn't read is one an application reads for the types of an assembly: its name starts with the assembly's.</summary>
+    /// <summary>Whether a file the project embeds that its format couldn't read is one an application reads for the types of an assembly: its name starts with the assembly's.</summary>
     /// <param name="path">The file, as a full path.</param>
     /// <param name="assemblyName">The name of the assembly.</param>
     public bool IsUnreadFileFor(string path, string assemblyName)
@@ -346,12 +351,13 @@ public sealed class ProjectLocalization
         var namesStart = NamesStart;
 
         return name.StartsWith(namesStart, StringComparison.Ordinal)
-            ? LocalizationFileName.Read(name[namesStart.Length..], Format.Extension, LocalesDir)
+            && ExtensionOf(name) is { } extension
+            ? LocalizationFileName.Read(name[namesStart.Length..], extension, LocalesDir)
             : null;
     }
 
     // The application's files beneath where its own names begin, read by the names that follow, as the runtime's application source reads them.
-    private AssemblyNamedLocaleSource CreateApplicationSource(ILocaleFileFormat format)
+    private AssemblyNamedLocaleSource CreateApplicationSource(IReadOnlyList<ILocaleFileFormat> formats)
     {
         var namesStart = NamesStart;
         var files = EmbeddedFiles
@@ -363,7 +369,7 @@ public sealed class ProjectLocalization
             files,
             assemblyName => assemblyName == AssemblyName ? Source.GetRootNamespace(AssemblyName) : _builtAssemblies.GetValueOrDefault(assemblyName)?.RootNamespace,
             LocalesDir,
-            format);
+            formats);
     }
 
     // Each assembly of the run the application's files name is read for each of its types, the application's own among them.

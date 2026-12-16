@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 
 using Forma.Framework.Localization;
 using Forma.Framework.Localization.Files;
+using Forma.Framework.Localization.Json;
 using Forma.Locali.Tests.Support.Cli;
 using Forma.Locali.Tests.Support.Formats;
 
@@ -304,6 +305,7 @@ public sealed class MSBuildProjectLoaderTests
         using var directory = new TempDirectory();
         var localization = typeof(IStringLocale).Assembly.Location;
         var token = TestContext.Current.CancellationToken;
+        WriteJsonFormat(directory);
         Directory.CreateDirectory(Path.Combine(directory.Root, "feed"));
         directory.Write("nuget.config", """
             <?xml version="1.0" encoding="utf-8"?>
@@ -450,50 +452,49 @@ public sealed class MSBuildProjectLoaderTests
     }
 
     [Fact]
-    public async Task Should_leave_the_files_of_a_project_whose_choice_a_reference_the_run_can_not_read_may_declare_unread()
+    public async Task Should_leave_the_files_of_a_project_whose_formats_target_fails_unread()
     {
-        // Arrange — the tree was never built and the linter reads no F#, so the backend's assembly is on no disk and nothing stands in for it.
+        // Arrange — the project's build has Forma's GetLocaleFileFormats target, which fails, so it says none of its formats.
         using var directory = new TempDirectory();
         var token = TestContext.Current.CancellationToken;
-        directory.Write(".locali.json", """{ "formats": { "**": "Contoso.Backend.BackendFormat" } }""");
-        directory.Write(Path.Combine("Backend", "Contoso.Backend.fsproj"), """
-            <Project Sdk="Microsoft.NET.Sdk">
-              <PropertyGroup>
-                <TargetFramework>net11.0</TargetFramework>
-                <DisableImplicitFSharpCoreReference>true</DisableImplicitFSharpCoreReference>
-              </PropertyGroup>
+        directory.Write("Directory.Build.targets", """
+            <Project>
+              <Target Name="GetLocaleFileFormats">
+                <Error Text="The formats can't be resolved." />
+              </Target>
             </Project>
             """);
-        var application = directory.Write(Path.Combine("App", "Contoso.App.csproj"), """
+        directory.Write("Widget.cs", "namespace Scratch; public sealed class Widget;");
+        directory.Write(Path.Combine(".locales", LocalizationFileFakeData.HebrewName), LocalizationFileFakeData.Unreadable);
+        var project = directory.Write("Scratch.csproj", $"""
             <Project Sdk="Microsoft.NET.Sdk">
               <PropertyGroup>
-                <TargetFramework>net11.0</TargetFramework>
+                <TargetFramework>net10.0</TargetFramework>
               </PropertyGroup>
               <ItemGroup>
-                <ProjectReference Include="..\Backend\Contoso.Backend.fsproj" />
+                <Reference Include="Forma.Framework.Localization" HintPath="{typeof(IStringLocale).Assembly.Location}" />
               </ItemGroup>
             </Project>
             """);
-        directory.Write(Path.Combine("App", "Widget.cs"), "namespace Contoso.App; public sealed class Widget;");
-        directory.Write(Path.Combine("App", ".locales", LocalizationFileFakeData.HebrewName), LocalizationFileFakeData.Unreadable);
 
         // Act
-        var (exitCode, output) = await LocaliToolRunner.RunAsync(token, "--path", application, "--severity", "warning");
+        var (exitCode, output) = await LocaliToolRunner.RunAsync(token, "--path", project, "--severity", "warning", "--verbose");
 
         // Assert
         Assert.Multiple(
             () => Assert.Equal(0, exitCode),
             () => Assert.DoesNotContain(LintingCodes.InvalidJson.Id, output, StringComparison.Ordinal),
-            () => Assert.DoesNotContain(LintingCodes.StaleConfigurationEntry.Id, output, StringComparison.Ordinal));
+            () => Assert.Contains("GetLocaleFileFormats target, which didn't succeed", output, StringComparison.Ordinal));
     }
 
     [Fact]
     public async Task Should_read_every_reference_of_a_Visual_Basic_project_its_compiler_is_handed_together()
     {
-        // Arrange — the build hands the compiler every reference in one argument, and a project reading them all reads its files.
+        // Arrange — the build hands the compiler every reference in one argument; only a project reading them all finds the core's
+        // attribute declaring the JSON format its build gives, and reads its files through it.
         using var directory = new TempDirectory();
         var token = TestContext.Current.CancellationToken;
-        directory.Write(".locali.json", """{ "formats": { "**": "Contoso.Backend.BackendFormat" } }""");
+        WriteJsonFormat(directory);
         directory.Write("Widget.vb", """
             Namespace Scratch
                 Public NotInheritable Class Widget
@@ -518,17 +519,17 @@ public sealed class MSBuildProjectLoaderTests
         // Assert
         Assert.Multiple(
             () => Assert.Equal(1, exitCode),
-            () => Assert.Contains(LintingCodes.InvalidJson.Id, output, StringComparison.Ordinal),
-            () => Assert.Contains(LintingCodes.StaleConfigurationEntry.Id, output, StringComparison.Ordinal));
+            () => Assert.Contains(LintingCodes.InvalidJson.Id, output, StringComparison.Ordinal));
     }
 
     [Fact]
     public async Task Should_read_a_reference_the_compiler_is_handed_under_an_alias()
     {
-        // Arrange
+        // Arrange — only a project reading the core under its alias finds the core's attribute declaring the JSON format its build
+        // gives, and reads its files through it.
         using var directory = new TempDirectory();
         var token = TestContext.Current.CancellationToken;
-        directory.Write(".locali.json", """{ "formats": { "**": "Contoso.Backend.BackendFormat" } }""");
+        WriteJsonFormat(directory);
         directory.Write("Widget.cs", "namespace Scratch; public sealed class Widget;");
         directory.Write(Path.Combine(".locales", LocalizationFileFakeData.HebrewName), LocalizationFileFakeData.Unreadable);
         var project = directory.Write("Scratch.csproj", $"""
@@ -548,8 +549,7 @@ public sealed class MSBuildProjectLoaderTests
         // Assert
         Assert.Multiple(
             () => Assert.Equal(1, exitCode),
-            () => Assert.Contains(LintingCodes.InvalidJson.Id, output, StringComparison.Ordinal),
-            () => Assert.Contains(LintingCodes.StaleConfigurationEntry.Id, output, StringComparison.Ordinal));
+            () => Assert.Contains(LintingCodes.InvalidJson.Id, output, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -603,10 +603,10 @@ public sealed class MSBuildProjectLoaderTests
     [Fact]
     public async Task Should_hold_what_a_project_on_another_version_of_the_runtime_may_define_inconclusive_without_failing_the_run()
     {
-        // Arrange — the project's runtime may define '$fallback', which Locali's does not.
+        // Arrange — the project's runtime, an earlier one reading JSON alone, may define '$fallback', which Locali's does not.
         using var directory = new TempDirectory();
         var token = TestContext.Current.CancellationToken;
-        var application = await RestoreApplicationOnPackagedCoreAsync(directory, token);
+        var application = await RestoreApplicationOnPackagedCoreAsync(directory, token, "1.0.0-preview.31");
         directory.Write(Path.Combine("App", ".locales", LocalizationFileFakeData.HebrewName), LocalizationFileFakeData.WithLocalizationEntry("$fallback", "en"));
         var report = Path.Combine(directory.Root, "report.json");
 
@@ -727,6 +727,7 @@ public sealed class MSBuildProjectLoaderTests
         using var directory = new TempDirectory();
         var token = TestContext.Current.CancellationToken;
         var core = typeof(IStringLocale).Assembly.Location;
+        WriteLocaleFileFormat(directory, ".loc", "Contoso.Backend.LineFormat");
         directory.Write(Path.Combine("Helpers", "Contoso.Helpers.csproj"), """
             <Project Sdk="Microsoft.NET.Sdk">
               <PropertyGroup>
@@ -782,6 +783,7 @@ public sealed class MSBuildProjectLoaderTests
         using var directory = new TempDirectory();
         var token = TestContext.Current.CancellationToken;
         var core = typeof(IStringLocale).Assembly.Location;
+        WriteLocaleFileFormat(directory, ".loc", "Contoso.Backend.LineFormat");
         Directory.CreateDirectory(Path.Combine(directory.Root, "feed"));
         directory.Write("nuget.config", """
             <?xml version="1.0" encoding="utf-8"?>
@@ -858,6 +860,7 @@ public sealed class MSBuildProjectLoaderTests
         using var directory = new TempDirectory();
         var token = TestContext.Current.CancellationToken;
         var core = typeof(IStringLocale).Assembly.Location;
+        WriteLocaleFileFormat(directory, ".loc", "Contoso.Backend.LineFormat");
         Directory.CreateDirectory(Path.Combine(directory.Root, "feed"));
         directory.Write("nuget.config", """
             <?xml version="1.0" encoding="utf-8"?>
@@ -944,6 +947,7 @@ public sealed class MSBuildProjectLoaderTests
         using var directory = new TempDirectory();
         var token = TestContext.Current.CancellationToken;
         var core = typeof(IStringLocale).Assembly.Location;
+        WriteLocaleFileFormat(directory, ".loc", "Contoso.Backend.LineFormat");
         var coreDirectory = Path.GetDirectoryName(core)!;
         var backendProject = directory.Write(Path.Combine("Backend", "Contoso.Backend.csproj"), $"""
             <Project Sdk="Microsoft.NET.Sdk">
@@ -1041,8 +1045,9 @@ public sealed class MSBuildProjectLoaderTests
         }
         """;
 
-    // An application restored against a core of its own, packed at a version no release of Locali targets, which stands in for a release of the runtime's.
-    private static async Task<string> RestoreApplicationOnPackagedCoreAsync(TempDirectory directory, CancellationToken token)
+    // An application restored against a core of its own, packed at a version no release of Locali targets, 9.9.9 unless another is
+    // given, which stands in for a release of the runtime's.
+    private static async Task<string> RestoreApplicationOnPackagedCoreAsync(TempDirectory directory, CancellationToken token, string version = "9.9.9")
     {
         Directory.CreateDirectory(Path.Combine(directory.Root, "feed"));
         directory.Write("nuget.config", """
@@ -1054,15 +1059,15 @@ public sealed class MSBuildProjectLoaderTests
               </packageSources>
             </configuration>
             """);
-        var core = WriteScratchCore(directory, "9.9.9");
-        var application = directory.Write(Path.Combine("App", "Contoso.App.csproj"), """
+        var core = WriteScratchCore(directory, version);
+        var application = directory.Write(Path.Combine("App", "Contoso.App.csproj"), $"""
             <Project Sdk="Microsoft.NET.Sdk">
               <PropertyGroup>
                 <TargetFramework>net11.0</TargetFramework>
                 <RestorePackagesPath>$(MSBuildThisFileDirectory)..\packages</RestorePackagesPath>
               </PropertyGroup>
               <ItemGroup>
-                <PackageReference Include="formaui-net.Framework.Localization" Version="9.9.9" />
+                <PackageReference Include="formaui-net.Framework.Localization" Version="{version}" />
               </ItemGroup>
             </Project>
             """);
@@ -1090,6 +1095,7 @@ public sealed class MSBuildProjectLoaderTests
     // An application reads its locale through a property of a base type a referenced project declares, which its configuration hints at.
     private static (string Library, string Application) WriteReferencingProjects(TempDirectory directory)
     {
+        WriteJsonFormat(directory);
         var localization = typeof(IStringLocale).Assembly.Location;
         var library = directory.Write(Path.Combine("Library", "Contoso.Widgets.csproj"), $"""
             <Project Sdk="Microsoft.NET.Sdk">
@@ -1148,6 +1154,23 @@ public sealed class MSBuildProjectLoaderTests
 
         return (Path.GetFullPath(library), application);
     }
+
+    // Forma's targets answer GetLocaleFileFormats with a project's formats; this stands in for them in every project of the folder,
+    // giving the format named and a reference to the assembly declaring it where one is given.
+    private static void WriteLocaleFileFormat(TempDirectory directory, string extension, string implementationType, string? declaringAssembly = null)
+        => directory.Write("Directory.Build.targets", $"""
+            <Project>
+              <ItemGroup>
+                <LocaleFileFormat Include="{extension}" ImplementationType="{implementationType}" />
+                {(declaringAssembly is null ? string.Empty : $"<Reference Include=\"{Path.GetFileNameWithoutExtension(declaringAssembly)}\" HintPath=\"{declaringAssembly}\" />")}
+              </ItemGroup>
+              <Target Name="GetLocaleFileFormats" Returns="@(LocaleFileFormat)" />
+            </Project>
+            """);
+
+    // The JSON format the tool carries, as a build referencing Forma's JSON package gives it.
+    private static void WriteJsonFormat(TempDirectory directory)
+        => WriteLocaleFileFormat(directory, ".json", typeof(JsonLocaleFileFormat).FullName!, typeof(JsonLocaleFileFormat).Assembly.Location);
 
     private static string Write(TempDirectory directory)
     {

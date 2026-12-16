@@ -395,7 +395,10 @@ build records, with the two additions the session asked about: F# projects' buil
 file no format reads. Supersedes the discovery of
 [D14](#d14-each-file-read-through-the-formats-of-the-build-that-reads-it),
 [D15](#d15-one-format-for-each-application) and
-[D17](#d17-a-project-the-run-cant-see-whole-is-read-through-its-choice).*
+[D17](#d17-a-project-the-run-cant-see-whole-is-read-through-its-choice). Amended the same day by Locali's
+session, filling a case the design left open: a library's files in an application's reading are those its build
+hands the application that the application's formats read: the files of its own formats and each it embeds by
+name.*
 
 - **Decided:** a run reads each project's locale files through every format the project's build gives, each file
   through the format whose extension its name ends with, as Forma's runtime does.
@@ -407,15 +410,20 @@ file no format reads. Supersedes the discovery of
   - **Every format alike.** A file is read through the format whose extension its name ends with, and a file ending
     with none is no locale file to the project, as to its runtime. No format takes precedence over another. An
     application's runtime reads every library and locale pack it references through the application's formats, and
-    D14's application readings compare them with each library's own.
+    D14's application readings compare them with each library's own. A library's build hands an application the files
+    of its own formats and each file it embeds by name, so in an application's reading a library's locale files are
+    those of these the application's formats read. A file of another format it copies beside the application lands
+    where the host's folder may read it as the host's own, and is listed unread, as is each file where the run can't
+    tell what the library's build hands over.
   - **An earlier runtime.** A project on Forma's runtime `1.0.0-preview.31` or earlier reads its `.json` files through
     the tool's built-in format, since its runtime reads JSON alone. A project on a later runtime whose build gives no
     format has no locale file, since its runtime reads none. A file no project owns is read through the built-in
     format, as D14 sets out.
   - **A project the run can't ask.** Where a project's build can't say its formats, the run reads none of its files
     and takes none of them for a locale file, discloses them as unread, and holds a finding resting on them
-    inconclusive. That is a project loaded without its restore output, which is LOC0216 alone; one that didn't load;
-    and one without `GetLocaleFileFormats` whose runtime's version can't be read.
+    inconclusive. That is a project loaded without its restore output, which is LOC0216 alone; one whose
+    `GetLocaleFileFormats` didn't succeed; one that didn't load; and one without `GetLocaleFileFormats` whose
+    runtime's version can't be read.
   - **What retires.** The `formats` entry of `.locali.json`, LOC0032 and LOC0034 retire, and a configuration naming
     one is an obsolete notice, as [D13](#d13-only-a-diagnostic-fails-a-run) sets out. Two formats claiming the same
     files fail the project's build.
