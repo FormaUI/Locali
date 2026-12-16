@@ -17,7 +17,7 @@ public sealed record ProjectFormat(LocaleFormatIdentity Identity, string Extensi
     /// <summary>Why the run reads none of the format's files, in a clause, or null where it reads them.</summary>
     public string? Problem { get; init; }
 
-    /// <summary>Whether a file is one of the format's: its name ends with the format's extension.</summary>
+    /// <summary>Whether a file is one of the format's: its name ends with the format's extension as written, as the build that embeds it compares them.</summary>
     /// <param name="path">The file.</param>
     public bool IsFileOf(string path)
     {
@@ -25,6 +25,6 @@ public sealed record ProjectFormat(LocaleFormatIdentity Identity, string Extensi
 
         var fileName = Path.GetFileName(path);
 
-        return fileName.Length > Extension.Length && fileName.EndsWith(Extension, StringComparison.OrdinalIgnoreCase);
+        return fileName.Length > Extension.Length && fileName.EndsWith(Extension, StringComparison.Ordinal);
     }
 }

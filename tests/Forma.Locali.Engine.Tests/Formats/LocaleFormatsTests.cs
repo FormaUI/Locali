@@ -257,10 +257,26 @@ public sealed class LocaleFormatsTests
         Assert.Multiple(
             () => Assert.Equal([".json", ".yaml"], formats.Extensions),
             () => Assert.True(formats.FormatOf("he.json")!.IsBuiltIn),
-            () => Assert.Equal(Yaml, formats.FormatOf("he.YAML")!.Identity),
+            () => Assert.Equal(Yaml, formats.FormatOf("he.yaml")!.Identity),
             () => Assert.Equal(ProjectFormatStatus.NotCarried, formats.FormatOf("he.yaml")!.Status),
             () => Assert.Null(formats.FormatOf("he.po")),
             () => Assert.Empty(formats.Diagnostics));
+    }
+
+    [Fact]
+    public void Should_take_a_file_whose_extension_differs_in_case_from_its_formats_for_no_locale_file()
+    {
+        // Arrange — the build embeds a file whose name ends with a format's extension as written, whatever the file system matches.
+        var project = Project(LocaleBackendTestFactory.Using()) with { LocaleFileFormats = [new(".json", JsonType, IsOwn: false)] };
+
+        // Act
+        var formats = Resolve(project);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Null(formats.FormatOf("he.JSON")),
+            () => Assert.False(formats.IsLocaleFile("he.JSON")),
+            () => Assert.False(formats.MayBeLocaleFile("he.JSON")));
     }
 
     [Fact]

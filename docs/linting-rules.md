@@ -55,8 +55,9 @@ An F# library is read in the reading of each application referencing it, and an 
 application of the run, since placing an application's own files takes its code.
 
 - A file whose name ends with a format's extension is one of the project's locale files, read
-  through that format, and a file ending with none is no locale file, as to its runtime. No
-  format takes precedence over another.
+  through that format, and a file ending with none is no locale file, as to its runtime. The
+  extension is matched as written, as the build embedding the file matches it, so `he.JSON` is no
+  file of the format for `.json`. No format takes precedence over another.
 - An application reads its own files and lookups, and those of each project it references,
   directly or through another, through the formats its build gives. A test project speaks for no
   application.
