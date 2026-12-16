@@ -1109,6 +1109,90 @@ public sealed class LintingServiceTests
     }
 
     [Fact]
+    public async Task Should_hold_a_file_of_a_format_the_run_does_not_load_for_its_project_to_its_locale_sources_line()
+    {
+        // Arrange — the project takes another version of the core, so the run reads its files through no format, and its names still answer.
+        using var directory = new TempDirectory();
+        directory.Write(".locali.json", """{ "localeSources": { "**": ["pack"] } }""");
+        var project = directory.Write("Scratch.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var file = directory.Write(Path.Combine("Components", ".locales", "he.loc"), $"$localization=SchemaVersion: {LocalizationSchema.CurrentVersion}; Culture: he;");
+        var resourceNames = new Dictionary<string, string> { [Path.GetFullPath(file)] = "Scratch/Components/.locales/he.loc" };
+        var loader = new StubProjectLoader(LineProject(project, LocaleBackendTestFactory.Using()) with
+        {
+            EmbeddedResourceNames = resourceNames,
+            LocalizationRuntime = new LocalizationRuntimeReference(LocalizationRuntimeSource.Package, "0.0.1"),
+        });
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal([LintingCodes.DisallowedLocaleSource], result.Diagnostics.Codes());
+    }
+
+    [Fact]
+    public async Task Should_hold_a_file_of_a_format_the_run_does_not_load_for_its_project_to_its_locale_sources_line_beside_a_project_loading_it()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        directory.Write(".locali.json", """{ "localeSources": { "Old/**": ["pack"] } }""");
+        var current = directory.Write(Path.Combine("Current", "Current.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var old = directory.Write(Path.Combine("Old", "Old.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var file = directory.Write(Path.Combine("Old", "Components", ".locales", "he.loc"), $"$localization=SchemaVersion: {LocalizationSchema.CurrentVersion}; Culture: he;");
+        var resourceNames = new Dictionary<string, string> { [Path.GetFullPath(file)] = "Old/Components/.locales/he.loc" };
+        var loader = new StubProjectLoader(
+            LineProject(current, CompilationTestFactory.Referencing("Current", [])),
+            LineProject(old, CompilationTestFactory.Referencing("Old", [])) with
+            {
+                EmbeddedResourceNames = resourceNames,
+                LocalizationRuntime = new LocalizationRuntimeReference(LocalizationRuntimeSource.Package, "0.0.1"),
+            });
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal([LintingCodes.DisallowedLocaleSource], result.Diagnostics.Codes());
+    }
+
+    [Fact]
+    public async Task Should_count_a_locale_sources_line_over_a_file_of_another_format_in_a_project_the_run_leaves_unloaded_as_applied()
+    {
+        // Arrange — the solution lists the current project alone, and the other one beside it keeps a file of the format the current one loads.
+        using var directory = new TempDirectory();
+        directory.Write(".locali.json", """{ "localeSources": { "Other/**": ["pack"] } }""");
+        var solution = directory.Write("Contoso.slnx", "<Solution />");
+        var current = directory.Write(Path.Combine("Current", "Current.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        directory.Write(Path.Combine("Other", "Other.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        directory.Write(Path.Combine("Other", "Components", ".locales", "he.loc"), $"$localization=SchemaVersion: {LocalizationSchema.CurrentVersion}; Culture: he;");
+        var loader = new StubProjectLoader(LineProject(current, CompilationTestFactory.Referencing("Current", [])));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(solution, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.DoesNotContain(result.Diagnostics, diagnostic => diagnostic.Code == LintingCodes.StaleConfigurationEntry);
+    }
+
+    [Fact]
+    public async Task Should_count_a_locale_sources_line_over_a_file_that_may_be_a_locale_file_of_a_project_resolving_two_formats_as_applied()
+    {
+        // Arrange — the project resolves Forma's JSON and the line backend, so its '.loc' file may be one of its locale files.
+        using var directory = new TempDirectory();
+        directory.Write(".locali.json", """{ "localeSources": { "**": ["pack"] } }""");
+        var project = directory.Write("Scratch.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        directory.Write(Path.Combine("Components", ".locales", "he.loc"), $"$localization=SchemaVersion: {LocalizationSchema.CurrentVersion}; Culture: he;");
+        var backend = LocaleBackendTestFactory.Shared("Contoso.Backend", LocaleBackendTestFactory.LineBackend());
+        var loader = new StubProjectLoader(new LoadedProject(project, LocaleBackendTestFactory.Using(backend), false, false));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal([LintingCodes.AmbiguousLocaleFormat], result.Diagnostics.Codes());
+    }
+
+    [Fact]
     public async Task Should_report_a_format_a_project_resolves_that_can_not_be_used()
     {
         // Arrange

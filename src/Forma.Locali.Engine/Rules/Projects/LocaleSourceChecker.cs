@@ -29,7 +29,7 @@ public sealed class LocaleSourceChecker(ILintingConfiguration lintingConfigurati
 
         // A pack's build reads no config, and embeds its files from .locales.
         var localesDir = project.IsLocalePack ? LocaleConfig.DefaultLocalesDir : RuntimeConfigFile.ReadLocalesDir(project.Path);
-        var extension = (context.Run?.FormatOf(project) ?? _localeFormat.RuntimeFormat).Extension;
+        var extension = context.Run?.ExtensionOf(project) ?? _localeFormat.RuntimeFormat.Extension;
 
         foreach (var file in context.LocalizationFiles)
         {

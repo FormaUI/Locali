@@ -67,20 +67,18 @@ public sealed class LintingService(
             .GroupBy(entry => Path.GetFullPath(entry.Project.Path), StringComparer.OrdinalIgnoreCase)
             .ToDictionary(group => group.Key, group => _localeBackends.Load(group.First().Project, _localeFormats.Choose(group.First().Project)), StringComparer.OrdinalIgnoreCase);
 
-        // A format the run loaded beside the tool's reads files of its own extension, which the path is read again for, the projects
-        // loaded staying the ones the run loads.
-        string[] loadedExtensions =
+        // A format a project resolves beside the tool's reads files of its own extension, which the path is read again for, the projects
+        // loaded staying the ones the run loads; a format the run doesn't load still says which files are certainly its project's.
+        string[] otherExtensions =
         [
             .. formats.Values
-                .Select(chosen => chosen.Format)
-                .OfType<ILocaleFormat>()
-                .Where(format => format != _localeFormat)
-                .Select(format => format.RuntimeFormat.Extension)
+                .SelectMany(chosen => chosen.Extensions ?? [])
+                .Where(extension => !extension.Equals(_localeFormat.RuntimeFormat.Extension, StringComparison.OrdinalIgnoreCase))
                 .Distinct(StringComparer.OrdinalIgnoreCase),
         ];
-        if (loadedExtensions.Length > 0)
+        if (otherExtensions.Length > 0)
         {
-            found = _resolver.Resolve(_options.Path, loadedExtensions) with { Projects = found.Projects, SourceFiles = found.SourceFiles };
+            found = _resolver.Resolve(_options.Path, otherExtensions) with { Projects = found.Projects, SourceFiles = found.SourceFiles };
         }
 
         // A solution or a project is read as the projects the run loaded, so a folder beside them that none of them owns goes unread.
@@ -184,7 +182,7 @@ public sealed class LintingService(
         foreach (var file in found.LocalizationFiles.Select(Path.GetFullPath).Except(target.LocalizationFiles.Select(Path.GetFullPath), StringComparer.OrdinalIgnoreCase))
         {
             if (found.ProjectsByFile.TryGetValue(file, out var project)
-                && LocalizationFileName.ReadInProject(file, project, _localeFormat.RuntimeFormat.Extension, RuntimeConfigFile.ReadLocalesDir(project)) is not null)
+                && LocalizationFileName.ReadInProject(file, project, ExtensionOf(file, [_localeFormat.RuntimeFormat.Extension, .. otherExtensions]), RuntimeConfigFile.ReadLocalesDir(project)) is not null)
             {
                 _ = _lintingConfiguration.GetLocaleSources(file);
             }
@@ -312,6 +310,11 @@ public sealed class LintingService(
     private static IReadOnlyList<string> ExtensionsOf(ProjectFormat chosen, LoadedProject project)
         => chosen.Extensions ?? EmbeddedExtensions(project);
 
+    // The longest of the extensions a file's name ends with, the one its name is read by, or its own where none is given.
+    private static string ExtensionOf(string file, IReadOnlyList<string>? extensions)
+        => extensions?.Where(extension => Path.GetFileName(file).EndsWith(extension, StringComparison.OrdinalIgnoreCase)).MaxBy(extension => extension.Length)
+            ?? Path.GetExtension(file);
+
     // The extension of each file a project embeds.
     private static IReadOnlyList<string> EmbeddedExtensions(LoadedProject project)
         => [.. (project.EmbeddedResourceNames?.Values ?? []).Select(Path.GetExtension).OfType<string>().Where(extension => extension.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)];
@@ -332,7 +335,7 @@ public sealed class LintingService(
 
         foreach (var file in uncertain)
         {
-            if (LocalizationFileName.ReadInProject(file, project.Path, _localeFormat.RuntimeFormat.Extension, localesDir) is null)
+            if (LocalizationFileName.ReadInProject(file, project.Path, ExtensionOf(file, chosen.Extensions), localesDir) is null)
             {
                 continue;
             }
@@ -551,7 +554,8 @@ public sealed class LintingService(
                 [.. projects.All.Where(project => reading.Reach.Contains(Path.GetFullPath(project.Path)) && !unread.Contains(Path.GetFullPath(project.Path)))],
                 FilesOf,
                 packs,
-                builtAssemblies);
+                builtAssemblies,
+                reading.Format.Format?.RuntimeFormat.Extension ?? reading.Format.Extensions?.MaxBy(extension => extension.Length));
         }
 
         var localizations = Resolve();
