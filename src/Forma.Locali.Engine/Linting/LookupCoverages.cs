@@ -13,11 +13,10 @@ internal static class LookupCoverages
     private const string KeyFromParameter = "keyFromParameter";
 
     /// <summary>The coverage of a run's lookups.</summary>
-    /// <param name="lookups">The lookups writing their key, each with the types the flow settled for it.</param>
+    /// <param name="lookups">The lookups writing their key, each with the types the flow settled for it and the entries the run read for each assembly where it checked the lookup.</param>
     /// <param name="unreadKeys">Where a lookup writes its key as an expression.</param>
     /// <param name="unforwarded">The keys taken from a parameter that some call writes otherwise, or that no call of the run writes at all.</param>
-    /// <param name="localizations">The entries the run reads for each assembly.</param>
-    public static LookupCoverage Of(IReadOnlyList<LocalizerLookup> lookups, IReadOnlyList<FileLinePositionSpan> unreadKeys, IReadOnlyList<ForwardedKey> unforwarded, RunLocalizations localizations)
+    public static LookupCoverage Of(IReadOnlyList<(LocalizerLookup Lookup, RunLocalizations Localizations)> lookups, IReadOnlyList<FileLinePositionSpan> unreadKeys, IReadOnlyList<ForwardedKey> unforwarded)
     {
         int fullyChecked = 0, partiallyChecked = 0, notChecked = 0, byAnalysis = 0, byVerifiedHint = 0, byHint = 0;
         var reasons = new SortedDictionary<string, int>(StringComparer.Ordinal);
@@ -33,7 +32,7 @@ internal static class LookupCoverages
 
         // A lookup is checked against each certain type whose entries the run reads, from the project building the type's assembly;
         // what kept it short of that is named for the path that ended, or for the alternatives or the entries it could not use.
-        foreach (var lookup in lookups)
+        foreach (var (lookup, localizations) in lookups)
         {
             var certain = lookup.Origins.Where(origin => !origin.IsApproximate).ToArray();
             var read = certain.Where(origin => origin.Type.ContainingAssembly?.Name is { Length: > 0 } name && localizations.ForAssembly(name) is not null).ToArray();

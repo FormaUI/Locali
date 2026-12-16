@@ -79,6 +79,11 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   assembly isn't on disk, and [LOC0033](docs/linting-rules.md#loc0033--a-format-that-cant-be-used), an error, one the
   run can't use, or a file such a format throws reading or inspecting, which the run leaves unread rather than
   stopping.
+- A library or a locale pack that an application of the run references is read through the application's format, its
+  files and its lookups alike, as its runtime reads them, rather than through the library's own, as
+  [D14](docs/decisions.md#d14-each-file-read-through-the-formats-of-the-build-that-reads-it) decides. A library that
+  applications read through different formats is read in each of their readings, and a finding that holds in only some
+  ends naming the applications it holds in, as "This holds for 'Contoso.App'.".
 - A project the run can't see whole, one loaded without its restore output, missing a reference, or that would not
   load, as a project in a language Locali doesn't read, is read only through the format its `formats` entry chooses,
   as [D17](docs/decisions.md#d17-a-project-the-run-cant-see-whole-is-read-through-its-choice) decides, since its

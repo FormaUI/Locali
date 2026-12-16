@@ -143,8 +143,9 @@ public static class ProjectLocaleFiles
         return configPaths;
     }
 
-    // The runtime reads the assembly that runs as the application, or, where none runs, the one its build marked.
-    private static bool IsApplication(Compilation compilation)
+    /// <summary>Whether a compilation builds an application: the assembly that runs, or, where none runs, the one its build marked.</summary>
+    /// <param name="compilation">The compilation.</param>
+    internal static bool IsApplication(Compilation compilation)
         => compilation.Options.OutputKind is OutputKind.ConsoleApplication or OutputKind.WindowsApplication or OutputKind.WindowsRuntimeApplication
             || GetMark(compilation) is not null;
 

@@ -228,8 +228,9 @@ unavailable format.*
 session proposed on December 15, and overturned its proposal to leave a format selection out. Supersedes the project's
 backend of [D12](#d12-one-reader-of-the-format-at-a-forma-release-locali-names). Its formats for each extension
 superseded on December 16, 2026 by [D15](#d15-one-format-for-each-application). Amended the same day by Locali's
-session, filling a case the design left open: a loaded backend that throws reading or inspecting a file is LOC0033 at
-that file.*
+session, filling two cases the design left open: a loaded backend that throws reading or inspecting a file is LOC0033
+at that file, and a library applications of the run reference is read in their readings alone, under the rule that a
+rule fires only where the failure is certain.*
 
 - **Decided:** a run reads each locale file through the format its runtime reads it with, found from what each
   project's build resolves, without running code to find it.
@@ -245,10 +246,12 @@ that file.*
     extension, Forma's JSON for `.json`.
   - **An application's reading,** its formats for each extension superseded by
     [D15](#d15-one-format-for-each-application). An application's runtime reads every library and locale pack it
-    references through the application's formats. So each application of the run that references a library, test
-    projects aside, reads the library's files and lookups again wherever its formats differ from the library's own,
-    and a finding that holds in only some readings names the applications it holds in. Readings that are the same are
-    read once.
+    references through the application's formats. So each application of the run that references a library, directly
+    or through another, test projects aside, reads the library's files and lookups through its formats, and a finding
+    that holds in only some readings names the applications it holds in. Readings that are the same are read once. A
+    library no application of the run references is read on its own, through its own formats, since no runtime of the
+    run reads it otherwise. Each reading reads every project its projects reference through its formats, and a locale
+    pack none of them references is unread in it, since it may keep entries for the projects its files name.
   - **Identity.** The extension says which files a format reads, and the implementation says which parser reads them.
     Forma's JSON backend, `JsonLocaleFileFormat` in `Forma.Framework.Localization.Json`, is read through the tool's
     own copy wherever a project resolves it, and a project on another version of it is a project on another version
@@ -318,7 +321,8 @@ that file.*
 - **Turned down:** reading a library without a backend through nothing; telling Forma's JSON by its extension; leaving
   a format selection out until a project needs one; falling back to Locali's copies of a backend's dependencies;
   sharing a load context by the backend's file alone; refusing a backend whose core version can't be read; leaving
-  every rule that reads a project's files silent when one of its formats is unavailable.
+  every rule that reads a project's files silent when one of its formats is unavailable; reading a library on its own
+  beside the readings of the applications that reference it, whose findings would hold for no runtime of the run.
 
 ### D15. One format for each application
 

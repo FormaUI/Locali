@@ -4,6 +4,7 @@ using Forma.Framework.Localization.Files;
 using Forma.Locali.Projects;
 
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 
 public sealed class LintingServiceTests
 {
@@ -750,6 +751,183 @@ public sealed class LintingServiceTests
 
         // Assert
         Assert.DoesNotContain(result.Diagnostics, diagnostic => diagnostic.Code == LintingCodes.UnusableLocaleFormat);
+    }
+
+    [Fact]
+    public async Task Should_report_a_library_lookup_the_application_reading_it_finds_no_entry_for()
+    {
+        // Arrange — the application reads the library's files through its own format, to which a .json file is no locale file.
+        using var directory = new TempDirectory();
+        var (library, libraryProject, source) = LibraryProject(directory, ("Widget.he.json", LocalizationFileFakeData.ForCulture("he", "Tomorrow", "מחר")), ("Widget.he.loc", LineFile("he", "Today=Hayom")));
+        var loader = new StubProjectLoader(libraryProject, LineApplication(directory, "Contoso.App", library));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        var diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal((LintingCodes.MissingLocalization, source), (diagnostic.Code, diagnostic.Path));
+    }
+
+    [Fact]
+    public async Task Should_leave_a_library_lookup_the_application_reading_it_finds_an_entry_for_alone()
+    {
+        // Arrange — the library's own reading, through Forma's JSON, would find no entry.
+        using var directory = new TempDirectory();
+        var (library, libraryProject, _) = LibraryProject(directory, ("Widget.he.json", LocalizationFileFakeData.ForCulture("he", "Today", "היום")), ("Widget.he.loc", LineFile("he", "Tomorrow=Machar")));
+        var loader = new StubProjectLoader(libraryProject, LineApplication(directory, "Contoso.App", library));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Empty(result.Diagnostics);
+    }
+
+    [Fact]
+    public async Task Should_name_the_applications_a_library_finding_holds_in_where_it_holds_in_only_some()
+    {
+        // Arrange — one application reads the library through Forma's JSON and finds the entry, the other through its own format.
+        using var directory = new TempDirectory();
+        var (library, libraryProject, _) = LibraryProject(directory, ("Widget.he.json", LocalizationFileFakeData.ForCulture("he", "Tomorrow", "מחר")), ("Widget.he.loc", LineFile("he", "Today=Hayom")));
+        var loader = new StubProjectLoader(libraryProject, LineApplication(directory, "Contoso.App", library), JsonApplication(directory, "Contoso.Site", library));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        var diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Multiple(
+            () => Assert.Equal(LintingCodes.MissingLocalization, diagnostic.Code),
+            () => Assert.EndsWith(" This holds for 'Contoso.App'.", diagnostic.Message, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Should_report_a_library_finding_every_reading_holds_in_once_without_naming_applications()
+    {
+        // Arrange — each reading finds the library localizing Gadget alone in Spanish, so Widget has no entries there.
+        using var directory = new TempDirectory();
+        var (library, libraryProject, _) = LibraryProject(directory, ("Gadget.es.json", LocalizationFileFakeData.ForCulture("es", "Today", "hoy")), ("Gadget.es.loc", LineFile("es", "Today=hoy")));
+        var loader = new StubProjectLoader(libraryProject, LineApplication(directory, "Contoso.App", library), JsonApplication(directory, "Contoso.Site", library));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        var diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Multiple(
+            () => Assert.Equal(LintingCodes.UnlocalizedType, diagnostic.Code),
+            () => Assert.DoesNotContain("This holds for", diagnostic.Message, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Should_read_a_library_only_a_test_project_references_through_its_own_format()
+    {
+        // Arrange — a test project's format speaks for no application's runtime.
+        using var directory = new TempDirectory();
+        var (library, libraryProject, _) = LibraryProject(directory, ("Widget.he.json", LocalizationFileFakeData.ForCulture("he", "Today", "היום")), ("Widget.he.loc", LineFile("he", "Tomorrow=Machar")));
+        var loader = new StubProjectLoader(libraryProject, LineApplication(directory, "Contoso.Tests", library) with { IsTestProject = true });
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal([LintingCodes.MissingLocalization], result.Diagnostics.Codes());
+    }
+
+    [Fact]
+    public async Task Should_read_a_library_file_through_the_format_of_the_application_referencing_it()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var (library, libraryProject, _) = LibraryProject(directory, ("Widget.he.loc", "not a line"));
+        var loader = new StubProjectLoader(libraryProject, LineApplication(directory, "Contoso.App", library));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Contains(result.Diagnostics, diagnostic => diagnostic.Path == Path.Combine(directory.Root, "Widgets", ".locales", "Widget.he.loc"));
+    }
+
+    [Fact]
+    public async Task Should_name_the_applications_a_library_file_finding_holds_in_where_it_holds_in_only_some()
+    {
+        // Arrange — the application reading through its own format takes the .json file for no locale file.
+        using var directory = new TempDirectory();
+        var (library, libraryProject, _) = LibraryProject(directory, ("Widget.he.json", "{"));
+        var loader = new StubProjectLoader(libraryProject, LineApplication(directory, "Contoso.App", library), JsonApplication(directory, "Contoso.Site", library));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        var diagnostic = Assert.Single(result.Diagnostics, diagnostic => diagnostic.Path == Path.Combine(directory.Root, "Widgets", ".locales", "Widget.he.json"));
+        Assert.EndsWith(" This holds for 'Contoso.Site'.", diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Should_read_a_library_through_the_format_of_a_project_reading_it_on_its_own()
+    {
+        // Arrange — no application references either, so the gallery reads the library through its own format, and the library itself
+        // through Forma's JSON, which finds the entry.
+        using var directory = new TempDirectory();
+        var (library, libraryProject, _) = LibraryProject(directory, ("Widget.he.json", LocalizationFileFakeData.ForCulture("he", "Tomorrow", "מחר")), ("Widget.he.loc", LineFile("he", "Today=Hayom")));
+        var source = directory.Write(Path.Combine("Gallery", "Showcase.cs"), """
+            using Forma.Framework.Localization;
+
+            namespace Contoso.Gallery;
+
+            public sealed class Showcase
+            {
+                private IStringLocale<Contoso.Widgets.Widget> L { get; } = default!;
+
+                public void Show() => _ = L["Tomorrow"];
+            }
+            """);
+        var gallery = CompilationTestFactory.ReferencedFiles("Contoso.Gallery", source).AddReferences(CompilationTestFactory.MetadataOf(library));
+        var loader = new StubProjectLoader(libraryProject, LineProject(directory.Write(Path.Combine("Gallery", "Contoso.Gallery.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />"""), gallery));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        var diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal((LintingCodes.MissingLocalization, source), (diagnostic.Code, diagnostic.Path));
+    }
+
+    [Fact]
+    public async Task Should_read_a_pack_through_the_format_of_the_application_referencing_it()
+    {
+        // Arrange — the pack resolves no format of its own, and its file answers the key the application's own file leaves out.
+        using var directory = new TempDirectory();
+        var (pack, packProject) = LinePack(directory);
+        var app = Application("Contoso.App", pack, WritePage(directory));
+        directory.Write(Path.Combine(".locales", "Page.he.loc"), LineFile("he", "Today=Hayom"));
+        var loader = new StubProjectLoader(packProject, LineProject(directory.Write("Contoso.App.csproj", """<Project Sdk="Microsoft.NET.Sdk" />"""), app));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Empty(result.Diagnostics);
+    }
+
+    [Fact]
+    public async Task Should_leave_a_key_a_pack_the_application_does_not_reference_may_answer_alone()
+    {
+        // Arrange — the pack is read through Forma's JSON alone, and a run that hosted it beside the application would read its file.
+        using var directory = new TempDirectory();
+        var (_, packProject) = LinePack(directory);
+        directory.Write(Path.Combine(".locales", "Page.he.loc"), LineFile("he", "Today=Hayom"));
+        var app = Application("Contoso.App", CompilationTestFactory.Referenced(), WritePage(directory));
+        var loader = new StubProjectLoader(packProject, LineProject(directory.Write("Contoso.App.csproj", """<Project Sdk="Microsoft.NET.Sdk" />"""), app));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.DoesNotContain(result.Diagnostics, diagnostic => diagnostic.Code == LintingCodes.MissingLocalization);
     }
 
     [Fact]
@@ -2041,6 +2219,67 @@ public sealed class LintingServiceTests
         var diagnostic = Assert.Single(result.Diagnostics, diagnostic => diagnostic.Code == LintingCodes.UnlocalizedType);
         Assert.Contains("no entries in 'es'", diagnostic.Message, StringComparison.Ordinal);
     }
+
+    // A library declaring Contoso.Widgets.Widget, which looks 'Tomorrow' up, and Contoso.Widgets.Gadget, with the given files beside them,
+    // under its own folder of the run.
+    private static (Compilation Compilation, LoadedProject Project, string Source) LibraryProject(TempDirectory directory, params (string Name, string Content)[] files)
+    {
+        var path = directory.Write(Path.Combine("Widgets", "Contoso.Widgets.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        foreach (var (name, content) in files)
+        {
+            directory.Write(Path.Combine("Widgets", ".locales", name), content);
+        }
+
+        var source = directory.Write(Path.Combine("Widgets", "Widget.cs"), """
+            using Forma.Framework.Localization;
+
+            namespace Contoso.Widgets;
+
+            public sealed class Widget
+            {
+                private IStringLocale<Widget> L { get; } = default!;
+
+                public void Show() => _ = L["Tomorrow"];
+            }
+
+            public sealed class Gadget;
+            """);
+        var compilation = CompilationTestFactory.ReferencedFiles("Contoso.Widgets", source);
+
+        return (compilation, new LoadedProject(path, compilation, false, false), source);
+    }
+
+    // An application referencing the library, reading through the line backend.
+    private static LoadedProject LineApplication(TempDirectory directory, string name, Compilation library)
+        => LineProject(directory.Write(Path.Combine(name, $"{name}.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />"""), Application(name, library));
+
+    // An application referencing the library, reading through Forma's JSON.
+    private static LoadedProject JsonApplication(TempDirectory directory, string name, Compilation library)
+        => new(directory.Write(Path.Combine(name, $"{name}.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />"""), Application(name, library), false, false);
+
+    // An application referencing the library, building the sources given beside its entry point.
+    private static Compilation Application(string name, Compilation library, params string[] paths)
+    {
+        var compilation = CompilationTestFactory.Referencing(name, [CompilationTestFactory.MetadataOf(library)], "public static class Program { public static void Main() { } }")
+            .AddSyntaxTrees(paths.Select(path => CSharpSyntaxTree.ParseText(File.ReadAllText(path), path: path)));
+
+        return compilation.WithOptions(compilation.Options.WithOutputKind(OutputKind.ConsoleApplication));
+    }
+
+    // A locale pack beneath the run's folder, resolving no format of its own, embedding a line file that gives Contoso.App's Page 'Tomorrow'
+    // in Hebrew.
+    private static (Compilation Compilation, LoadedProject Project) LinePack(TempDirectory directory)
+    {
+        var path = directory.Write(Path.Combine("Packs", "Contoso.App.Locales.Hebrew.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var file = directory.Write(Path.Combine("Packs", "Contoso.App", "Page.he.loc"), LineFile("he", "Tomorrow=Machar"));
+        var compilation = CompilationTestFactory.Referencing("Contoso.App.Locales.Hebrew", []);
+
+        return (compilation, new LoadedProject(path, compilation, false, false, EmbeddedResourceNames: new Dictionary<string, string> { [Path.GetFullPath(file)] = "Contoso.App/Page.he.loc" }, IsLocalePack: true));
+    }
+
+    // A file of the line backend for the culture, holding the one name=value line given.
+    private static string LineFile(string culture, string entry)
+        => $"$localization=SchemaVersion: {LocalizationSchema.CurrentVersion}; Culture: {culture};\n{entry}";
 
     // A library declaring Contoso.Widgets.Widget, with a Hebrew file for it, written under its own folder of the run.
     private static (Compilation Compilation, LoadedProject Project) WidgetsProject(TempDirectory directory, string hebrew)

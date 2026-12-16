@@ -98,25 +98,28 @@ public sealed class LintingService(
                 .Select(file => (File: Path.GetFullPath(file), Project: Path.GetFullPath(entry.Project.Path))))
             .ToLookup(pair => pair.File, pair => pair.Project, StringComparer.OrdinalIgnoreCase);
 
-        // A file is read through the format of a loaded project certainly reading it as one of its locale files, and not at all where
-        // none does; the runtime's config file, and a file of the tool's extension no loaded project reads, are read through the tool's.
-        ILocaleFormat? FormatOf(string file)
+        // A project is read as each application of the run referencing it reads it, and on its own where none does.
+        var readings = ProjectReadings.Of([.. linted.Select(entry => entry.Project)], formats);
+
+        // A file is read in each reading of a loaded project owning it, through its format where that certainly takes the file for a locale
+        // file and not at all where it doesn't; the runtime's config file, and a file of the tool's extension no loaded project reads, are
+        // read once through the tool's.
+        (IReadOnlyList<ProjectReading> Readings, IReadOnlyList<ILocaleFormat?> Formats) ReadingsOf(string file)
         {
             if (IsLocaleConfig(file))
             {
-                return _localeFormat;
+                return ([], [_localeFormat]);
             }
 
             var fullPath = Path.GetFullPath(file);
-            var projects = found.ProjectsByFile.TryGetValue(fullPath, out var owner) ? embedders[fullPath].Append(owner) : embedders[fullPath];
-            ProjectFormat[] readers = [.. projects.Distinct(StringComparer.OrdinalIgnoreCase).Select(formats.GetValueOrDefault).OfType<ProjectFormat>()];
+            var fileReadings = readings.OfFile(found.ProjectsByFile.TryGetValue(fullPath, out var owner) ? embedders[fullPath].Append(owner) : embedders[fullPath]);
 
-            if (readers.Length == 0)
+            if (fileReadings.Count == 0)
             {
-                return file.EndsWith(_localeFormat.RuntimeFormat.Extension, StringComparison.OrdinalIgnoreCase) ? _localeFormat : null;
+                return ([], [file.EndsWith(_localeFormat.RuntimeFormat.Extension, StringComparison.OrdinalIgnoreCase) ? _localeFormat : null]);
             }
 
-            return readers.Where(chosen => chosen.IsLocaleFile(file)).Select(chosen => chosen.Format).FirstOrDefault(format => format is not null);
+            return (fileReadings, [.. fileReadings.Select(reading => reading.Format.IsLocaleFile(file) ? reading.Format.Format : null)]);
         }
 
         // Each file is read independently, so they overlap rather than queueing behind one another.
@@ -125,12 +128,14 @@ public sealed class LintingService(
             cancellationToken,
             async (file, token) =>
             {
-                if (FormatOf(file) is not { } format)
+                var (fileReadings, fileFormats) = ReadingsOf(file);
+                var findings = new List<IReadOnlyList<LintingDiagnostic>>();
+                foreach (var format in fileFormats)
                 {
-                    return;
+                    findings.Add(format is null ? [] : await _linter.LintAsync(file, format, token).ConfigureAwait(false));
                 }
 
-                foreach (var diagnostic in await _linter.LintAsync(file, format, token).ConfigureAwait(false))
+                foreach (var diagnostic in ProjectReadings.Merge(fileReadings, findings))
                 {
                     diagnostics.Add(diagnostic);
                 }
@@ -165,7 +170,7 @@ public sealed class LintingService(
         }
 
         var holding = diagnostics.Where(diagnostic => diagnostic.IsUnrecognized).SelectMany(diagnostic => ReadersOf(diagnostic.Path)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var (projectDiagnostics, coverage) = LintProjects(target, wanted, linted, formats, partial.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase), holding, ReadersOf, cancellationToken);
+        var (projectDiagnostics, coverage) = LintProjects(target, wanted, linted, readings, partial.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase), holding, ReadersOf, cancellationToken);
 
         // The linting configuration is asked about every file beneath the path, even one with nothing to report or one the run
         // leaves unread, such as another solution's in the same folder, so a glob matching only those is not mistaken for one
@@ -305,8 +310,11 @@ public sealed class LintingService(
     // The extensions a project's locale files may have: the ones its format allows, or, where the run can't see its format, that of each
     // file it embeds.
     private static IReadOnlyList<string> ExtensionsOf(ProjectFormat chosen, LoadedProject project)
-        => chosen.Extensions
-            ?? [.. (project.EmbeddedResourceNames?.Values ?? []).Select(Path.GetExtension).OfType<string>().Where(extension => extension.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)];
+        => chosen.Extensions ?? EmbeddedExtensions(project);
+
+    // The extension of each file a project embeds.
+    private static IReadOnlyList<string> EmbeddedExtensions(LoadedProject project)
+        => [.. (project.EmbeddedResourceNames?.Values ?? []).Select(Path.GetExtension).OfType<string>().Where(extension => extension.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)];
 
     // Asks the localeSources lines about each file that may be one of a project's locale files without certainly being one, where the
     // locale sources rule would ask: at the file, or, in a pack, where it stands in each project its name may localize.
@@ -377,7 +385,7 @@ public sealed class LintingService(
         LintingTarget target,
         HashSet<string> wanted,
         List<(LoadedProject Project, SourceLintResult Sources)> linted,
-        Dictionary<string, ProjectFormat> formats,
+        ProjectReadings readings,
         HashSet<string> partial,
         HashSet<string> holding,
         Func<string, IReadOnlyList<string>> readersOf,
@@ -390,58 +398,17 @@ public sealed class LintingService(
 
         var diagnostics = new List<(LintingDiagnostic Diagnostic, string? Project)>();
 
-        // A project's locale files are those certainly its, whether or not the run reads its format, since a rule over
-        // their names holds whatever the format; the runtime's config file is the project's whatever the format.
-        IReadOnlyList<string> LocaleFilesOf(string projectPath)
-        {
-            var files = target.LocalizationFilesOf(projectPath);
-
-            return formats.TryGetValue(Path.GetFullPath(projectPath), out var chosen)
-                ? [.. files.Where(file => IsLocaleConfig(file) || chosen.IsLocaleFile(file))]
-                : files;
-        }
-
-        // The locale files the run reads through the project's format, where it reads one.
-        IReadOnlyList<string> FilesReadOf(string projectPath)
-        {
-            var files = LocaleFilesOf(projectPath);
-
-            return formats.TryGetValue(Path.GetFullPath(projectPath), out var chosen)
-                ? [.. files.Where(file => IsLocaleConfig(file) || (chosen.Format is not null && chosen.IsLocaleFile(file)))]
-                : files;
-        }
-
         // The project rules wait for every project, since a locale pack's folders are resolved against the whole run and read for the projects they name.
         var projects = new LoadedProjects([.. linted.Select(entry => entry.Project)], target.IsSolution);
-        // A project the run reads no file of is read through the tool's format for the names of its files alone.
-        ILocaleFileFormat RuntimeFormatOf(LoadedProject project)
-        {
-            return (formats.GetValueOrDefault(Path.GetFullPath(project.Path))?.Format ?? _localeFormat).RuntimeFormat;
-        }
-
-        var resolvedPacks = LocalePackFiles.ResolveAll(RuntimeFormatOf, projects, LocaleFilesOf);
         var builtAssemblies = BuiltAssemblies.ResolveAll(projects);
 
-        // A project whose files the run doesn't read keeps entries no rule sees, and a pack doing so keeps the
-        // entries of each project its embedded files name, so no rule reads those projects' files together or says a type of theirs lacks
-        // an entry. Each name still answers to the rules over names.
-        var unread = projects.All
-            .Where(project => formats.TryGetValue(Path.GetFullPath(project.Path), out var chosen) && chosen.Format is null)
-            .Select(project => Path.GetFullPath(project.Path))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        LocalePack[] unreadPacks = [.. resolvedPacks.Where(pack => unread.Contains(Path.GetFullPath(pack.Project.Path)))];
-        unread.UnionWith(unreadPacks
-            .SelectMany(pack => LocalePackFiles.ProjectsNamed(pack.Project, ExtensionsOf(formats[Path.GetFullPath(pack.Project.Path)], pack.Project), projects))
-            .Select(project => Path.GetFullPath(project.Path)));
-        LocalePack[] packs = [.. resolvedPacks.Select(pack => unreadPacks.Contains(pack) ? WithoutEntries(pack) : pack)];
-
-        // A file that may be one of its project's locale files, where the run can't tell the project's format, is asked about as the locale
+        // A file that may be one of its project's locale files, where the run can't tell the format reading it, is asked about as the locale
         // sources rule asks about a locale file, so a localeSources line governing only such files is not mistaken for one governing nothing.
         foreach (var project in projects.All)
         {
-            if (formats.TryGetValue(Path.GetFullPath(project.Path), out var chosen))
+            foreach (var reading in readings.Of(project.Path))
             {
-                AskLocaleSources(project, chosen, target.LocalizationFilesOf(project.Path), projects);
+                AskLocaleSources(project, reading.Format, target.LocalizationFilesOf(project.Path), projects);
             }
         }
 
@@ -465,9 +432,6 @@ public sealed class LintingService(
             }
         }
 
-        // A type's entries are read from its own assembly's project, so every project's files are resolved before any rule reads them.
-        var localizations = RunLocalizations.Resolve(RuntimeFormatOf, [.. projects.All.Where(project => !unread.Contains(Path.GetFullPath(project.Path)))], FilesReadOf, packs, builtAssemblies);
-
         // A key passed through a parameter is checked at each call writing it, in the project holding the call, and is counted unchecked
         // where a call writes it otherwise.
         var forwarded = flow.Forward([.. linted.SelectMany(entry => entry.Sources.ForwardedKeys.Select(key => (entry.Project, key)))]);
@@ -484,30 +448,101 @@ public sealed class LintingService(
         holding.UnionWith(forwardedDiagnostics.Where(diagnostic => diagnostic.IsUnrecognized).SelectMany(diagnostic => readersOf(diagnostic.Path)));
         holding.UnionWith(linted.Where(entry => entry.Sources.Diagnostics.Any(diagnostic => diagnostic.IsUnrecognized)).Select(entry => Path.GetFullPath(entry.Project.Path)));
 
-        var resolved = new List<LocalizerLookup>();
+        var checkedProjects = new List<(LoadedProject Project, string Path, IReadOnlyList<LocalizerLookup> Callsites)>();
         foreach (var (project, sources) in linted)
         {
             var projectPath = Path.GetFullPath(project.Path);
-            IReadOnlyList<LocalizerLookup> callsites = [.. flow.Resolve(project, sources.Callsites), .. Forwarded(project)];
-            resolved.AddRange(callsites);
+            checkedProjects.Add((project, projectPath, [.. flow.Resolve(project, sources.Callsites), .. Forwarded(project)]));
             diagnostics.AddRange(sources.Diagnostics.Select(diagnostic => (diagnostic, (string?)projectPath)));
+        }
 
-            var restsOnUnrecognized = partial.Contains(projectPath) && holding.Contains(projectPath);
-            diagnostics.AddRange(_projects
-                .Lint(project, LocaleFilesOf(project.Path), callsites, packs, localizations, restsOnUnrecognized)
-                .Select(diagnostic => (diagnostic, (string?)projectPath)));
+        // Each project is checked in each of its readings, through a format the run reads every project its readers reach through; the
+        // readings reading files come first, so a project's lookups count as checked against the entries the run read for them.
+        var readingsFound = checkedProjects.Select(_ => new List<ProjectReading>()).ToArray();
+        var findings = checkedProjects.Select(_ => new List<IReadOnlyList<LintingDiagnostic>>()).ToArray();
+        var checkedAgainst = new RunLocalizations?[checkedProjects.Count];
+        foreach (var reading in readings.Formats.OrderBy(reading => reading.Format.Format is null))
+        {
+            var (packs, localizations) = Read(reading, readings, target, projects, builtAssemblies);
+            for (var index = 0; index < checkedProjects.Count; index++)
+            {
+                var (project, projectPath, callsites) = checkedProjects[index];
+                if (!reading.Projects.TryGetValue(projectPath, out var applications))
+                {
+                    continue;
+                }
+
+                var restsOnUnrecognized = partial.Contains(projectPath) && holding.Contains(projectPath);
+                readingsFound[index].Add(new ProjectReading(reading.Format, applications));
+                findings[index].Add(_projects.Lint(project, LocaleFilesOf(target, reading.Format, project.Path), callsites, packs, localizations, restsOnUnrecognized));
+                checkedAgainst[index] ??= localizations;
+            }
+        }
+
+        for (var index = 0; index < checkedProjects.Count; index++)
+        {
+            var projectPath = checkedProjects[index].Path;
+            diagnostics.AddRange(ProjectReadings.Merge(readingsFound[index], findings[index]).Select(diagnostic => (diagnostic, (string?)projectPath)));
         }
 
         diagnostics.AddRange(hints.Diagnostics.Select(Unowned));
         diagnostics.AddRange(flow.GetDiagnostics().Select(Unowned));
 
         var coverage = LookupCoverages.Of(
-            resolved,
+            [.. checkedProjects.SelectMany((entry, index) => entry.Callsites.Select(lookup => (lookup, checkedAgainst[index]!)))],
             [.. linted.SelectMany(entry => entry.Sources.UnreadKeys)],
-            [.. forwarded.Unforwarded.Where(key => wanted.Contains(key.Key.Path))],
-            localizations);
+            [.. forwarded.Unforwarded.Where(key => wanted.Contains(key.Key.Path))]);
 
         return (diagnostics, coverage);
+    }
+
+    // A project's locale files in a reading are those certainly its to the reading's format, whether or not the run reads that format,
+    // since a rule over their names holds whatever the format; the runtime's config file is the project's whatever the format.
+    private static IReadOnlyList<string> LocaleFilesOf(LintingTarget target, ProjectFormat format, string projectPath)
+        => [.. target.LocalizationFilesOf(projectPath).Where(file => IsLocaleConfig(file) || format.IsLocaleFile(file))];
+
+    // The locale packs and localizations of a reading, every project it reaches read through its format.
+    private (LocalePack[] Packs, RunLocalizations Localizations) Read(FormatReading reading, ProjectReadings readings, LintingTarget target, LoadedProjects projects, IReadOnlyList<BuiltAssembly> builtAssemblies)
+    {
+        // A pack the reading doesn't reach is read as its own readings read it, and a project the run reads through no format for the names
+        // of its files alone, through the tool's.
+        ProjectFormat FormatOf(string projectPath)
+        {
+            return reading.Reach.Contains(Path.GetFullPath(projectPath)) ? reading.Format : readings.Of(projectPath) is [var own, ..] ? own.Format : reading.Format;
+        }
+
+        ILocaleFileFormat RuntimeFormatOf(LoadedProject project)
+        {
+            return (FormatOf(project.Path).Format ?? _localeFormat).RuntimeFormat;
+        }
+
+        IReadOnlyList<string> FilesOf(string projectPath)
+        {
+            return LocaleFilesOf(target, FormatOf(projectPath), projectPath);
+        }
+
+        var resolvedPacks = LocalePackFiles.ResolveAll(RuntimeFormatOf, projects, FilesOf);
+
+        // A reading through a format the run doesn't read keeps entries no rule sees, and so does a pack the reading doesn't reach, read in
+        // other readings alone. Such a pack keeps the entries of each project its embedded files name as well, any of them where the reading
+        // doesn't reach it, so no rule reads those projects' files together or says a type of theirs lacks an entry. Each name still answers
+        // to the rules over names.
+        HashSet<string> unread = reading.Format.Format is null ? [with(StringComparer.OrdinalIgnoreCase), .. reading.Reach] : [with(StringComparer.OrdinalIgnoreCase)];
+        LocalePack[] unreadPacks = [.. resolvedPacks.Where(pack => unread.Contains(Path.GetFullPath(pack.Project.Path)) || !reading.Reach.Contains(Path.GetFullPath(pack.Project.Path)))];
+        unread.UnionWith(unreadPacks
+            .SelectMany(pack => LocalePackFiles.ProjectsNamed(pack.Project, reading.Reach.Contains(Path.GetFullPath(pack.Project.Path)) ? ExtensionsOf(reading.Format, pack.Project) : EmbeddedExtensions(pack.Project), projects))
+            .Select(project => Path.GetFullPath(project.Path)));
+        LocalePack[] packs = [.. resolvedPacks.Select(pack => unreadPacks.Contains(pack) ? WithoutEntries(pack) : pack)];
+
+        // A type's entries are read from its own assembly's project, so every project the reading reaches is resolved before any rule reads them.
+        var localizations = RunLocalizations.Resolve(
+            RuntimeFormatOf,
+            [.. projects.All.Where(project => reading.Reach.Contains(Path.GetFullPath(project.Path)) && !unread.Contains(Path.GetFullPath(project.Path)))],
+            FilesOf,
+            packs,
+            builtAssemblies);
+
+        return (packs, localizations);
     }
 
     // Each project's folder and each restored package's root, once, with the assemblies the library there builds or ships.

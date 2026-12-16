@@ -49,8 +49,8 @@ that a project reads through one format. Their steps, in order:
    and packs moved to step 3, since it reads them through a format only loading provides.
 2. **Loading a backend the tool doesn't carry,** done: its load context, its compatibility, LOC0031 and LOC0033,
    finding the files of each format's extension, and reading a project's files through the format it loads.
-3. **Each application's reading of its libraries and packs,** through the application's one format, each finding
-   naming the applications it holds in.
+3. **Each application's reading of its libraries and packs,** done: through the application's one format, each finding
+   that holds in only some readings naming the applications it holds in.
 4. **What an unread format leaves:** inconclusive findings, `unavailableFormat`, the unavailable-format notice, and
    the JSON report's formats. Until it lands, a project whose files the run doesn't read, and each project the files a
    pack doing so embeds name, is left out of every rule that reads its files together, and the run doesn't say which

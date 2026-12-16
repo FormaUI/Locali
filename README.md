@@ -88,7 +88,10 @@ the solution builds or references. `Forma.Framework.Localization`'s README walks
 layout; this document covers the linter.
 
 A project's files are read through the one format its build resolves, as its application reads
-them through the one backend it registers. A backend declares its format through the core's
+them through the one backend it registers, and a library or a locale pack an application of the
+run references is read through that application's format, once for each format its applications
+read it through. A finding that holds in only some of those readings names the applications it
+holds in. A backend declares its format through the core's
 `LocaleFileFormat` attribute, and a project resolves each format an assembly it references
 declares. Forma's JSON is the format the tool carries, told by its implementation rather than its
 extension; it reads a project that resolves no format, as a library referencing only the core,

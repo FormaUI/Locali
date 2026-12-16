@@ -42,13 +42,22 @@ LOC0030, which is about the version itself.
 
 ## Each project's formats
 
-A project's locale files are read through the one format its build resolves, as its
-application's runtime reads every locale file through the one backend it registers. A backend
-declares its format through the localization core's `LocaleFileFormat` attribute, which names
-the format's type and the extension of its files, and a project resolves each format an assembly
-it references declares, directly, through a package or through another project. Forma's JSON
-backend, `Forma.Framework.Localization.Json`, declares the format for `.json`.
+An application's runtime reads every locale file, its own and those of each library and locale
+pack it references, through the one backend it registers, so the run reads each project as the
+applications of the run that reference it read it. A backend declares its format through the
+localization core's `LocaleFileFormat` attribute, which names the format's type and the extension
+of its files, and a project resolves each format an assembly it references declares, directly,
+through a package or through another project. Forma's JSON backend,
+`Forma.Framework.Localization.Json`, declares the format for `.json`.
 
+- An application reads its own files and lookups, and those of each project it references,
+  directly or through another, through the one format its build resolves. A test project speaks
+  for no application.
+- A project no application of the run references is read on its own, through the one format its
+  build resolves, and so is each project it references, for its lookups.
+- A project that applications read through different formats is read in each of their readings.
+  A finding that holds in only some of them names the applications it holds in, as in "This holds
+  for 'Contoso.App'.", and applications reading through the same loaded format share one reading.
 - A file whose name ends with the format's extension is one of the project's locale files, and
   any other file is none, as to its runtime.
 - A project resolving no format, as a library referencing only the core does, is read through
@@ -90,7 +99,9 @@ backend, `Forma.Framework.Localization.Json`, declares the format for `.json`.
   chooses no format for it.
 
 A project whose files the run doesn't read may keep any of its entries in them, and a locale
-pack doing so may keep the entries of each project its embedded files name. The rules over
+pack doing so may keep the entries of each project its embedded files name. A pack that no
+project of a reading references is unread in that reading in the same way, counting every file
+it embeds, whatever its extension. The rules over
 names still hold each file that is certainly one of its locale files, such as LOC0025. No rule
 reads those projects' files together, and no rule holds their lookups, or a lookup of one of
 their types, to a type's entries.
