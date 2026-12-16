@@ -539,17 +539,17 @@ the run can't use, at the project, saying why:
 - its extension isn't one a file name can end in, or isn't the one its assemblies declare it
   for.
 
-A format the run loaded that throws reading or inspecting a file is reported at that file, once,
-saying what it threw.
+A format the run loaded that throws reading or inspecting a file, or returns what can't be read,
+as no inspection or a file without its root, is reported at that file, once, saying what it did.
 
 **Why it matters.** The run reads none of the project's files through a format it can't use, or
-none of a file the format throws on, so nothing checks them.
+none of a file the format fails on, so nothing checks them.
 
 **What fixes it.** Fix the backend, or reference one the run can use.
 
 **Silent where.** The project's core version can't be read, as for a core built from source, and
 only running the backend shows the failure: a dependency that won't load, a type that doesn't
-implement both interfaces, a constructor that throws, an extension, or a file it throws on. The
+implement both interfaces, a constructor that throws, an extension, or a file it fails on. The
 failure may then be the version difference the run can't see. A failure the assembly's metadata shows, as an abstract
 type, is reported whatever the version. The project takes another version of Forma's
 localization core, whose backend the run doesn't load.

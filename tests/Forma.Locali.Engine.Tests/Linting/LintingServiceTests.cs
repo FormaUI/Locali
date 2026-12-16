@@ -753,6 +753,27 @@ public sealed class LintingServiceTests
         Assert.DoesNotContain(result.Diagnostics, diagnostic => diagnostic.Code == LintingCodes.UnusableLocaleFormat);
     }
 
+    [Theory]
+    [InlineData("Contoso.Backend.NoInspection", "", "return null!;")]
+    [InlineData("Contoso.Backend.NoMembers", "", "return new LocaleFileInspection(null!, [], true, LocaleFileAcceptance.Accepted, null);")]
+    [InlineData("Contoso.Backend.NoRoot", "return new LocaleFile(null!);", "")]
+    public async Task Should_report_a_file_the_format_its_project_loads_returns_what_can_not_be_read_for(string assemblyName, string reading, string inspecting)
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var project = directory.Write("Contoso.App.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var file = directory.Write(Path.Combine(".locales", "Page.he.loc"), LineFile("he", "Tomorrow=Machar"));
+        var backend = LocaleBackendTestFactory.Shared(assemblyName, LocaleBackendTestFactory.LineBackend(reading: reading, inspecting: inspecting));
+        var loader = new StubProjectLoader(LineProject(project, CompilationTestFactory.ReferencedFiles("Contoso.App", WritePage(directory)), backend));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        var diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal((LintingCodes.UnusableLocaleFormat, file), (diagnostic.Code, diagnostic.Path));
+    }
+
     [Fact]
     public async Task Should_leave_a_lookup_a_file_the_format_throws_reading_may_answer_alone()
     {

@@ -77,8 +77,8 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   isn't read through such a format.
   [LOC0031](docs/linting-rules.md#loc0031--a-format-with-no-runtime-assembly), an error, reports a format whose runtime
   assembly isn't on disk, and [LOC0033](docs/linting-rules.md#loc0033--a-format-that-cant-be-used), an error, one the
-  run can't use, or a file such a format throws reading or inspecting, which the run leaves unread rather than
-  stopping, holding no lookup to the entries it may supply.
+  run can't use, or a file such a format fails reading or inspecting, by throwing or by returning what can't be read,
+  which the run leaves unread rather than stopping, holding no lookup to the entries it may supply.
 - A library or a locale pack that an application of the run references is read through the application's format, its
   files and its lookups alike, as its runtime reads them, rather than through the library's own, as
   [D14](docs/decisions.md#d14-each-file-read-through-the-formats-of-the-build-that-reads-it) decides. A library that

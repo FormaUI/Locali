@@ -24,9 +24,10 @@ internal sealed class LocaleBackendFormat(ILocaleFileFormat backend, string exte
     /// <inheritdoc />
     public LocaleFile Read(Stream stream, string fileName, string cultureName)
     {
+        LocaleFile file;
         try
         {
-            return backend.Read(stream, fileName, cultureName);
+            file = backend.Read(stream, fileName, cultureName);
         }
         catch (LocaleFileException)
         {
@@ -39,19 +40,38 @@ internal sealed class LocaleBackendFormat(ILocaleFileFormat backend, string exte
 
             throw new LocaleBackendException(this, problem, exception);
         }
+
+        // A file the backend returns is read whole, so one without its root is a failure, as a throw is.
+        if (file is { Root: null })
+        {
+            const string Problem = "reading it returns a file without its root";
+            _readFailures.TryAdd(fileName, Problem);
+
+            throw new LocaleBackendException(this, Problem);
+        }
+
+        return file;
     }
 
     /// <inheritdoc />
     public LocaleFileInspection Inspect(Stream stream, string fileName, string? cultureName)
     {
+        LocaleFileInspection? inspection;
         try
         {
-            return _inspector.Inspect(stream, fileName, cultureName);
+            inspection = _inspector.Inspect(stream, fileName, cultureName);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             throw new LocaleBackendException(this, $"inspecting it throws ({exception.Message})", exception);
         }
+
+        return inspection switch
+        {
+            null => throw new LocaleBackendException(this, "inspecting it returns no inspection"),
+            { Members: null } or { Findings: null } => throw new LocaleBackendException(this, "inspecting it returns an inspection without its members or its findings"),
+            _ => inspection,
+        };
     }
 
     /// <summary>The diagnostic for a file the backend failed on, or null where its failures go unreported.</summary>

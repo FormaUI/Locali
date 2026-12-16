@@ -150,11 +150,11 @@ public static class LintingCodes
         LintingSeverity.Error,
         "A project resolves two formats and its configuration chooses neither, so Locali cannot tell which one its application reads its locale files through, and leaves them unread.");
 
-    /// <summary>The format a project reads its locale files through can't be used: its type can't be created, its extension isn't its own, its assembly won't load, or it throws reading a file.</summary>
+    /// <summary>The format a project reads its locale files through can't be used: its type can't be created, its extension isn't its own, its assembly won't load, or it fails reading a file.</summary>
     public static LintingCode UnusableLocaleFormat { get; } = new(
         "LOC0033",
         LintingSeverity.Error,
-        "The format a project reads its locale files through cannot be used, as one whose type cannot be created, whose assembly will not load, or that throws reading a file, so Locali leaves the files unread.");
+        "The format a project reads its locale files through cannot be used, as one whose type cannot be created, whose assembly will not load, or that fails reading a file, so Locali leaves the files unread.");
 
     /// <summary>A configuration chooses a format for a project that resolves no format by that name, or two.</summary>
     public static LintingCode UnresolvedFormatSelection { get; } = new(
