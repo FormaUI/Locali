@@ -223,6 +223,92 @@ public sealed class LocaleBackendsTests
     }
 
     [Fact]
+    public void Should_report_a_format_one_of_whose_constructors_names_a_type_of_a_dependency_that_will_not_load()
+    {
+        // Arrange — reading the type's constructors binds the helper, which the project's build doesn't copy.
+        using var directory = new TempDirectory();
+        var helpers = LocaleBackendTestFactory.Shared("Contoso.Helpers", "namespace Contoso.Helpers; public sealed class Helper;");
+        var source = LocaleBackendTestFactory.LineBackend(constructor: "public LineFormat() { } public LineFormat(Contoso.Helpers.Helper helper) { }");
+
+        // Act
+        var format = Load(directory, Project(directory, Backend(source, helpers)));
+
+        // Assert
+        Assert.Equal([LintingCodes.UnusableLocaleFormat], format.Diagnostics.Codes());
+    }
+
+    [Fact]
+    public void Should_report_a_format_whose_runtime_assembly_will_not_load()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var backend = Backend(LocaleBackendTestFactory.LineBackend());
+        var runtimeAssembly = directory.Write(Path.Combine("bin", "Contoso.Backend.dll"), "not an assembly");
+        var project = Project(directory, backend) with { RuntimeAssemblyPaths = new Dictionary<string, string> { [Path.GetFullPath(((PortableExecutableReference)backend).FilePath!)] = runtimeAssembly } };
+
+        // Act
+        var format = Load(directory, project);
+
+        // Assert
+        Assert.Equal([LintingCodes.UnusableLocaleFormat], format.Diagnostics.Codes());
+    }
+
+    [Fact]
+    public void Should_report_a_format_whose_runtime_assembly_declares_no_such_type()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var backend = Backend(LocaleBackendTestFactory.LineBackend());
+        var helpers = LocaleBackendTestFactory.Shared("Contoso.Helpers", "namespace Contoso.Helpers; public sealed class Helper;");
+        var project = Project(directory, backend) with { RuntimeAssemblyPaths = new Dictionary<string, string> { [Path.GetFullPath(((PortableExecutableReference)backend).FilePath!)] = ((PortableExecutableReference)helpers).FilePath! } };
+
+        // Act
+        var format = Load(directory, project);
+
+        // Assert
+        Assert.Equal([LintingCodes.UnusableLocaleFormat], format.Diagnostics.Codes());
+    }
+
+    [Theory]
+    [InlineData("public sealed class LineFormat", ".loc", "ILocaleFileFormat")]
+    [InlineData("public sealed class LineFormat", ".line", "ILocaleFileFormat, ILocaleFileInspector")]
+    public void Should_leave_a_format_only_running_shows_can_not_be_used_unreported_where_the_projects_core_version_can_not_be_read(string modifiers, string extension, string interfaces)
+    {
+        // Arrange — the failure may be the version difference the run can't see.
+        using var directory = new TempDirectory();
+        var source = LocaleBackendTestFactory.LineBackend(modifiers, extension: extension, interfaces: interfaces);
+        var project = Project(directory, Backend(source)) with { LocalizationRuntime = new LocalizationRuntimeReference(LocalizationRuntimeSource.Assembly, null) };
+
+        // Act
+        var format = Load(directory, project);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Empty(format.Diagnostics),
+            () => Assert.Equal(ProjectFormatStatus.Unavailable, format.Status));
+    }
+
+    [Fact]
+    public void Should_report_a_format_whose_constructor_throws_only_to_the_project_whose_core_is_the_version_Locali_targets()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var source = LocaleBackendTestFactory.LineBackend(constructor: "public LineFormat() => throw new System.InvalidOperationException(\"Not here.\");");
+        var backends = new LocaleBackends();
+        var matched = Project(directory, Backend(source));
+        var unverified = matched with { Path = Path.Combine(directory.Root, "Other", "Other.csproj"), LocalizationRuntime = new LocalizationRuntimeReference(LocalizationRuntimeSource.Assembly, null) };
+
+        // Act
+        var first = Load(directory, unverified, backends);
+        var second = Load(directory, matched, backends);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Empty(first.Diagnostics),
+            () => Assert.Equal([LintingCodes.UnusableLocaleFormat], second.Diagnostics.Codes()));
+    }
+
+    [Fact]
     public void Should_report_an_abstract_format_where_the_projects_core_version_can_not_be_read()
     {
         // Arrange — the assembly's metadata shows the type abstract whatever version the project runs.

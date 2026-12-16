@@ -75,7 +75,8 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   through such a format.
   [LOC0031](docs/linting-rules.md#loc0031--a-format-with-no-runtime-assembly), an error, reports a format whose runtime
   assembly isn't on disk, and [LOC0033](docs/linting-rules.md#loc0033--a-format-that-cant-be-used), an error, one the
-  run can't use.
+  run can't use, or a file such a format throws reading or inspecting, which the run leaves unread rather than
+  stopping.
 - A project the run can't see whole, one loaded without its restore output, missing a reference, or that would not
   load, as a project in a language Locali doesn't read, is read only through the format its `formats` entry chooses,
   as [D17](docs/decisions.md#d17-a-project-the-run-cant-see-whole-is-read-through-its-choice) decides, since its

@@ -227,7 +227,9 @@ unavailable format.*
 *Accepted. December 16, 2026. Decided by the maintainer, who approved, with the refinements below, the design Locali's
 session proposed on December 15, and overturned its proposal to leave a format selection out. Supersedes the project's
 backend of [D12](#d12-one-reader-of-the-format-at-a-forma-release-locali-names). Its formats for each extension
-superseded on December 16, 2026 by [D15](#d15-one-format-for-each-application).*
+superseded on December 16, 2026 by [D15](#d15-one-format-for-each-application). Amended the same day by Locali's
+session, filling a case the design left open: a loaded backend that throws reading or inspecting a file is LOC0033 at
+that file.*
 
 - **Decided:** a run reads each locale file through the format its runtime reads it with, found from what each
   project's build resolves, without running code to find it.
@@ -275,8 +277,10 @@ superseded on December 16, 2026 by [D15](#d15-one-format-for-each-application).*
     - LOC0033, an error: a format that can't be used, saying how. Its type is abstract, an open generic, not public,
       without a public parameterless constructor, or doesn't implement `ILocaleFileFormat` and `ILocaleFileInspector`;
       its extension isn't one a file name can end in, or isn't the format's own `Extension`; its assembly or a
-      dependency won't load; or creating it throws. Where the project's core version can't be read, a failure that
-      only running the backend shows is a notice instead, since it may be the version difference Locali can't see.
+      dependency won't load; or creating it throws. A loaded backend that throws reading or inspecting a file is
+      LOC0033 at that file, which goes unread, rather than ending the run. Where the project's core version can't be
+      read, a failure that only running the backend shows is a notice instead, since it may be the version difference
+      Locali can't see.
     - An unavailable format, one whose files a run left unread without a diagnostic, is a notice, the fifth kind
       [D13](#d13-only-a-diagnostic-fails-a-run) knows.
   - **What an unread format leaves.** A format a run can't use leaves its files unread and nothing else. The other

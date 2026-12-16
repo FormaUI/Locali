@@ -34,7 +34,8 @@ formats each project's references declare, and reads a project through one of th
 resolves no format or Forma's JSON alone, and the one `.locali.json` chooses where it resolves two or where the run
 can't see every format it resolves, as
 [D17](decisions.md#d17-a-project-the-run-cant-see-whole-is-read-through-its-choice) decided. Its engine
-references Forma's localization core alone, and the tool carries the runtime's JSON backend and loads no other. A
+references Forma's localization core alone, and the tool carries the runtime's JSON backend and loads any other from
+the runtime assembly the project's build copies. A
 release is held to the Forma release it records, and a run lists each project's runtime. A version difference is a
 notice rather than an error, and a finding that rests on what Locali's runtime doesn't define, in a project on another
 version, is inconclusive.

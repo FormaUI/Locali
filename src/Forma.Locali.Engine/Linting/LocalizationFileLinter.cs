@@ -7,6 +7,7 @@ using Forma.Locali.Cli;
 using Forma.Locali.Configuration;
 using Forma.Locali.Diagnostics;
 using Forma.Locali.Documents;
+using Forma.Locali.Formats;
 
 /// <summary>Inspects a file and runs the schema rules over it, or holds a <c>.locale.json</c> among the files to the runtime's own rule.</summary>
 /// <param name="schema">Runs the rules over the inspected file.</param>
@@ -55,7 +56,15 @@ public sealed class LocalizationFileLinter(ISchemaLinter schema, ILocaleFormat l
         // Without the marker, a file claims to be a locale file by sitting in a folder of locale files, or by a file name ending in a culture.
         var isNamedAsLocaleFile = fileName is { IsInLocalesDir: true } || LocalizationFileName.Read(Path.GetFileName(filePath), extension, LocaleConfig.DefaultLocalesDir) is not null;
 
-        var document = format.Inspect(filePath, content, fileName?.Culture);
+        LocalizationDocument document;
+        try
+        {
+            document = format.Inspect(filePath, content, fileName?.Culture);
+        }
+        catch (LocaleBackendException exception)
+        {
+            return exception.Format.Diagnose(filePath, exception.Problem) is { } diagnostic ? [diagnostic] : [];
+        }
 
         // A file whose members the format read carries the marker at its top level; one it read none of, anywhere in its text.
         var carriesMarker = document.Inspection is { IsComplete: true, Members.Count: > 0 }

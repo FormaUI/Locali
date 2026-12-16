@@ -217,6 +217,19 @@ public sealed class LintingService(
             }
         }
 
+        // A file a loaded backend throws reading is reported once, where inspecting it didn't throw as well.
+        var unusableFiles = diagnostics.Where(diagnostic => diagnostic.Code == LintingCodes.UnusableLocaleFormat).Select(diagnostic => diagnostic.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var backend in formats.Values.Select(chosen => chosen.Format?.RuntimeFormat).OfType<LocaleBackendFormat>().Distinct())
+        {
+            foreach (var (file, problem) in backend.ReadFailures)
+            {
+                if (unusableFiles.Add(file) && backend.Diagnose(file, problem) is { } diagnostic)
+                {
+                    diagnostics.Add(diagnostic);
+                }
+            }
+        }
+
         (LintingDiagnostic Diagnostic, string? Project)[] all = [.. diagnostics.Select(Unowned), .. projectDiagnostics];
 
         bool IsIgnored(LintingDiagnostic diagnostic)

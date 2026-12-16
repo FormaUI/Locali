@@ -11,7 +11,7 @@ using Microsoft.CodeAnalysis;
 
 /// <summary>Loads each backend the tool doesn't carry from the runtime assembly the project's build copies, into a load context of its own.</summary>
 /// <remarks>
-/// Projects whose backend and runtime assets are the same files share one context and one instance of the format, held for the
+/// Projects whose backend and runtime assets are the same files, and whose failures are reported alike, share one context and one instance of the format, held for the
 /// run. A backend runs in Locali's process: its context separates its dependencies from Locali's, and it isn't a sandbox.
 /// </remarks>
 public sealed class LocaleBackends : ILocaleBackends
@@ -48,15 +48,17 @@ public sealed class LocaleBackends : ILocaleBackends
                 : Unavailable(chosen);
         }
 
+        // What the backend throws on a file is reported only where the project's core is the version Locali targets.
+        var isReported = compatibility == RuntimeCompatibilityStatus.Matched;
         var runtimeAssets = RuntimeAssetsOf(project);
-        var key = string.Join('|', [assemblyPath, identity.TypeName, string.Join(',', chosen.Extensions ?? []), .. runtimeAssets.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase).Select(pair => $"{pair.Key}={pair.Value}")]);
+        var key = string.Join('|', [assemblyPath, identity.TypeName, string.Join(',', chosen.Extensions ?? []), isReported.ToString(), .. runtimeAssets.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase).Select(pair => $"{pair.Key}={pair.Value}")]);
 
         Loaded loaded;
         lock (_lock)
         {
             if (!_loaded.TryGetValue(key, out loaded!))
             {
-                loaded = Create(new LocaleBackendLoadContext($"Locali backend {identity}", runtimeAssets), assemblyPath, identity.TypeName, chosen.Extensions ?? []);
+                loaded = Create(new LocaleBackendLoadContext($"Locali backend {identity}", runtimeAssets), assemblyPath, identity, chosen.Extensions ?? [], isReported);
                 _loaded.Add(key, loaded);
             }
         }
@@ -72,18 +74,21 @@ public sealed class LocaleBackends : ILocaleBackends
             : Unavailable(chosen, Diagnose(project, LintingCodes.UnusableLocaleFormat, $"'{identity}', the format '{Path.GetFileName(project.Path)}' reads its locale files through, cannot be used: {loaded.Problem}, so Locali leaves them unread."));
     }
 
-    private static Loaded Create(LocaleBackendLoadContext context, string assemblyPath, string typeName, IReadOnlyList<string> extensions)
+    private static Loaded Create(LocaleBackendLoadContext context, string assemblyPath, LocaleFormatIdentity identity, IReadOnlyList<string> extensions, bool isReported)
     {
-        Type? type;
+        // Reading the type's members binds the types their signatures name, which may sit in a dependency that won't load.
         try
         {
-            type = context.LoadFromAssemblyPath(assemblyPath).GetType(typeName, throwOnError: false);
+            return Create(context.LoadFromAssemblyPath(assemblyPath).GetType(identity.TypeName, throwOnError: false), assemblyPath, identity, extensions, isReported);
         }
-        catch (Exception exception) when (exception is FileLoadException or FileNotFoundException or BadImageFormatException or TypeLoadException)
+        catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             return Loaded.Failed($"its assembly '{assemblyPath}' or a dependency will not load ({exception.Message})", isShownByRunning: true);
         }
+    }
 
+    private static Loaded Create(Type? type, string assemblyPath, LocaleFormatIdentity identity, IReadOnlyList<string> extensions, bool isReported)
+    {
         if (type is null)
         {
             return Loaded.Failed($"its assembly '{assemblyPath}' declares no such type", isShownByRunning: false);
@@ -132,7 +137,7 @@ public sealed class LocaleBackends : ILocaleBackends
         }
 
         return extensions.Contains(extension, StringComparer.OrdinalIgnoreCase)
-            ? new Loaded(new LocaleFormat(format), null, false)
+            ? new Loaded(new LocaleFormat(new LocaleBackendFormat(format, extension, identity, isReported)), null, false)
             : Loaded.Failed($"its extension '{extension}' is not the {string.Join(" or ", extensions.Select(declared => $"'{declared}'"))} its assemblies declare it for", isShownByRunning: true);
     }
 

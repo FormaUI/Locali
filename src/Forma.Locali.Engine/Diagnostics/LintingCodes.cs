@@ -138,11 +138,11 @@ public static class LintingCodes
         LintingSeverity.Error,
         "A project takes a package of Forma's localization runtime at a version other than the one Locali targets, so Locali reads its files and lookups as a runtime the project does not run.");
 
-    /// <summary>A format a project resolves has no runtime assembly on disk for the run to load.</summary>
+    /// <summary>The format a project reads its locale files through has no runtime assembly on disk for the run to load.</summary>
     public static LintingCode MissingFormatAssembly { get; } = new(
         "LOC0031",
         LintingSeverity.Error,
-        "A format a project resolves has no runtime assembly on disk, as where the project was never built, so Locali cannot load it and leaves the project's locale files unread.");
+        "The format a project reads its locale files through has no runtime assembly on disk, as where the project was never built, so Locali cannot load it and leaves the project's locale files unread.");
 
     /// <summary>A project resolves two formats, and its configuration chooses neither.</summary>
     public static LintingCode AmbiguousLocaleFormat { get; } = new(
@@ -150,11 +150,11 @@ public static class LintingCodes
         LintingSeverity.Error,
         "A project resolves two formats and its configuration chooses neither, so Locali cannot tell which one its application reads its locale files through, and leaves them unread.");
 
-    /// <summary>A format a project resolves can't be used: its type can't be created, its extension isn't its own, or its assembly won't load.</summary>
+    /// <summary>The format a project reads its locale files through can't be used: its type can't be created, its extension isn't its own, its assembly won't load, or it throws reading a file.</summary>
     public static LintingCode UnusableLocaleFormat { get; } = new(
         "LOC0033",
         LintingSeverity.Error,
-        "A format a project resolves cannot be used, as one whose type cannot be created or whose assembly will not load, so Locali leaves the project's locale files unread.");
+        "The format a project reads its locale files through cannot be used, as one whose type cannot be created, whose assembly will not load, or that throws reading a file, so Locali leaves the files unread.");
 
     /// <summary>A configuration chooses a format for a project that resolves no format by that name, or two.</summary>
     public static LintingCode UnresolvedFormatSelection { get; } = new(

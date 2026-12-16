@@ -48,13 +48,17 @@ public static class LocaleBackendTestFactory
     /// <param name="declaredExtension">The extension the assembly's attribute declares the format for.</param>
     /// <param name="interfaces">The interfaces the type implements.</param>
     /// <param name="declaredType">The type the assembly's attribute declares, as <c>typeof</c> names it.</param>
+    /// <param name="reading">A statement run first in reading a file, or none.</param>
+    /// <param name="inspecting">A statement run first in inspecting a file, which reading runs too, or none.</param>
     public static string LineBackend(
         string modifiers = "public sealed class LineFormat",
         string constructor = "",
         string extension = ".loc",
         string declaredExtension = ".loc",
         string interfaces = "ILocaleFileFormat, ILocaleFileInspector",
-        string declaredType = "Contoso.Backend.LineFormat")
+        string declaredType = "Contoso.Backend.LineFormat",
+        string reading = "",
+        string inspecting = "")
         => $$"""
             using System.Collections.Generic;
             using System.IO;
@@ -71,10 +75,16 @@ public static class LocaleBackendTestFactory
                 public string Extension => "{{extension}}";
 
                 public LocaleFile Read(Stream stream, string fileName, string cultureName)
-                    => Inspect(stream, fileName, cultureName).File ?? throw new LocaleFileException($"'{fileName}' is not a line file.");
+                {
+                    {{reading}}
+
+                    return Inspect(stream, fileName, cultureName).File ?? throw new LocaleFileException($"'{fileName}' is not a line file.");
+                }
 
                 public LocaleFileInspection Inspect(Stream stream, string fileName, string? cultureName)
                 {
+                    {{inspecting}}
+
                     using var reader = new StreamReader(stream);
                     var members = new List<LocaleFileMember>();
                     var findings = new List<LocaleFileFinding>();

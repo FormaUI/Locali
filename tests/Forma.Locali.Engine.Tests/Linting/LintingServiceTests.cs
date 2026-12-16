@@ -702,6 +702,57 @@ public sealed class LintingServiceTests
     }
 
     [Fact]
+    public async Task Should_report_a_file_the_format_its_project_loads_throws_inspecting()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var project = directory.Write("Contoso.App.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var file = directory.Write(Path.Combine(".locales", "Page.he.loc"), $"$localization=SchemaVersion: {LocalizationSchema.CurrentVersion}; Culture: he;\nTomorrow=Machar");
+        var backend = LocaleBackendTestFactory.Shared("Contoso.Backend", LocaleBackendTestFactory.LineBackend(inspecting: ThrowsNotHere));
+        var loader = new StubProjectLoader(LineProject(project, CompilationTestFactory.ReferencedFiles("Contoso.App", WritePage(directory)), backend));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Single(result.Diagnostics, diagnostic => diagnostic.Code == LintingCodes.UnusableLocaleFormat && diagnostic.Path == file);
+    }
+
+    [Fact]
+    public async Task Should_report_a_file_the_format_its_project_loads_throws_reading()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var project = directory.Write("Contoso.App.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var file = directory.Write(Path.Combine(".locales", "Page.he.loc"), $"$localization=SchemaVersion: {LocalizationSchema.CurrentVersion}; Culture: he;\nTomorrow=Machar");
+        var backend = LocaleBackendTestFactory.Shared("Contoso.Backend", LocaleBackendTestFactory.LineBackend(reading: ThrowsNotHere));
+        var loader = new StubProjectLoader(LineProject(project, CompilationTestFactory.ReferencedFiles("Contoso.App", WritePage(directory)), backend));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Single(result.Diagnostics, diagnostic => diagnostic.Code == LintingCodes.UnusableLocaleFormat && diagnostic.Path == file);
+    }
+
+    [Fact]
+    public async Task Should_leave_a_file_the_format_its_project_loads_throws_inspecting_unreported_where_the_projects_core_version_can_not_be_read()
+    {
+        // Arrange — the failure may be the version difference the run can't see.
+        using var directory = new TempDirectory();
+        var project = directory.Write("Scratch.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        directory.Write(Path.Combine(".locales", "he.loc"), $"$localization=SchemaVersion: {LocalizationSchema.CurrentVersion}; Culture: he;");
+        var backend = LocaleBackendTestFactory.Shared("Contoso.Backend", LocaleBackendTestFactory.LineBackend(inspecting: ThrowsNotHere));
+        var loaded = LineProject(project, LocaleBackendTestFactory.Using(), backend) with { LocalizationRuntime = new LocalizationRuntimeReference(LocalizationRuntimeSource.Assembly, null) };
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, new StubProjectLoader(loaded)).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.DoesNotContain(result.Diagnostics, diagnostic => diagnostic.Code == LintingCodes.UnusableLocaleFormat);
+    }
+
+    [Fact]
     public async Task Should_leave_a_file_of_the_extension_of_a_loaded_format_no_project_reads_unread()
     {
         // Arrange
@@ -2009,8 +2060,11 @@ public sealed class LintingServiceTests
             "namespace Scratch.Components; public sealed class Widget;");
 
     // A project reading its files through the line backend, a format the tool doesn't carry, for '.loc' files.
-    private static LoadedProject LineProject(string path, Compilation compilation)
-        => new(path, LocaleBackendTestFactory.WithoutJson(compilation).AddReferences(LocaleBackendTestFactory.Shared("Contoso.Backend", LocaleBackendTestFactory.LineBackend())), false, false)
+    // A statement a test backend runs to throw.
+    private const string ThrowsNotHere = "if (fileName.Length > 0) { throw new System.InvalidOperationException(\"Not here.\"); }";
+
+    private static LoadedProject LineProject(string path, Compilation compilation, MetadataReference? backend = null)
+        => new(path, LocaleBackendTestFactory.WithoutJson(compilation).AddReferences(backend ?? LocaleBackendTestFactory.Shared("Contoso.Backend", LocaleBackendTestFactory.LineBackend())), false, false)
         {
             LocalizationRuntime = new LocalizationRuntimeReference(LocalizationRuntimeSource.Package, LocalizationRuntime.Version),
         };

@@ -68,8 +68,9 @@ backend, `Forma.Framework.Localization.Json`, declares the format for `.json`.
   into a load context of its own. The context binds Forma's localization core, and the culture
   library beneath it, to Locali's own, the shared framework to the framework's, and every other
   dependency to the project's runtime assets alone. Projects whose backend and runtime assets are
-  the same files share one context for the run. The backend runs in Locali's process; its
-  context separates its dependencies, and it isn't a sandbox.
+  the same files share one context for the run, kept apart from a project whose core version
+  can't be read. The backend runs in Locali's process; its context separates its
+  dependencies, and it isn't a sandbox.
 - A loaded format's files are those whose name ends with its own extension. Where it can't be
   loaded, the run reads none of the project's files: LOC0031 reports a runtime assembly that
   isn't on disk, LOC0033 a format that can't be used, and a project on another version of the
@@ -524,15 +525,18 @@ the run can't use, at the project, saying why:
 - its extension isn't one a file name can end in, or isn't the one its assemblies declare it
   for.
 
-**Why it matters.** The run reads none of the project's files. The application's runtime can't
-create such a format either, or reads files of another extension than its package declares.
+A format the run loaded that throws reading or inspecting a file is reported at that file, once,
+saying what it threw.
+
+**Why it matters.** The run reads none of the project's files through a format it can't use, or
+none of a file the format throws on, so nothing checks them.
 
 **What fixes it.** Fix the backend, or reference one the run can use.
 
 **Silent where.** The project's core version can't be read, as for a core built from source, and
 only running the backend shows the failure: a dependency that won't load, a type that doesn't
-implement both interfaces, a constructor that throws, or an extension. The failure may then be
-the version difference the run can't see. A failure the assembly's metadata shows, as an abstract
+implement both interfaces, a constructor that throws, an extension, or a file it throws on. The
+failure may then be the version difference the run can't see. A failure the assembly's metadata shows, as an abstract
 type, is reported whatever the version. The project takes another version of Forma's
 localization core, whose backend the run doesn't load.
 
