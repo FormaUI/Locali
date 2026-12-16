@@ -224,13 +224,13 @@ unavailable format.*
 
 ### D14. Each file read through the formats of the build that reads it
 
-*Accepted. December 16, 2026. Decided by the maintainer, who approved, with the refinements below, the design Locali's
-session proposed on December 15, and overturned its proposal to leave a format selection out. Supersedes the project's
-backend of [D12](#d12-one-reader-of-the-format-at-a-forma-release-locali-names). Its formats for each extension
-superseded on December 16, 2026 by [D15](#d15-one-format-for-each-application). Amended the same day by Locali's
-session, filling two cases the design left open: a loaded backend that throws reading or inspecting a file is LOC0033
-at that file, and a library applications of the run reference is read in their readings alone, under the rule that a
-rule fires only where the failure is certain.*
+*Implemented. December 16, 2026. Decided by the maintainer, who approved, with the refinements below, the design
+Locali's session proposed on December 15, and overturned its proposal to leave a format selection out. Supersedes the
+project's backend of [D12](#d12-one-reader-of-the-format-at-a-forma-release-locali-names). Its formats for each
+extension superseded on December 16, 2026 by [D15](#d15-one-format-for-each-application). Amended the same day by
+Locali's session, filling two cases the design left open: a loaded backend that throws reading or inspecting a file is
+LOC0033 at that file, and a library applications of the run reference is read in their readings alone, under the rule
+that a rule fires only where the failure is certain.*
 
 - **Decided:** a run reads each locale file through the format its runtime reads it with, found from what each
   project's build resolves, without running code to find it.
@@ -326,8 +326,8 @@ rule fires only where the failure is certain.*
 
 ### D15. One format for each application
 
-*Accepted. December 16, 2026. Decided by the maintainer, who chose, of the two ways Locali's session proposed, to match
-the runtime. Supersedes the formats for each extension of
+*Implemented. December 16, 2026. Decided by the maintainer, who chose, of the two ways Locali's session proposed, to
+match the runtime. Supersedes the formats for each extension of
 [D14](#d14-each-file-read-through-the-formats-of-the-build-that-reads-it).*
 
 - **Decided:** a project reads its locale files through one format, the one its application's runtime registers, as

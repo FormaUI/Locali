@@ -16,10 +16,11 @@
         <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
     </ItemGroup>
 
-    <!-- The scratch folder and the locale file text are the engine tests' own, compiled here too rather than copied. -->
+    <!-- The scratch folder, the locale file text and the test backend's source are the engine tests' own, compiled here too rather than copied. -->
     <ItemGroup>
         <Compile Include="..\Forma.Locali.Engine.Tests\Support\TempDirectory.cs" Link="Support\TempDirectory.cs" />
         <Compile Include="..\Forma.Locali.Engine.Tests\Support\Documents\LocalizationFileFakeData.cs" Link="Support\Documents\LocalizationFileFakeData.cs" />
+        <Compile Include="..\Forma.Locali.Engine.Tests\Support\Formats\LocaleBackendTestFactory.LineBackend.cs" Link="Support\Formats\LocaleBackendTestFactory.LineBackend.cs" />
     </ItemGroup>
 
     <ItemGroup>

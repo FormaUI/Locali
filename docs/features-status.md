@@ -15,7 +15,7 @@ each CI run.
 | Feature | Stated in | State | Work that remains |
 | --- | --- | --- | --- |
 | Configuration rules, LOC0020 to LOC0099 | [Linting rules](linting-rules.md#linting-configuration-loc0020loc0099) | Implemented | None |
-| Locale file rules, LOC0100 to LOC0199 | [Linting rules](linting-rules.md#locale-files-loc0100loc0199) | Implemented for Forma's JSON | Each project's formats, as [below](#each-projects-formats) |
+| Locale file rules, LOC0100 to LOC0199 | [Linting rules](linting-rules.md#locale-files-loc0100loc0199) | Implemented for each format a project resolves | A backend's files shipping through Forma's build, as [below](#each-projects-formats) |
 | Callsite rules, LOC0200 to LOC0299 | [Linting rules](linting-rules.md#callsites-loc0200loc0299) | Implemented for C#, Visual Basic and Razor | F#, as [below](#f-projects) |
 | Following a lookup to the type it reads | [How Callsites Are Found](../README.md#how-callsites-are-found) | Implemented | None |
 | Hints, in `.locali.json` and a library's `.locali-hints.json` | [How Callsites Are Found](../README.md#how-callsites-are-found) | Implemented | None |
@@ -40,21 +40,15 @@ release is held to the Forma release it records, and a run lists each project's 
 notice rather than an error, and a finding that rests on what Locali's runtime doesn't define, in a project on another
 version, is inconclusive.
 
-[D14](decisions.md#d14-each-file-read-through-the-formats-of-the-build-that-reads-it) decided that a run reads each
-file through the formats of the build that reads it, and [D15](decisions.md#d15-one-format-for-each-application)
-that a project reads through one format. Their steps, in order:
+Each file is read through the formats of the build that reads it, as
+[D14](decisions.md#d14-each-file-read-through-the-formats-of-the-build-that-reads-it) decided: each application reads
+its libraries and packs through its own format, and a file a format leaves unread is listed, with what it leaves
+inconclusive. A test backend is proved end to end, its application embedding its own files under the names the runtime
+reads, since Forma's build embeds only JSON.
 
-1. **Choosing each project's format,** done: discovery from metadata, Forma's JSON told by its identity, the
-   `formats` selection, LOC0032 and LOC0034, one format for each project. Each application's reading of its libraries
-   and packs moved to step 3, since it reads them through a format only loading provides.
-2. **Loading a backend the tool doesn't carry,** done: its load context, its compatibility, LOC0031 and LOC0033,
-   finding the files of each format's extension, and reading a project's files through the format it loads.
-3. **Each application's reading of its libraries and packs,** done: through the application's one format, each finding
-   that holds in only some readings naming the applications it holds in.
-4. **What an unread format leaves,** done: inconclusive findings, `unavailableFormat`, the unavailable-format notice,
-   and the formats and unread files the summary counts and the JSON report lists.
-5. **A test backend, end to end.** Its application embeds its own files until Forma answers
-   [L2](requests.md#l2-a-backends-locale-files-reach-the-application-through-the-build).
+What remains is Forma's: [L2](requests.md#l2-a-backends-locale-files-reach-the-application-through-the-build) asks it
+to define how a backend's files reach an application through the build. Once a Forma release defines it, the test
+backend ships its files through it rather than embedding them itself.
 
 ### F# projects
 

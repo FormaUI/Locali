@@ -3,7 +3,9 @@ namespace Forma.Locali.Tests.Projects;
 using System.Runtime.InteropServices;
 
 using Forma.Framework.Localization;
+using Forma.Framework.Localization.Files;
 using Forma.Locali.Tests.Support.Cli;
+using Forma.Locali.Tests.Support.Formats;
 
 public sealed class MSBuildProjectLoaderTests
 {
@@ -935,6 +937,79 @@ public sealed class MSBuildProjectLoaderTests
         Assert.Contains("is not a name=value line", output, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Should_read_the_entry_an_application_reads_through_its_backend_and_report_it_missing_until_it_is_restored()
+    {
+        // Arrange — the application embeds its own line file under the name the runtime reads, and prints what the runtime reads from it.
+        using var directory = new TempDirectory();
+        var token = TestContext.Current.CancellationToken;
+        var core = typeof(IStringLocale).Assembly.Location;
+        var coreDirectory = Path.GetDirectoryName(core)!;
+        var backendProject = directory.Write(Path.Combine("Backend", "Contoso.Backend.csproj"), $"""
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net11.0</TargetFramework>
+              </PropertyGroup>
+              <ItemGroup>
+                <Reference Include="Forma.Framework.Localization" HintPath="{core}" />
+              </ItemGroup>
+            </Project>
+            """);
+        directory.Write(Path.Combine("Backend", "LineFormat.cs"), LocaleBackendTestFactory.LineBackend());
+        var built = await DotnetRunner.RunAsync(directory.Root, token, "build", backendProject);
+        Assert.True(built.ExitCode == 0, built.Output);
+        var application = directory.Write(Path.Combine("App", "Contoso.App.csproj"), $"""
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <OutputType>Exe</OutputType>
+                <TargetFramework>net11.0</TargetFramework>
+              </PropertyGroup>
+              <ItemGroup>
+                <Reference Include="Forma.Framework.Localization" HintPath="{core}" />
+                <Reference Include="Forma.Framework.Culture" HintPath="{Path.Combine(coreDirectory, "Forma.Framework.Culture.dll")}" />
+                <Reference Include="Forma.Framework.Events" HintPath="{Path.Combine(coreDirectory, "Forma.Framework.Events.dll")}" />
+                <Reference Include="Contoso.Backend" HintPath="{Path.Combine(directory.Root, "Backend", "bin", "Debug", "net11.0", "Contoso.Backend.dll")}" />
+                <EmbeddedResource Include=".locales\Widget.he.loc" LogicalName="Contoso.App/.locales/Widget.he.loc" />
+              </ItemGroup>
+            </Project>
+            """);
+        directory.Write(Path.Combine("App", "Widget.cs"), """
+            using Forma.Framework.Localization;
+
+            namespace Contoso.App;
+
+            public sealed class Widget(IStringLocale<Widget> locale)
+            {
+                public string Title => locale["Tomorrow"];
+            }
+            """);
+        directory.Write(Path.Combine("App", "Program.cs"), """
+            using Forma.Framework.Localization.Files;
+
+            var source = new EmbeddedLocaleSource(typeof(Contoso.App.Widget).Assembly, new Contoso.Backend.LineFormat());
+            foreach (var entry in source.Read("Contoso.App", "Contoso.App.Widget", "he"))
+            {
+                System.Console.WriteLine($"{entry.Key} reads {entry.Value}");
+            }
+            """);
+        var answered = $"$localization=SchemaVersion: {LocalizationSchema.CurrentVersion}; Culture: he;\nToday=Hayom\nTomorrow=Machar";
+        var file = directory.Write(Path.Combine("App", ".locales", "Widget.he.loc"), answered);
+
+        // Act
+        var ran = await DotnetRunner.RunAsync(directory.Root, token, "run", "--project", application);
+        var (_, read) = await LocaliToolRunner.RunAsync(token, "--path", application, "--severity", "warning");
+        await File.WriteAllTextAsync(file, answered.Replace("\nTomorrow=Machar", string.Empty, StringComparison.Ordinal), token);
+        var (_, removed) = await LocaliToolRunner.RunAsync(token, "--path", application, "--severity", "warning");
+        await File.WriteAllTextAsync(file, answered, token);
+        var (_, restored) = await LocaliToolRunner.RunAsync(token, "--path", application, "--severity", "warning");
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.True(ran.ExitCode == 0 && ran.Output.Contains("Tomorrow reads Machar", StringComparison.Ordinal), ran.Output),
+            () => Assert.DoesNotContain(LintingCodes.MissingLocalization.Id, read, StringComparison.Ordinal),
+            () => Assert.Contains($"{LintingCodes.MissingLocalization.Id}: 'Tomorrow' has no entry in", removed, StringComparison.Ordinal),
+            () => Assert.DoesNotContain(LintingCodes.MissingLocalization.Id, restored, StringComparison.Ordinal));
+    }
     // A backend reading files of name=value lines, whose constructor runs the statements given.
     private static string LineBackendSource(string constructor) => $$"""
         using System.IO;
