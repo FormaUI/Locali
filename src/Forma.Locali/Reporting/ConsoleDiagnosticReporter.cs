@@ -29,7 +29,15 @@ public sealed class ConsoleDiagnosticReporter(TextWriter writer, bool verbose = 
         var uncheckedLookups = result.Coverage.UncheckedLookups;
         var versions = result.RuntimeCompatibility.Where(compatibility => compatibility.Analysis == RuntimeAnalysis.Partial).GroupBy(compatibility => compatibility.Version).ToArray();
         RuntimeCompatibility[] unverified = [.. result.RuntimeCompatibility.Where(compatibility => compatibility is { Status: RuntimeCompatibilityStatus.Unverified, Analysis: RuntimeAnalysis.Full })];
-        var inconclusive = result.InconclusiveFindings;
+        InconclusiveFinding[] inconclusive =
+        [
+            .. result.Inconclusive
+                .DistinctBy(finding => (finding.Reason, finding.Diagnostic))
+                .OrderBy(finding => finding.Reason)
+                .ThenBy(finding => finding.Diagnostic.Path, StringComparer.Ordinal)
+                .ThenBy(finding => finding.Diagnostic.Line)
+                .ThenBy(finding => finding.Diagnostic.Column),
+        ];
         FormatReport[] notices = [.. result.Formats.Where(report => report.IsNotice).DistinctBy(report => report.Project, StringComparer.OrdinalIgnoreCase)];
         UnreadFile[] unreadFiles = [.. result.Formats.SelectMany(report => report.UnreadFiles).DistinctBy(file => file.Path, StringComparer.OrdinalIgnoreCase).OrderBy(file => file.Path, StringComparer.Ordinal)];
 
@@ -61,7 +69,7 @@ public sealed class ConsoleDiagnosticReporter(TextWriter writer, bool verbose = 
                 await WriteAsync($"{project.Project}: compiles against a build of Forma's localization runtime Locali cannot hold to the {LocalizationRuntime.Version} it targets.", cancellationToken).ConfigureAwait(false);
             }
 
-            foreach (var finding in inconclusive)
+            foreach (var (_, finding) in inconclusive)
             {
                 await WriteAsync($"{finding.Path}({finding.Line},{finding.Column}): inconclusive {finding.Code.Id}: {finding.Message}", cancellationToken).ConfigureAwait(false);
             }

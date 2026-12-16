@@ -200,6 +200,26 @@ public sealed class ConsoleDiagnosticReporterTests
     }
 
     [Fact]
+    public async Task Should_list_each_inconclusive_finding_under_the_reason_the_summary_counts_it_by_when_verbose()
+    {
+        // Arrange — the finding an unread file leaves inconclusive sorts first by path, and its count comes second.
+        await using var writer = new StringWriter();
+        var reporter = new ConsoleDiagnosticReporter(writer, verbose: true);
+        var undefined = new LintingDiagnostic("he.json", 3, 3, LintingSeverity.Error, LintingCodes.ReservedShapedKey, "Unknown.") { IsUnrecognized = true };
+        var missing = new LintingDiagnostic("Page.cs", 9, 31, LintingSeverity.Warning, LintingCodes.MissingLocalization, "Missing.") { RestsOnUnreadFiles = true };
+        var result = new LintingResult([], 1, [], 0)
+        {
+            Inconclusive = [new("Beta.csproj", missing) { Reason = InconclusiveReason.UnreadFiles }, new("Alpha.csproj", undefined)],
+        };
+
+        // Act
+        await reporter.ReportAsync(result, TestContext.Current.CancellationToken);
+
+        // Assert
+        var lines = writer.ToString().TrimEnd().Split(Environment.NewLine);
+        Assert.Equal(["he.json(3,3): inconclusive LOC0115: Unknown.", "Page.cs(9,31): inconclusive LOC0207: Missing."], lines[..2]);
+    }
+    [Fact]
     public async Task Should_count_each_project_whose_format_no_diagnostic_reports_and_each_file_left_unread_once_after_the_summary()
     {
         // Arrange — two applications read the one library, whose file goes unread in both readings.
