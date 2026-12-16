@@ -230,7 +230,8 @@ project's backend of [D12](#d12-one-reader-of-the-format-at-a-forma-release-loca
 extension superseded on December 16, 2026 by [D15](#d15-one-format-for-each-application). Amended the same day by
 Locali's session, filling two cases the design left open: a loaded backend that throws reading or inspecting a file is
 LOC0033 at that file, and a library applications of the run reference is read in their readings alone, under the rule
-that a rule fires only where the failure is certain.*
+that a rule fires only where the failure is certain. Its discovery superseded on December 16, 2026 by
+[D18](#d18-every-format-a-projects-build-gives-each-file-through-its-own).*
 
 - **Decided:** a run reads each locale file through the format its runtime reads it with, found from what each
   project's build resolves, without running code to find it.
@@ -326,8 +327,9 @@ that a rule fires only where the failure is certain.*
 
 ### D15. One format for each application
 
-*Implemented. December 16, 2026. Decided by the maintainer, who chose, of the two ways Locali's session proposed, to
-match the runtime. Supersedes the formats for each extension of
+*Superseded on December 16, 2026 by [D18](#d18-every-format-a-projects-build-gives-each-file-through-its-own), once
+Forma's runtime read every format an application's build records. Decided by the maintainer the same day, who chose,
+of the two ways Locali's session proposed, to match the runtime. Supersedes the formats for each extension of
 [D14](#d14-each-file-read-through-the-formats-of-the-build-that-reads-it).*
 
 - **Decided:** a project reads its locale files through one format, the one its application's runtime registers, as
@@ -361,9 +363,10 @@ match the runtime. Supersedes the formats for each extension of
 
 ### D17. A project the run can't see whole is read through its choice
 
-*Implemented. December 16, 2026. Proposed by Locali's session, under the rule that a rule fires only where the failure
-is certain, once a review of [D15](#d15-one-format-for-each-application)'s first step found the case D15 leaves open,
-and confirmed by Eyal Alon the same day.*
+*Superseded on December 16, 2026 by [D18](#d18-every-format-a-projects-build-gives-each-file-through-its-own), which
+asks each project's build for its formats. Proposed by Locali's session the same day, under the rule that a rule fires
+only where the failure is certain, once a review of [D15](#d15-one-format-for-each-application)'s first step found the
+case D15 leaves open, and confirmed by Eyal Alon.*
 
 - **Decided:** the run can't see every format a project resolves where the project was loaded without its restore
   output, where it would not load, as with every project in a language Locali doesn't read, or where it references an
@@ -383,6 +386,52 @@ and confirmed by Eyal Alon the same day.*
     never reads wherever that application registers another format.
   - Reading the formats an F# project's references declare in this change. That is part of reading F#, as the
     [features status](features-status.md#f-projects) records.
+
+### D18. Every format a project's build gives, each file through its own
+
+*Accepted. December 16, 2026. Decided by the maintainer, who approved the design Locali's session proposed once
+Forma's answer to [L3](requests.md#l3-a-lookup-reads-a-backends-locale-files) read every format an application's
+build records, with the two additions the session asked about: F# projects' builds asked too, and a rule for a JSON
+file no format reads. Supersedes the discovery of
+[D14](#d14-each-file-read-through-the-formats-of-the-build-that-reads-it),
+[D15](#d15-one-format-for-each-application) and
+[D17](#d17-a-project-the-run-cant-see-whole-is-read-through-its-choice).*
+
+- **Decided:** a run reads each project's locale files through every format the project's build gives, each file
+  through the format whose extension its name ends with, as Forma's runtime does.
+  - **A project's formats.** The run asks each project's build for them through Forma's `GetLocaleFileFormats`
+    target, in the build it runs to load the project: each format's extension and implementation type. The core's
+    `LocaleFileFormat` attribute, read from metadata, says which assembly the project references holds each
+    implementation, and adds no format. A project in a language Locali doesn't read, F# among them, is asked too, so
+    its locale files are read while its callsites go unread.
+  - **Every format alike.** A file is read through the format whose extension its name ends with, and a file ending
+    with none is no locale file to the project, as to its runtime. No format takes precedence over another. An
+    application's runtime reads every library and locale pack it references through the application's formats, and
+    D14's application readings compare them with each library's own.
+  - **An earlier runtime.** A project on Forma's runtime `1.0.0-preview.31` or earlier reads its `.json` files through
+    the tool's built-in format, since its runtime reads JSON alone. A project on a later runtime whose build gives no
+    format has no locale file, since its runtime reads none. A file no project owns is read through the built-in
+    format, as D14 sets out.
+  - **A project the run can't ask.** Where a project's build can't say its formats, the run reads none of its files
+    and takes none of them for a locale file, discloses them as unread, and holds a finding resting on them
+    inconclusive. That is a project loaded without its restore output, which is LOC0216 alone; one that didn't load;
+    and one without `GetLocaleFileFormats` whose runtime's version can't be read.
+  - **What retires.** The `formats` entry of `.locali.json`, LOC0032 and LOC0034 retire, and a configuration naming
+    one is an obsolete notice, as [D13](#d13-only-a-diagnostic-fails-a-run) sets out. Two formats claiming the same
+    files fail the project's build.
+  - **A JSON file no format reads.** A `.json` file carrying `$localization`, which the project's build would embed
+    were JSON one of its formats, in a project on a later runtime than `1.0.0-preview.31` whose build gives no JSON
+    format, is LOC0127, a warning: the build embeds no file of a format the project lacks, so no runtime reads it. A
+    file the project copies beside the application is left alone, since a host reading JSON reads it there.
+- **Why:** Forma's runtime reads every format an application's build records, each file through the format its
+  extension names, and Forma's design names `GetLocaleFileFormats` the one place to read a project's formats, never
+  what its references happen to hold. Reading them from the build reads what the runtime reads, with no
+  configuration, in any language MSBuild builds. A project taking the runtime that names no format, without
+  referencing JSON's package, has its JSON files left out by its build, which a rule naming the cause reports where
+  the findings at its lookups would point elsewhere.
+- **Turned down:** keeping the `formats` entry as an override, which nothing in the runtime matches; leaving an F#
+  project's locale files unread until Locali reads F#; leaving a JSON file no format reads to the findings at its
+  lookups.
 
 ## Open
 

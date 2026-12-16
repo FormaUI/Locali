@@ -47,20 +47,23 @@ inconclusive. A test backend is proved end to end, its application embedding its
 reads, since Forma's build embeds only JSON, and reading them through the core's `EmbeddedLocaleSource`, since Forma's
 localizer reads only JSON.
 
-What remains is Forma's, planned for its `1.0.0-preview.32`:
-[L2](requests.md#l2-a-backends-locale-files-reach-the-application-through-the-build) asks it to define how a backend's
-files reach an application through the build, and [L3](requests.md#l3-a-lookup-reads-a-backends-locale-files) how an
-application's lookups read through a backend's format. Once that release is out, the test backend's application
-ships its files through Forma's build and answers a lookup through `IStringLocale<T>`.
+Forma's `dev` answers [L2](requests.md#l2-a-backends-locale-files-reach-the-application-through-the-build) and
+[L3](requests.md#l3-a-lookup-reads-a-backends-locale-files), for its `1.0.0-preview.32`: an application's build
+records every format reaching it, and its runtime reads each file through the format its extension names. So a run
+reads each project through every format its build gives, as
+[D18](decisions.md#d18-every-format-a-projects-build-gives-each-file-through-its-own) decided, which Locali is
+building. Until it lands, an application reading two formats is LOC0032. Once Forma's release is out, the test
+backend's application ships its files through Forma's build and answers a lookup through `IStringLocale<T>`.
 
 ### F# projects
 
 Locali reads every language the runtime serves, as [D4](decisions.md#d4-locali-reads-every-language-the-runtime-serves)
 decided, and doesn't read F# yet. A project in F# stands in a run as one that didn't load, so its callsites go unread.
 Its locale files go unread too unless its `formats` entry chooses a format the run sees, as
-[D17](decisions.md#d17-a-project-the-run-cant-see-whole-is-read-through-its-choice) decides.
+[D17](decisions.md#d17-a-project-the-run-cant-see-whole-is-read-through-its-choice) decides, until
+[D18](decisions.md#d18-every-format-a-projects-build-gives-each-file-through-its-own) asks its build for its formats.
 
-**Proposal:** load F# projects as the others are, so the run sees the formats their references declare, and find F#
+**Proposal:** load F# projects as the others are, and find F#
 callsites through `FSharp.Compiler.Service` from the SDK's FSharp folder, as C# and Visual Basic run on the SDK's
 Roslyn, once the maintainer orders it on the roadmap.
 
