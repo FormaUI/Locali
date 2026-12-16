@@ -14,7 +14,7 @@ using Forma.Locali.Formats;
 /// <param name="Status">Whether the run reads the files.</param>
 /// <param name="Problem">Why the run reads none of the files, in a clause, or null where it reads them through the format.</param>
 /// <param name="ReadFiles">Each of the project's locale files the run read, by full path.</param>
-/// <param name="UnreadFiles">Each of the project's locale files, or each that may be one, that the run left unread, with why.</param>
+/// <param name="UnreadFiles">Each of the project's locale files, or each that may be one, that the run left unread, and each file a locale pack the reading doesn't reach holds for the project, with why.</param>
 public sealed record FormatReport(
     string Project,
     IReadOnlyList<string> Applications,

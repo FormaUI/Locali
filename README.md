@@ -315,8 +315,9 @@ reads it through, and a reading carries:
   the run from reading the files where it doesn't read them;
 - `notice`: whether the run leaves the files unread with no diagnostic saying so;
 - `readFiles`: each locale file the run read;
-- `unreadFiles`: each locale file, or each that may be one, that the run left unread, with its
-  `path` and the `reason` it went unread.
+- `unreadFiles`: each locale file, or each that may be one, that the run left unread, and each
+  file a locale pack the reading doesn't reach holds for the project, with its `path` and the
+  `reason` it went unread.
 
 The project's `inconclusive` lists, in the shape of a diagnostic, each finding the run held
 inconclusive in it because a locale file the run left unread may supply what the finding finds

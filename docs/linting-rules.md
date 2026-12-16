@@ -121,7 +121,7 @@ another version of the core whose format the tool doesn't carry, is a **notice**
 fails a run. The summary counts those projects, and counts each locale file the run left unread,
 whatever left it so. `--verbose` lists each such project and file with why, and the JSON
 report's `formats` lists, for each project the run checks, each format it was read through, how
-the format was chosen, and the files the run read and left unread through it.
+the format was chosen, and the files the run read and left unread for it.
 
 ## Linting configuration (LOC0020–LOC0099)
 

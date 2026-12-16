@@ -899,6 +899,21 @@ public sealed class LintingServiceTests
     }
 
     [Fact]
+    public async Task Should_leave_a_format_the_run_can_not_use_without_a_notice_where_it_leaves_no_file_unread()
+    {
+        // Arrange — the project takes another version of the core and has no locale file to leave unread.
+        using var directory = new TempDirectory();
+        var project = directory.Write("Contoso.App.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var loaded = LineProject(project, CompilationTestFactory.ReferencedFiles("Contoso.App", WritePage(directory))) with { LocalizationRuntime = new LocalizationRuntimeReference(LocalizationRuntimeSource.Package, "0.0.1") };
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, new StubProjectLoader(loaded)).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        var report = Assert.Single(result.Formats);
+        Assert.Equal((ProjectFormatStatus.Unavailable, false), (report.Status, report.IsNotice));
+    }
+    [Fact]
     public async Task Should_report_a_library_read_through_an_applications_format_under_the_application()
     {
         // Arrange
@@ -1200,6 +1215,25 @@ public sealed class LintingServiceTests
             () => Assert.Contains(result.Inconclusive, finding => finding.Diagnostic.Code == LintingCodes.MissingLocalization && finding.Reason == InconclusiveReason.UnreadFiles));
     }
 
+    [Fact]
+    public async Task Should_list_a_file_of_a_pack_the_application_does_not_reference_unread_under_the_project_it_names()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var (_, packProject) = LinePack(directory);
+        directory.Write(Path.Combine(".locales", "Page.he.loc"), LineFile("he", "Today=Hayom"));
+        var project = directory.Write("Contoso.App.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var loader = new StubProjectLoader(packProject, LineProject(project, Application("Contoso.App", CompilationTestFactory.Referenced(), WritePage(directory))));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        var unread = Assert.Single(Assert.Single(result.Formats, report => report.Project == project).UnreadFiles);
+        Assert.Multiple(
+            () => Assert.Equal(Path.Combine(directory.Root, "Packs", "Contoso.App", "Page.he.loc"), unread.Path),
+            () => Assert.Contains("doesn't reference its pack, 'Contoso.App.Locales.Hebrew.csproj'", unread.Reason, StringComparison.Ordinal));
+    }
     [Fact]
     public async Task Should_report_a_key_no_file_of_a_pack_the_application_does_not_reference_could_answer()
     {

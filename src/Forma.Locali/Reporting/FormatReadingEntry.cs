@@ -17,7 +17,7 @@ using Forma.Locali.Diagnostics;
 /// <param name="Problem">Why the run reads none of the files, or null where it reads them.</param>
 /// <param name="Notice">Whether the run leaves the files unread with no diagnostic saying so.</param>
 /// <param name="ReadFiles">Each of the project's locale files the run read.</param>
-/// <param name="UnreadFiles">Each of the project's locale files, or each that may be one, that the run left unread, with why.</param>
+/// <param name="UnreadFiles">Each of the project's locale files, or each that may be one, that the run left unread, and each file a locale pack the reading doesn't reach holds for the project, with why.</param>
 public sealed record FormatReadingEntry(
     IReadOnlyList<string> Applications,
     IReadOnlyList<string>? Extensions,
