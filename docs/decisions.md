@@ -110,7 +110,8 @@ why the earlier one no longer holds. A change that would reverse a settled decis
 
 ### D9. The published contact is `eyal@formaui.net`
 
-*Implemented*
+*Implemented. Its copyright line and notice file superseded on December 16, 2026 by
+[D16](#d16-the-licenses-name-legalalonsoftnet).*
 
 - **Decided:** a copyright line, the notice file, the package's metadata and any other published contact name
   `Eyal Alon <eyal@formaui.net>`.
@@ -339,6 +340,16 @@ the runtime. Supersedes the formats for each extension of
   format would read files the application never reads, and report them.
 - **Turned down:** one format for each extension, as D14 had it; asking Forma for a factory that reads each extension
   through its own format, which changes the runtime to fit the linter.
+
+### D16. The licenses name `legal@alonsoft.net`
+
+*Implemented. December 16, 2026. Decided by the maintainer. Supersedes the copyright line and the notice file of
+[D9](#d9-the-published-contact-is-eyalformauinet).*
+
+- **Decided:** a copyright line and the notice file name `Eyal Alon <legal@alonsoft.net>`. The package's metadata and
+  any other published contact keep D9's `eyal@formaui.net`.
+- **Why:** the maintainer asked for the licenses to name it.
+- **Turned down:** `eyal@formaui.net`, D9's address, in the licenses.
 
 ## Open
 
