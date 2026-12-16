@@ -997,18 +997,18 @@ public sealed class MSBuildProjectLoaderTests
 
         // Act
         var ran = await DotnetRunner.RunAsync(directory.Root, token, "run", "--project", application);
-        var (_, read) = await LocaliToolRunner.RunAsync(token, "--path", application, "--severity", "warning");
+        var (readExitCode, read) = await LocaliToolRunner.RunAsync(token, "--path", application, "--severity", "warning");
         await File.WriteAllTextAsync(file, answered.Replace("\nTomorrow=Machar", string.Empty, StringComparison.Ordinal), token);
-        var (_, removed) = await LocaliToolRunner.RunAsync(token, "--path", application, "--severity", "warning");
+        var (removedExitCode, removed) = await LocaliToolRunner.RunAsync(token, "--path", application, "--severity", "warning");
         await File.WriteAllTextAsync(file, answered, token);
-        var (_, restored) = await LocaliToolRunner.RunAsync(token, "--path", application, "--severity", "warning");
+        var (restoredExitCode, restored) = await LocaliToolRunner.RunAsync(token, "--path", application, "--severity", "warning");
 
         // Assert
         Assert.Multiple(
             () => Assert.True(ran.ExitCode == 0 && ran.Output.Contains("Tomorrow reads Machar", StringComparison.Ordinal), ran.Output),
-            () => Assert.DoesNotContain(LintingCodes.MissingLocalization.Id, read, StringComparison.Ordinal),
-            () => Assert.Contains($"{LintingCodes.MissingLocalization.Id}: 'Tomorrow' has no entry in", removed, StringComparison.Ordinal),
-            () => Assert.DoesNotContain(LintingCodes.MissingLocalization.Id, restored, StringComparison.Ordinal));
+            () => Assert.True(readExitCode == 0 && read.Contains("no diagnostics", StringComparison.Ordinal), read),
+            () => Assert.True(removedExitCode == 1 && removed.Contains($"{LintingCodes.MissingLocalization.Id}: 'Tomorrow' has no entry in", StringComparison.Ordinal), removed),
+            () => Assert.True(restoredExitCode == 0 && restored.Contains("no diagnostics", StringComparison.Ordinal), restored));
     }
     // A backend reading files of name=value lines, whose constructor runs the statements given.
     private static string LineBackendSource(string constructor) => $$"""
