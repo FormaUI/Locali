@@ -559,6 +559,82 @@ public sealed class MSBuildProjectLoaderTests
     }
 
     [Fact]
+    public async Task Should_read_the_locale_files_of_an_F_sharp_project_through_the_formats_its_build_gives()
+    {
+        // Arrange — the run compiles no F#, so only a project whose build is asked for its formats, and whose references are read for
+        // the core's attribute declaring JSON, reads its file through it.
+        using var directory = new TempDirectory();
+        var token = TestContext.Current.CancellationToken;
+        WriteJsonFormat(directory);
+        directory.Write("Library.fs", """
+            namespace Scratch
+
+            type Widget() = class end
+            """);
+        directory.Write(Path.Combine(".locales", LocalizationFileFakeData.HebrewName), LocalizationFileFakeData.Unreadable);
+        var project = directory.Write("Scratch.fsproj", $"""
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net10.0</TargetFramework>
+                <DisableImplicitFSharpCoreReference>true</DisableImplicitFSharpCoreReference>
+              </PropertyGroup>
+              <ItemGroup>
+                <Compile Include="Library.fs" />
+                <Reference Include="Forma.Framework.Localization" HintPath="{typeof(IStringLocale).Assembly.Location}" />
+              </ItemGroup>
+            </Project>
+            """);
+
+        // Act
+        var (exitCode, output) = await LocaliToolRunner.RunAsync(token, "--path", project, "--severity", "warning");
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal(1, exitCode),
+            () => Assert.Contains(LintingCodes.InvalidJson.Id, output, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Should_leave_the_files_of_an_F_sharp_project_whose_build_fails_before_its_compiler_unread()
+    {
+        // Arrange — the project compiles against no runtime, so a build reaching its compiler would read its file through Forma's JSON.
+        using var directory = new TempDirectory();
+        var token = TestContext.Current.CancellationToken;
+        directory.Write("Directory.Build.targets", """
+            <Project>
+              <Target Name="FailBeforeCompiling" BeforeTargets="CoreCompile">
+                <Error Text="The build fails before its compiler." />
+              </Target>
+            </Project>
+            """);
+        directory.Write("Library.fs", """
+            namespace Scratch
+
+            type Widget() = class end
+            """);
+        directory.Write(Path.Combine(".locales", LocalizationFileFakeData.HebrewName), LocalizationFileFakeData.Unreadable);
+        var project = directory.Write("Scratch.fsproj", """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net10.0</TargetFramework>
+                <DisableImplicitFSharpCoreReference>true</DisableImplicitFSharpCoreReference>
+              </PropertyGroup>
+              <ItemGroup>
+                <Compile Include="Library.fs" />
+              </ItemGroup>
+            </Project>
+            """);
+
+        // Act
+        var (exitCode, output) = await LocaliToolRunner.RunAsync(token, "--path", project, "--severity", "warning");
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal(0, exitCode),
+            () => Assert.DoesNotContain(LintingCodes.InvalidJson.Id, output, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Should_read_a_reference_the_compiler_is_handed_under_an_alias()
     {
         // Arrange — only a project reading the core under its alias finds the core's attribute declaring the JSON format its build

@@ -40,7 +40,7 @@ public sealed class LintingTargetResolver(ILintingConfiguration lintingConfigura
         return Path.GetExtension(path).ToUpperInvariant() switch
         {
             ".SLN" or ".SLNX" => FromSolution(path, extensions),
-            ".CSPROJ" or ".VBPROJ" => FromProject(path, extensions),
+            ".CSPROJ" or ".VBPROJ" or ".FSPROJ" => FromProject(path, extensions),
             _ => FromFiles([path], extensions),
         };
     }
@@ -53,7 +53,7 @@ public sealed class LintingTargetResolver(ILintingConfiguration lintingConfigura
 
         var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
 
-        return !Directory.Exists(full) && Path.GetExtension(full).ToUpperInvariant() is ".SLN" or ".SLNX" or ".CSPROJ" or ".VBPROJ"
+        return !Directory.Exists(full) && Path.GetExtension(full).ToUpperInvariant() is ".SLN" or ".SLNX" or ".CSPROJ" or ".VBPROJ" or ".FSPROJ"
             ? Path.GetDirectoryName(full)!
             : full;
     }

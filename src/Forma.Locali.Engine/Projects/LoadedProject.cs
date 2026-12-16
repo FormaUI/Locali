@@ -47,6 +47,9 @@ public sealed record LoadedProject(
     /// <summary>Whether the project's build has Forma's <c>GetLocaleFileFormats</c> target, whether or not it ran to the end.</summary>
     public bool HasLocaleFileFormatsTarget { get; init; }
 
+    /// <summary>A compilation of none of the project's code, holding its references under the name of the assembly its build writes, where the run builds the project without compiling its code, as for a project in a language whose code Locali doesn't read; null otherwise.</summary>
+    public Compilation? ReferenceCompilation { get; init; }
+
     /// <summary>Each file the project's build copies beside its output or its published output, by its full path, or null when its items were not read.</summary>
     public IReadOnlySet<string>? CopiedFiles { get; init; }
 

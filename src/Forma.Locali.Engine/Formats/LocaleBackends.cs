@@ -154,14 +154,15 @@ public sealed class LocaleBackends : ILocaleBackends
             return (null, false);
         }
 
-        if (project.Compilation?.AssemblyName == assemblyName)
+        var compilation = project.Compilation ?? project.ReferenceCompilation;
+        if (compilation?.AssemblyName == assemblyName)
         {
             return (project.TargetPath is { Length: > 0 } targetPath ? Path.GetFullPath(targetPath) : null, project.TargetPath is not { Length: > 0 });
         }
 
-        foreach (var reference in project.Compilation?.References ?? [])
+        foreach (var reference in compilation?.References ?? [])
         {
-            if (project.Compilation!.GetAssemblyOrModuleSymbol(reference) is IAssemblySymbol { Name: var name } && name.Equals(assemblyName, StringComparison.Ordinal))
+            if (compilation!.GetAssemblyOrModuleSymbol(reference) is IAssemblySymbol { Name: var name } && name.Equals(assemblyName, StringComparison.Ordinal))
             {
                 return reference is PortableExecutableReference { FilePath: { } path }
                     ? (project.RuntimeAssemblyPaths.GetValueOrDefault(Path.GetFullPath(path), Path.GetFullPath(path)), false)
@@ -177,7 +178,7 @@ public sealed class LocaleBackends : ILocaleBackends
     private static Dictionary<string, string> RuntimeAssetsOf(LoadedProject project)
     {
         Dictionary<string, string> assets = [with(StringComparer.OrdinalIgnoreCase)];
-        foreach (var reference in project.Compilation?.References.OfType<PortableExecutableReference>() ?? [])
+        foreach (var reference in (project.Compilation ?? project.ReferenceCompilation)?.References.OfType<PortableExecutableReference>() ?? [])
         {
             if (reference.FilePath is { } path)
             {

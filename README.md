@@ -134,15 +134,16 @@ Usage: locali --path <file-or-directory> [--report [<path>]] [--exclude <glob>]
                    summary. The run's outcome is the same.
 ```
 
-`--path` accepts a `.json` file, a `.cs`, `.vb` or `.razor` file, a `.csproj` or `.vbproj`, a
-`.sln`/`.slnx`, or a directory. A directory is searched for `.json`, `.cs`, `.vb` and `.razor`,
-skipping `bin` and `obj`, and for the extension of each format the run loads beside Forma's JSON.
-A project whose `.locales` folder holds a file of another extension is loaded too, so its format
-tells whether the file is one of its locale files. Source files are linted through the project
-that owns them, found by walking up to the nearest `.csproj` or `.vbproj`. A solution or a project is read as the
-projects the run loads, its own and, in a tree never built, the projects they reference: a file
-in its folder is read where the nearest project above it is one of them or one of them compiles
-or embeds it, so a sandbox beside them, or a project the solution does not list, goes unread.
+`--path` accepts a `.json` file, a `.cs`, `.vb` or `.razor` file, a `.csproj`, `.vbproj` or
+`.fsproj`, a `.sln`/`.slnx`, or a directory. A directory is searched for `.json`, `.cs`, `.vb` and
+`.razor`, skipping `bin` and `obj`, and for the extension of each format the run loads beside
+Forma's JSON. A project whose `.locales` folder holds a file of another extension is loaded too,
+so its format tells whether the file is one of its locale files. Each file is linted through the
+project that owns it, found by walking up to the nearest `.csproj`, `.vbproj` or `.fsproj`. A
+solution or a project is read as the projects the run loads, its own and, in a tree never built,
+the projects they reference: a file in its folder is read where the nearest project above it is
+one of them or one of them compiles or embeds it, so a sandbox beside them, or a project the
+solution does not list, goes unread.
 
 `--exclude` is what makes a test tree lintable: a fixture that is malformed on purpose reports
 what it exists to prove. A `.locali.json` file's `excludeFiles` entry does the same without a

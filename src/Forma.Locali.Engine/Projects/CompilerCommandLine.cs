@@ -27,6 +27,11 @@ internal static class CompilerCommandLine
         return [.. parsed.MetadataReferences.Select(reference => reference.Reference)];
     }
 
+    /// <summary>The reference to the assembly at a path, read from disk once for every project referencing it.</summary>
+    /// <param name="path">The assembly's full path.</param>
+    public static MetadataReference ReferenceTo(string path)
+        => References.GetOrAdd((path, MetadataReferenceProperties.Assembly), static key => MetadataReference.CreateFromFile(key.Path, key.Properties));
+
     /// <summary>The compilation the arguments describe, its generators' output included.</summary>
     /// <param name="arguments">The arguments the project's build would hand the compiler.</param>
     /// <param name="projectDirectory">The folder relative paths among the arguments start from.</param>

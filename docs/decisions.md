@@ -44,7 +44,7 @@ why the earlier one no longer holds. A change that would reverse a settled decis
 
 ### D4. Locali reads every language the runtime serves
 
-*Accepted: C#, Visual Basic and Razor are read; F# isn't yet*
+*Accepted: C#, Visual Basic and Razor are read, and an F# project's locale files; F# code isn't yet*
 
 - **Decided:** Locali reads C#, Visual Basic and F#. A change to how a project loads, how callsites are found or which
   files a run reads leaves room for another language. A text may say which languages Locali reads today, and never
@@ -389,7 +389,7 @@ case D15 leaves open, and confirmed by Eyal Alon.*
 
 ### D18. Every format a project's build gives, each file through its own
 
-*Accepted. December 16, 2026. Decided by the maintainer, who approved the design Locali's session proposed once
+*Implemented. December 16, 2026. Decided by the maintainer, who approved the design Locali's session proposed once
 Forma's answer to [L3](requests.md#l3-a-lookup-reads-a-backends-locale-files) read every format an application's
 build records, with the two additions the session asked about: F# projects' builds asked too, and a rule for a JSON
 file no format reads. Supersedes the discovery of
@@ -405,8 +405,8 @@ name.*
   - **A project's formats.** The run asks each project's build for them through Forma's `GetLocaleFileFormats`
     target, in the build it runs to load the project: each format's extension and implementation type. The core's
     `LocaleFileFormat` attribute, read from metadata, says which assembly the project references holds each
-    implementation, and adds no format. A project in a language Locali doesn't read, F# among them, is asked too, so
-    its locale files are read while its callsites go unread.
+    implementation, and adds no format. An F# project is asked too, so its locale files are read while its callsites
+    go unread.
   - **Every format alike.** A file is read through the format whose extension its name ends with, and a file ending
     with none is no locale file to the project, as to its runtime. No format takes precedence over another. An
     application's runtime reads every library and locale pack it references through the application's formats, and

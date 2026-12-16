@@ -28,11 +28,13 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
     // The target Forma's build answers with the formats reaching a project, each a LocaleFileFormat item.
     private const string LocaleFileFormatsTarget = "GetLocaleFileFormats";
 
-    // The build hands each language's compiler its arguments under an item named for that compiler.
+    // The build hands each language's compiler its arguments under an item named for that compiler. F# is built for its formats, its
+    // items and its references alone, since the run reads no F# code.
     private static readonly Dictionary<string, ProjectLanguage> Languages = new(StringComparer.OrdinalIgnoreCase)
     {
         [".csproj"] = new(LanguageNames.CSharp, "CscCommandLineArgs"),
         [".vbproj"] = new(LanguageNames.VisualBasic, "VbcCommandLineArgs"),
+        [".fsproj"] = new("F#", "FscCommandLineArgs", IsCompiled: false),
     };
 
     // .NET's own framework, which a backend's load context binds to the one Locali runs on.
@@ -173,14 +175,16 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
             ? GetResources(instance)
             : null;
 
-        var arguments = instance.GetItems(language.ArgumentsItem).Select(item => item.EvaluatedInclude).ToArray();
+        string[] arguments = language.IsCompiled ? [.. instance.GetItems(language.ArgumentsItem).Select(item => item.EvaluatedInclude)] : [];
         var rootNamespace = instance.GetPropertyValue("RootNamespace") is { Length: > 0 } declared ? declared : null;
         var isLocalePack = instance.GetPropertyValue("IsLocalePack").Equals("true", StringComparison.OrdinalIgnoreCase);
 
         var builtAssemblies = GetBuiltAssemblies(instance);
-        var missingAssemblies = CompilerCommandLine.ReferencedAssemblies(arguments, Path.GetDirectoryName(path)!, language.Name)
-            .Where(assembly => !File.Exists(assembly) && !builtAssemblies.ContainsKey(assembly))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var missingAssemblies = !language.IsCompiled
+            ? []
+            : CompilerCommandLine.ReferencedAssemblies(arguments, Path.GetDirectoryName(path)!, language.Name)
+                .Where(assembly => !File.Exists(assembly) && !builtAssemblies.ContainsKey(assembly))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         // A referenced project of a never-built tree is built first, so its compilation is under way before the one that reads it.
         var references = missingAssemblies.Count == 0 ? [] : GetProjectReferences(instance, language, run, cancellationToken);
@@ -201,6 +205,7 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
             IsRestored(instance))
         {
             LocalizationRuntime = GetLocalizationRuntime(instance),
+            ReferenceCompilation = language.IsCompiled ? null : GetReferenceCompilation(instance, language),
             LocaleFileFormats = GetLocaleFileFormats(result),
             HasLocaleFileFormatsTarget = hasLocaleFileFormatsTarget,
             DefaultItemExcludes = Patterns(instance, "DefaultItemExcludes"),
@@ -316,6 +321,7 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
                 LocaleFileFormats = project.LocaleFileFormats,
                 HasLocaleFileFormatsTarget = project.HasLocaleFileFormatsTarget,
                 CopiedFiles = project.Resources?.CopiedFiles,
+                ReferenceCompilation = project.ReferenceCompilation,
                 DefaultItemExcludes = project.DefaultItemExcludes,
                 DefaultExcludesInProjectFolder = project.DefaultExcludesInProjectFolder,
                 TargetPath = project.TargetPath,
@@ -424,6 +430,15 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
 
     private static bool IsCopied(string copy)
         => copy.Length > 0 && !copy.Equals("Never", StringComparison.OrdinalIgnoreCase);
+
+    // A project whose code the run doesn't compile stands as its references alone, once its build reaches its compiler, as a compiled
+    // project's must, and under the name of the assembly its build writes.
+    private static CSharpCompilation? GetReferenceCompilation(ProjectInstance instance, ProjectLanguage language)
+        => instance.GetItems(language.ArgumentsItem).Count == 0
+            ? null
+            : CSharpCompilation.Create(
+                instance.GetPropertyValue("AssemblyName") is { Length: > 0 } assemblyName ? assemblyName : null,
+                references: instance.GetItems("ReferencePath").Select(item => item.GetMetadataValue("FullPath")).Where(File.Exists).Select(CompilerCommandLine.ReferenceTo));
 
     // A property listing item patterns, each one apart.
     private static string[] Patterns(ProjectInstance instance, string property)
@@ -727,6 +742,9 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
         // Whether the project's build has the target giving its formats, whether or not it ran to the end.
         public bool HasLocaleFileFormatsTarget { get; init; }
 
+        // The project's references alone, under the name of the assembly its build writes, where the run compiles none of its code.
+        public Compilation? ReferenceCompilation { get; init; }
+
         // The patterns the SDK leaves out of every default item, and out of those found in the project's own folder.
         public IReadOnlyList<string>? DefaultItemExcludes { get; init; }
 
@@ -757,8 +775,9 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
         }
     }
 
-    // The language as Roslyn names it, and the build item its compiler's arguments come back under.
-    private sealed record ProjectLanguage(string Name, string ArgumentsItem);
+    // The language's name, as Roslyn spells those it compiles, the build item its compiler's arguments come back under, and whether the run
+    // compiles its code.
+    private sealed record ProjectLanguage(string Name, string ArgumentsItem, bool IsCompiled = true);
 
     private sealed record EmbeddedResources(IReadOnlyDictionary<string, string> Names, IReadOnlyDictionary<string, string> SatelliteCultures, IReadOnlySet<string> CopiedFiles);
 }

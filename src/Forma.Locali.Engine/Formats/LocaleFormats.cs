@@ -26,7 +26,7 @@ public sealed class LocaleFormats(ILocaleFormat builtIn) : ILocaleFormats
 
         if (project.LocaleFileFormats is { } items)
         {
-            var declarations = project.Compilation is { } compilation ? LocaleFormatDiscovery.Discover(compilation) : [];
+            var declarations = (project.Compilation ?? project.ReferenceCompilation) is { } compilation ? LocaleFormatDiscovery.Discover(compilation) : [];
 
             return new ProjectFormats([.. items.Select(item => Resolve(item, declarations, project))], IsKnown: true);
         }
@@ -36,7 +36,7 @@ public sealed class LocaleFormats(ILocaleFormat builtIn) : ILocaleFormats
             return Unknown("the project's build has Forma's GetLocaleFileFormats target, which didn't succeed, so it couldn't say its formats");
         }
 
-        if (project.Compilation is null)
+        if (project.Compilation is null && project.ReferenceCompilation is null)
         {
             return Unknown("the project didn't load, so its build couldn't say its formats");
         }
@@ -71,7 +71,7 @@ public sealed class LocaleFormats(ILocaleFormat builtIn) : ILocaleFormats
     private ProjectFormat Resolve(LocaleFileFormatItem item, IReadOnlyList<LocaleFormatDeclaration> declarations, LoadedProject project)
     {
         var assemblyName = declarations.FirstOrDefault(declaration => declaration.Identity.TypeName.Equals(item.ImplementationType, StringComparison.Ordinal))?.Identity.AssemblyName
-            ?? (item.IsOwn ? project.Compilation?.AssemblyName : null);
+            ?? (item.IsOwn ? (project.Compilation ?? project.ReferenceCompilation)?.AssemblyName : null);
         var identity = new LocaleFormatIdentity(item.ImplementationType, assemblyName);
 
         if (identity == _builtInIdentity)

@@ -45,20 +45,21 @@ localizer reads only JSON.
 
 Forma's `dev` answers [L2](requests.md#l2-a-backends-locale-files-reach-the-application-through-the-build) and
 [L3](requests.md#l3-a-lookup-reads-a-backends-locale-files), for its `1.0.0-preview.32`: an application's build
-records every format reaching it, and its runtime reads each file through the format its extension names. One step of
-D18 remains: asking an F# project's build for its formats. Once Forma's release is out, the test backend's application
-ships its files through Forma's build and answers a lookup through `IStringLocale<T>`.
+records every format reaching it, and its runtime reads each file through the format its extension names. Once Forma's
+release is out, the test backend's application ships its files through Forma's build and answers a lookup through
+`IStringLocale<T>`.
 
 ### F# projects
 
 Locali reads every language the runtime serves, as [D4](decisions.md#d4-locali-reads-every-language-the-runtime-serves)
-decided, and doesn't read F# yet. A project in F# stands in a run as one that didn't load, so its callsites go unread.
-Its locale files go unread too, since its build isn't asked for its formats until
-[D18](decisions.md#d18-every-format-a-projects-build-gives-each-file-through-its-own)'s last step lands.
+decided, and doesn't read F# code yet. A project in F# is built for its formats, its items and its references, so its
+locale files are read, as [D18](decisions.md#d18-every-format-a-projects-build-gives-each-file-through-its-own)
+decided, and an F# library is read in the reading of each application referencing it. Its callsites go unread, and an
+F# project is no application of the run, since placing an application's own files takes its code.
 
-**Proposal:** load F# projects as the others are, and find F#
-callsites through `FSharp.Compiler.Service` from the SDK's FSharp folder, as C# and Visual Basic run on the SDK's
-Roslyn, once the maintainer orders it on the roadmap.
+**Proposal:** compile F# code through `FSharp.Compiler.Service` from the SDK's FSharp folder, as C# and Visual Basic
+compile on the SDK's Roslyn, so the run finds F# callsites and reads an F# application's own files, once the maintainer
+orders it on the roadmap.
 
 ## Decisions open
 

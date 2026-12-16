@@ -29,6 +29,26 @@ public sealed class LocaleBackendsTests
     }
 
     [Fact]
+    public void Should_load_a_format_the_tool_does_not_carry_from_the_assembly_a_project_the_run_builds_without_compiling_references()
+    {
+        // Arrange — an F# project's build copies none of its references, so only its references name the backend's assembly.
+        using var directory = new TempDirectory();
+        var project = new LoadedProject(Path.Combine(directory.Root, "App", "App.fsproj"), null, false, false)
+        {
+            ReferenceCompilation = Project(directory, Backend(LocaleBackendTestFactory.LineBackend())).Compilation,
+            LocalizationRuntime = Targeted,
+        };
+
+        // Act
+        var format = Load(project);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal(ProjectFormatStatus.Available, format.Status),
+            () => Assert.Empty(format.Diagnostics));
+    }
+
+    [Fact]
     public void Should_read_a_file_through_a_loaded_format()
     {
         // Arrange
@@ -466,7 +486,7 @@ public sealed class LocaleBackendsTests
     // The project's build gives the formats its references declare, as Forma's targets record them.
     private static ProjectFormat Load(LoadedProject project, LocaleBackends? backends = null)
     {
-        var built = project with { LocaleFileFormats = [.. LocaleFormatDiscovery.Discover(project.Compilation!).Select(declaration => new LocaleFileFormatItem(declaration.Extension, declaration.Identity.TypeName, IsOwn: false))] };
+        var built = project with { LocaleFileFormats = [.. LocaleFormatDiscovery.Discover((project.Compilation ?? project.ReferenceCompilation)!).Select(declaration => new LocaleFileFormatItem(declaration.Extension, declaration.Identity.TypeName, IsOwn: false))] };
 
         return Assert.Single((backends ?? new LocaleBackends()).Load(built, new LocaleFormats(LocaleFormatTestFactory.Json).Resolve(built), _ => true).Formats);
     }

@@ -67,6 +67,11 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   runtime whose build gives no format has no locale file, and one whose build can't say its formats, as one loaded
   without its restore output, one whose `GetLocaleFileFormats` didn't succeed or one that would not load, has its files
   left unread. A file whose name ends with no extension of the project's formats is not one of its locale files.
+- An F# project's build is asked for its formats too, so its locale files are read through them, and through the
+  formats of each application referencing it, while its callsites go unread. An F# project is held to the runtime
+  Locali targets, and one loaded without its restore output is
+  [LOC0216](docs/linting-rules.md#loc0216--a-project-was-not-restored), as a C# or Visual Basic project is. `--path`
+  accepts a `.fsproj`.
 - [LOC0127](docs/linting-rules.md#loc0127--a-json-file-no-format-reads), a warning, reports a `.json` file carrying
   `$localization` in a project whose runtime reads only the formats its build records, as one later than
   `1.0.0-preview.31` does, and whose build gives no format for `.json` files, which the build embeds nowhere and no

@@ -147,6 +147,82 @@ public sealed class LocaleFormatsTests
     }
 
     [Fact]
+    public void Should_read_a_project_the_run_builds_without_compiling_through_the_formats_its_references_declare()
+    {
+        // Arrange — an F# project is built for its formats, and its references are read for the attribute declaring each.
+        var project = new LoadedProject(Path.Combine(Path.GetTempPath(), "App", "App.fsproj"), null, false, false)
+        {
+            ReferenceCompilation = LocaleBackendTestFactory.Using(YamlBackend()),
+            LocaleFileFormats = [new(".yaml", Yaml.TypeName, IsOwn: false)],
+        };
+
+        // Act
+        var formats = Resolve(project);
+
+        // Assert
+        var format = Assert.Single(formats.Formats);
+        Assert.Multiple(
+            () => Assert.True(formats.IsKnown),
+            () => Assert.Equal(Yaml, format.Identity),
+            () => Assert.Equal(ProjectFormatStatus.NotCarried, format.Status));
+    }
+
+    [Fact]
+    public void Should_read_a_project_the_run_builds_without_compiling_on_a_runtime_reading_json_alone_through_the_built_in_format()
+    {
+        // Arrange
+        var project = new LoadedProject(Path.Combine(Path.GetTempPath(), "App", "App.fsproj"), null, false, false)
+        {
+            ReferenceCompilation = LocaleBackendTestFactory.Using(),
+            LocalizationRuntime = Runtime("1.0.0-preview.31"),
+        };
+
+        // Act
+        var formats = Resolve(project);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.True(formats.IsKnown),
+            () => Assert.Same(LocaleFormatTestFactory.Json, Assert.Single(formats.Formats).Format));
+    }
+
+    [Fact]
+    public void Should_find_the_own_format_of_a_project_the_run_builds_without_compiling_in_the_assembly_its_build_writes()
+    {
+        // Arrange — the build writes the format's declaration into the project's own assembly, which the run doesn't compile.
+        var project = new LoadedProject(Path.Combine(Path.GetTempPath(), "Backend", "Contoso.Backend.fsproj"), null, false, false)
+        {
+            ReferenceCompilation = LocaleBackendTestFactory.Using().WithAssemblyName("Contoso.Backend"),
+            LocaleFileFormats = [new(".loc", "Contoso.Backend.LineFormat", IsOwn: true)],
+        };
+
+        // Act
+        var format = Assert.Single(Resolve(project).Formats);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal(new LocaleFormatIdentity("Contoso.Backend.LineFormat", "Contoso.Backend"), format.Identity),
+            () => Assert.Equal(ProjectFormatStatus.NotCarried, format.Status));
+    }
+
+    [Fact]
+    public void Should_leave_a_project_the_run_builds_without_compiling_whose_formats_target_fails_unseen()
+    {
+        // Arrange
+        var project = new LoadedProject(Path.Combine(Path.GetTempPath(), "App", "App.fsproj"), null, false, false)
+        {
+            ReferenceCompilation = LocaleBackendTestFactory.Using(),
+            HasLocaleFileFormatsTarget = true,
+        };
+
+        // Act
+        var formats = Resolve(project);
+
+        // Assert
+        Assert.False(formats.IsKnown);
+    }
+
+    [Fact]
     public void Should_read_formas_json_through_the_tools_own_copy_where_the_build_gives_it()
     {
         // Arrange

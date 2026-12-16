@@ -183,6 +183,24 @@ public sealed class LintingTargetResolverTests
     }
 
     [Fact]
+    public void Should_read_an_F_sharp_project_file_as_its_own_project()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var project = directory.Write("Scratch.fsproj", "<Project />");
+        var file = directory.Write(Path.Combine(".locales", LocalizationFileFakeData.HebrewName), LocalizationFileFakeData.Valid);
+
+        // Act
+        var target = new LintingTargetResolver(new LintingConfiguration(project), LocaleFormatTestFactory.Json).Resolve(project);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal([project], target.Projects),
+            () => Assert.Equal([file], target.LocalizationFiles),
+            () => Assert.True(target.IsBoundToProjects));
+    }
+
+    [Fact]
     public void Should_read_a_solution_as_the_one_that_lists_every_project()
     {
         // Arrange

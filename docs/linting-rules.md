@@ -50,6 +50,9 @@ project, for each format's extension and implementation type. A format declares 
 or its project reference, and Forma's JSON backend, `Forma.Framework.Localization.Json`, declares
 the format for `.json`. The localization core's `LocaleFileFormat` attribute, read from the
 metadata of the assemblies the project references, says which of them holds each implementation.
+An F# project's build is asked too, so its locale files are read while its callsites go unread.
+An F# library is read in the reading of each application referencing it, and an F# project is no
+application of the run, since placing an application's own files takes its code.
 
 - A file whose name ends with a format's extension is one of the project's locale files, read
   through that format, and a file ending with none is no locale file, as to its runtime. No
@@ -98,7 +101,7 @@ metadata of the assemblies the project references, says which of them holds each
 - The run can't ask a project's build for its formats where:
   - the project was loaded without its restore output, which LOC0216 reports alone;
   - its build has `GetLocaleFileFormats` and the target didn't succeed;
-  - it would not load, as with every project in a language Locali doesn't read;
+  - it would not load;
   - its build has no `GetLocaleFileFormats` and the version of the runtime it takes can't be
     read.
 

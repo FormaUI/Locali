@@ -1209,6 +1209,30 @@ public sealed class LintingServiceTests
     }
 
     [Fact]
+    public async Task Should_read_a_library_the_run_builds_without_compiling_through_the_application_referencing_it()
+    {
+        // Arrange — the F# library embeds a JSON file that doesn't read, which its own format would report, and the application reading
+        // it reads '.loc' files alone.
+        using var directory = new TempDirectory();
+        var path = directory.Write(Path.Combine("Widgets", "Contoso.Widgets.fsproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var file = directory.Write(Path.Combine("Widgets", ".locales", "Widget.he.json"), LocalizationFileFakeData.Unreadable);
+        var references = LocaleBackendTestFactory.Using().WithAssemblyName("Contoso.Widgets");
+        var library = new LoadedProject(path, null, false, false, EmbeddedResourceNames: new Dictionary<string, string> { [file] = "Contoso.Widgets/Widget.he.json" })
+        {
+            ReferenceCompilation = references,
+            LocaleFileFormats = [LibraryFormats[0]],
+            CopiedFiles = new HashSet<string>(),
+        };
+        var loader = new StubProjectLoader(library, LineApplication(directory, "Contoso.App", references));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.DoesNotContain(result.Diagnostics, diagnostic => diagnostic.Path == file);
+    }
+
+    [Fact]
     public async Task Should_leave_a_lookup_of_a_library_whose_build_can_not_say_its_formats_unchecked_in_the_applications_reading()
     {
         // Arrange — the library was loaded without its restore output, so the run can't tell which of its files its build embeds, and the

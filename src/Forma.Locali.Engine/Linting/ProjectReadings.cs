@@ -177,7 +177,8 @@ internal sealed class ProjectReadings
             => Formats.Aggregate(HashCode.Combine(IsKnown, Problem), HashCode.Combine);
     }
 
-    // The runtime of an application runs it, so a test project, whose runner hosts it, speaks for no application.
+    // The runtime of an application runs it, so a test project, whose runner hosts it, speaks for no application, and nor does a project
+    // whose code the run doesn't compile, since the run can't place its own files.
     private static bool IsApplication(LoadedProject project)
         => !project.IsTestProject && project.Compilation is { } compilation && ProjectLocaleFiles.IsApplication(compilation);
 
@@ -185,18 +186,18 @@ internal sealed class ProjectReadings
     private static Dictionary<string, LoadedProject[]> ByPath(IReadOnlyList<LoadedProject> projects)
         => projects.GroupBy(project => Path.GetFullPath(project.Path), StringComparer.OrdinalIgnoreCase).ToDictionary(group => group.Key, group => group.ToArray(), StringComparer.OrdinalIgnoreCase);
 
-    // The projects of the run each project references directly, by full path.
+    // The projects of the run each project references directly, by full path, a project whose code the run doesn't compile among them.
     private static Dictionary<string, string[]> ReferencesOf(Dictionary<string, LoadedProject[]> byPath)
     {
         var byAssembly = byPath.Values
             .SelectMany(projects => projects)
-            .Where(project => project.Compilation?.AssemblyName is { Length: > 0 })
-            .ToLookup(project => project.Compilation!.AssemblyName!, project => Path.GetFullPath(project.Path), StringComparer.Ordinal);
+            .Where(project => (project.Compilation ?? project.ReferenceCompilation)?.AssemblyName is { Length: > 0 })
+            .ToLookup(project => (project.Compilation ?? project.ReferenceCompilation)!.AssemblyName!, project => Path.GetFullPath(project.Path), StringComparer.Ordinal);
 
         return byPath.ToDictionary(
             pair => pair.Key,
             pair => pair.Value
-                .SelectMany(project => project.Compilation?.ReferencedAssemblyNames.Select(identity => identity.Name) ?? [])
+                .SelectMany(project => (project.Compilation ?? project.ReferenceCompilation)?.ReferencedAssemblyNames.Select(identity => identity.Name) ?? [])
                 .SelectMany(name => byAssembly[name])
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray(),
