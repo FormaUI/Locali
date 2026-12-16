@@ -65,7 +65,14 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   [D15](docs/decisions.md#d15-one-format-for-each-application) decide and
   [Each project's formats](docs/linting-rules.md#each-projects-formats) sets out. A project resolving no format, or
   Forma's JSON alone, is read as before. A file whose name ends with no extension of the project's format is not one
-  of its locale files, and the run reads no file through a format the tool doesn't carry.
+  of its locale files.
+- A format the tool doesn't carry is loaded from the runtime assembly the project's build copies, in a load context of
+  its own, and the project's files are inspected through it, as
+  [D14](docs/decisions.md#d14-each-file-read-through-the-formats-of-the-build-that-reads-it) decides. A project on
+  another version of Forma's localization core isn't read through such a format.
+  [LOC0031](docs/linting-rules.md#loc0031--a-format-with-no-runtime-assembly), an error, reports a format whose runtime
+  assembly isn't on disk, and [LOC0033](docs/linting-rules.md#loc0033--a-format-that-cant-be-used), an error, one the
+  run can't use.
 - A project the run can't see whole, one loaded without its restore output, missing a reference, or that would not
   load, as a project in a language Locali doesn't read, is read only through the format its `formats` entry chooses,
   as [D17](docs/decisions.md#d17-a-project-the-run-cant-see-whole-is-read-through-its-choice) decides, since its

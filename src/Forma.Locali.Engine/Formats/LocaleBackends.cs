@@ -1,0 +1,190 @@
+namespace Forma.Locali.Formats;
+
+using System.Reflection;
+
+using Forma.Framework.Localization.Files;
+using Forma.Locali.Diagnostics;
+using Forma.Locali.Documents;
+using Forma.Locali.Projects;
+
+using Microsoft.CodeAnalysis;
+
+/// <summary>Loads each backend the tool doesn't carry from the runtime assembly the project's build copies, into a load context of its own.</summary>
+/// <remarks>
+/// Projects whose backend and runtime assets are the same files share one context and one instance of the format, held for the
+/// run. A backend runs in Locali's process: its context separates its dependencies from Locali's, and it isn't a sandbox.
+/// </remarks>
+public sealed class LocaleBackends : ILocaleBackends
+{
+    private readonly Lock _lock = new();
+    private readonly Dictionary<string, Loaded> _loaded = [with(StringComparer.Ordinal)];
+
+    /// <inheritdoc />
+    public ProjectFormat Load(LoadedProject project, ProjectFormat chosen)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(chosen);
+
+        if (chosen is not { Status: ProjectFormatStatus.NotCarried, Identity: { } identity })
+        {
+            return chosen;
+        }
+
+        // A backend built against another version of the core isn't run, so its files go unread.
+        var compatibility = RuntimeCompatibility.Of(project)?.Status;
+        if (compatibility == RuntimeCompatibilityStatus.Mismatched)
+        {
+            return Unavailable(chosen);
+        }
+
+        var assemblyPath = RuntimeAssemblyOf(project, identity);
+        if (assemblyPath is null || !File.Exists(assemblyPath))
+        {
+            // A project that wasn't restored is LOC0216's alone, since its formats can't be known.
+            return project.IsRestored
+                ? Unavailable(chosen, Diagnose(project, LintingCodes.MissingFormatAssembly, assemblyPath is null
+                    ? $"'{identity}', the format '{Path.GetFileName(project.Path)}' reads its locale files through, has no runtime assembly on disk, its project never having been built, so Locali cannot load it and leaves them unread."
+                    : $"'{identity}', the format '{Path.GetFileName(project.Path)}' reads its locale files through, has no runtime assembly at '{assemblyPath}', so Locali cannot load it and leaves them unread."))
+                : Unavailable(chosen);
+        }
+
+        var runtimeAssets = RuntimeAssetsOf(project);
+        var key = string.Join('|', [assemblyPath, identity.TypeName, string.Join(',', chosen.Extensions ?? []), .. runtimeAssets.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase).Select(pair => $"{pair.Key}={pair.Value}")]);
+
+        Loaded loaded;
+        lock (_lock)
+        {
+            if (!_loaded.TryGetValue(key, out loaded!))
+            {
+                loaded = Create(new LocaleBackendLoadContext($"Locali backend {identity}", runtimeAssets), assemblyPath, identity.TypeName, chosen.Extensions ?? []);
+                _loaded.Add(key, loaded);
+            }
+        }
+
+        if (loaded.Format is { } format)
+        {
+            return chosen with { Format = format, Extensions = [format.RuntimeFormat.Extension], Status = ProjectFormatStatus.Available };
+        }
+
+        // Where the project's core version can't be read, a failure only running the backend shows may be the version difference Locali can't see.
+        return loaded.IsShownByRunning && compatibility != RuntimeCompatibilityStatus.Matched
+            ? Unavailable(chosen)
+            : Unavailable(chosen, Diagnose(project, LintingCodes.UnusableLocaleFormat, $"'{identity}', the format '{Path.GetFileName(project.Path)}' reads its locale files through, cannot be used: {loaded.Problem}, so Locali leaves them unread."));
+    }
+
+    private static Loaded Create(LocaleBackendLoadContext context, string assemblyPath, string typeName, IReadOnlyList<string> extensions)
+    {
+        Type? type;
+        try
+        {
+            type = context.LoadFromAssemblyPath(assemblyPath).GetType(typeName, throwOnError: false);
+        }
+        catch (Exception exception) when (exception is FileLoadException or FileNotFoundException or BadImageFormatException or TypeLoadException)
+        {
+            return Loaded.Failed($"its assembly '{assemblyPath}' or a dependency will not load ({exception.Message})", isShownByRunning: true);
+        }
+
+        if (type is null)
+        {
+            return Loaded.Failed($"its assembly '{assemblyPath}' declares no such type", isShownByRunning: false);
+        }
+
+        if (!type.IsVisible)
+        {
+            return Loaded.Failed("its type is not public", isShownByRunning: false);
+        }
+
+        if (type.IsAbstract)
+        {
+            return Loaded.Failed("its type is abstract", isShownByRunning: false);
+        }
+
+        if (type.ContainsGenericParameters)
+        {
+            return Loaded.Failed("its type is an open generic", isShownByRunning: false);
+        }
+
+        if (type.GetConstructor(Type.EmptyTypes) is null)
+        {
+            return Loaded.Failed("its type has no public parameterless constructor", isShownByRunning: false);
+        }
+
+        if (!typeof(ILocaleFileFormat).IsAssignableFrom(type) || !typeof(ILocaleFileInspector).IsAssignableFrom(type))
+        {
+            return Loaded.Failed($"its type does not implement both '{nameof(ILocaleFileFormat)}' and '{nameof(ILocaleFileInspector)}'", isShownByRunning: true);
+        }
+
+        ILocaleFileFormat format;
+        string extension;
+        try
+        {
+            format = (ILocaleFileFormat)Activator.CreateInstance(type)!;
+            extension = format.Extension;
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            return Loaded.Failed($"creating it, or reading its extension, throws ({(exception as TargetInvocationException)?.InnerException?.Message ?? exception.InnerException?.Message ?? exception.Message})", isShownByRunning: true);
+        }
+
+        if (!IsFileNameEnding(extension))
+        {
+            return Loaded.Failed($"its extension '{extension}' is not one a file name can end in", isShownByRunning: true);
+        }
+
+        return extensions.Contains(extension, StringComparer.OrdinalIgnoreCase)
+            ? new Loaded(new LocaleFormat(format), null, false)
+            : Loaded.Failed($"its extension '{extension}' is not the {string.Join(" or ", extensions.Select(declared => $"'{declared}'"))} its assemblies declare it for", isShownByRunning: true);
+    }
+
+    // The assembly the build runs for the reference declaring the format's type, or null where the compilation stood a project's source in for it.
+    private static string? RuntimeAssemblyOf(LoadedProject project, LocaleFormatIdentity identity)
+    {
+        if (project.Compilation is not { } compilation)
+        {
+            return null;
+        }
+
+        foreach (var reference in compilation.References)
+        {
+            if (compilation.GetAssemblyOrModuleSymbol(reference) is IAssemblySymbol { Name: var name } && name.Equals(identity.AssemblyName, StringComparison.Ordinal))
+            {
+                return reference is PortableExecutableReference { FilePath: { } path }
+                    ? project.RuntimeAssemblyPaths.GetValueOrDefault(Path.GetFullPath(path), Path.GetFullPath(path))
+                    : null;
+            }
+        }
+
+        return null;
+    }
+
+    private static Dictionary<string, string> RuntimeAssetsOf(LoadedProject project)
+    {
+        Dictionary<string, string> assets = [with(StringComparer.OrdinalIgnoreCase)];
+        foreach (var reference in project.Compilation?.References.OfType<PortableExecutableReference>() ?? [])
+        {
+            if (reference.FilePath is { } path)
+            {
+                var runtimePath = project.RuntimeAssemblyPaths.GetValueOrDefault(Path.GetFullPath(path), Path.GetFullPath(path));
+                assets.TryAdd(Path.GetFileNameWithoutExtension(runtimePath), runtimePath);
+            }
+        }
+
+        return assets;
+    }
+
+    private static bool IsFileNameEnding(string? extension)
+        => extension is { Length: > 1 } && extension[0] == '.' && extension.IndexOfAny([.. Path.GetInvalidFileNameChars(), '/', '\\']) < 0;
+
+    private static ProjectFormat Unavailable(ProjectFormat chosen, LintingDiagnostic? diagnostic = null)
+        => chosen with { Format = null, Status = ProjectFormatStatus.Unavailable, Diagnostics = diagnostic is null ? chosen.Diagnostics : [.. chosen.Diagnostics, diagnostic] };
+
+    private static LintingDiagnostic Diagnose(LoadedProject project, LintingCode code, string message)
+        => new(project.Path, 1, 1, code.DefaultSeverity, code, message);
+
+    // What loading a backend gave: the format, or what stops it and whether only running the backend shows it.
+    private sealed record Loaded(ILocaleFormat? Format, string? Problem, bool IsShownByRunning)
+    {
+        public static Loaded Failed(string problem, bool isShownByRunning)
+            => new(null, problem, isShownByRunning);
+    }
+}

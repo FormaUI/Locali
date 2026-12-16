@@ -4,6 +4,7 @@ namespace Forma.Locali.Tests.Support;
 public sealed class TempDirectory : IDisposable
 {
     private static readonly Lazy<string> TemporaryFolder = new(CreateTemporaryFolder);
+    private static readonly Lazy<string> ProcessFolder = new(() => Directory.CreateDirectory(Path.Combine(TemporaryFolder.Value, $"forma-process-{Guid.NewGuid():N}")).FullName);
 
     /// <summary>Creates the directory.</summary>
     public TempDirectory()
@@ -14,6 +15,9 @@ public sealed class TempDirectory : IDisposable
 
     /// <summary>Where the directory sits.</summary>
     public string Root { get; }
+
+    /// <summary>A directory under <c>.sandbox/tmp</c> for what a test process holds until it ends, as an assembly a load context keeps open; <c>build.ps1 -Clean</c> removes it.</summary>
+    public static string ForProcess => ProcessFolder.Value;
 
     /// <summary>Removes the directory and everything written into it, trying again for five seconds while something still holds part of it.</summary>
     /// <remarks>What is still held then stays in <c>.sandbox/tmp</c>, which <c>build.ps1 -Clean</c> removes.</remarks>

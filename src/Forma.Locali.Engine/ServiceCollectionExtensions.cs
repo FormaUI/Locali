@@ -16,13 +16,14 @@ using Microsoft.Extensions.DependencyInjection;
 /// <summary>Registers the linting engine in a service collection.</summary>
 public static class ServiceCollectionExtensions
 {
-    /// <summary>Registers the locale format, target resolution, project loading, the record of earlier releases, every rule, and the linters that run them; the host supplies the <see cref="LinterOptions"/> and the <see cref="Configuration.ILintingConfiguration"/> a run applies, and the runtime's format, which inspects the files it reads, as the <see cref="Framework.Localization.Files.ILocaleFileFormat"/>.</summary>
+    /// <summary>Registers the locale format, the backends a project resolves, target resolution, project loading, the record of earlier releases, every rule, and the linters that run them; the host supplies the <see cref="LinterOptions"/> and the <see cref="Configuration.ILintingConfiguration"/> a run applies, and the runtime's format, which inspects the files it reads, as the <see cref="Framework.Localization.Files.ILocaleFileFormat"/>.</summary>
     public static IServiceCollection AddLocaliEngine(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
 
         services.AddSingleton<ILocaleFormat, LocaleFormat>();
         services.AddSingleton<ILocaleFormats, LocaleFormats>();
+        services.AddSingleton<ILocaleBackends, LocaleBackends>();
         services.AddSingleton<ILintingTargetResolver, LintingTargetResolver>();
         services.AddSingleton<ILocalizationFileLinter, LocalizationFileLinter>();
         services.AddSingleton<IProjectLoader, MSBuildProjectLoader>();

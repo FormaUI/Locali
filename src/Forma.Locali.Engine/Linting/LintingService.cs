@@ -23,6 +23,7 @@ using Microsoft.Extensions.Options;
 /// <param name="projectLinter">Checks a project's locale files read whole.</param>
 /// <param name="lintingConfiguration">The one <c>.locali.json</c> the run applies.</param>
 /// <param name="localeFormats">Chooses the format each project reads its files through, and carries the one the tool reads every other file through.</param>
+/// <param name="localeBackends">Loads the format a project reads its files through where the tool doesn't carry it.</param>
 /// <param name="releases">The earlier releases of Locali, which name the one targeting a project's version.</param>
 public sealed class LintingService(
     IOptions<LinterOptions> options,
@@ -33,6 +34,7 @@ public sealed class LintingService(
     IProjectLinter projectLinter,
     ILintingConfiguration lintingConfiguration,
     ILocaleFormats localeFormats,
+    ILocaleBackends localeBackends,
     LocaliReleases releases) : ILintingService
 {
     private static readonly IReadOnlySet<LintingCode> NoConfigIgnores = new HashSet<LintingCode>();
@@ -45,6 +47,7 @@ public sealed class LintingService(
     private readonly IProjectLinter _projects = projectLinter ?? throw new ArgumentNullException(nameof(projectLinter));
     private readonly ILintingConfiguration _lintingConfiguration = lintingConfiguration ?? throw new ArgumentNullException(nameof(lintingConfiguration));
     private readonly ILocaleFormats _localeFormats = localeFormats ?? throw new ArgumentNullException(nameof(localeFormats));
+    private readonly ILocaleBackends _localeBackends = localeBackends ?? throw new ArgumentNullException(nameof(localeBackends));
     private readonly ILocaleFormat _localeFormat = localeFormats.BuiltIn;
     private readonly LocaliReleases _releases = releases ?? throw new ArgumentNullException(nameof(releases));
 
@@ -64,7 +67,7 @@ public sealed class LintingService(
         // Each project reads its files through the one format its build resolves, which only its loaded compilation shows.
         var formats = linted
             .GroupBy(entry => Path.GetFullPath(entry.Project.Path), StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(group => group.Key, group => _localeFormats.Choose(group.First().Project), StringComparer.OrdinalIgnoreCase);
+            .ToDictionary(group => group.Key, group => _localeBackends.Load(group.First().Project, _localeFormats.Choose(group.First().Project)), StringComparer.OrdinalIgnoreCase);
 
         foreach (var diagnostic in formats.Values.SelectMany(chosen => chosen.Diagnostics))
         {

@@ -63,9 +63,18 @@ backend, `Forma.Framework.Localization.Json`, declares the format for `.json`.
   entry of `.locali.json` chooses one of them, and the run reads none of its files. A file is
   certainly one of its locale files only where its name ends with every extension declared for
   them.
-- The run loads no format the tool doesn't carry, and reads none of the files of a project read
-  through one. Where references declare such a format for two extensions, a file is certainly
-  one of its locale files only where its name ends with both.
+- A format the tool doesn't carry is loaded from the runtime assembly the project's build copies,
+  into a load context of its own. The context binds Forma's localization core, and the culture
+  library beneath it, to Locali's own, the shared framework to the framework's, and every other
+  dependency to the project's runtime assets alone. Projects whose backend and runtime assets are
+  the same files share one context for the run. The backend runs in Locali's process; its
+  context separates its dependencies, and it isn't a sandbox.
+- A loaded format's files are those whose name ends with its own extension. Where it can't be
+  loaded, the run reads none of the project's files: LOC0031 reports a runtime assembly that
+  isn't on disk, LOC0033 a format that can't be used, and a project on another version of the
+  core isn't read through such a format at all. Where references declare a format that isn't
+  loaded for two extensions, a file is certainly one of its locale files only where its name
+  ends with both.
 - The run can't see every format a project resolves where the project was loaded without its
   restore output, where it would not load, as with every project in a language Locali doesn't
   read, or where it references an assembly that is on no disk and that no project of the run can
@@ -467,6 +476,23 @@ source or as an assembly named by its path, or takes a package whose version can
 since nothing then ties the core to a release, and the JSON report lists it under
 `runtimeCompatibility` as `unverified` instead. The project compiles against no core.
 
+### LOC0031 — A format with no runtime assembly
+
+**Reports.** A format a project reads its locale files through, one the tool doesn't carry, whose
+runtime assembly isn't on disk, at the project, naming the format and the assembly it looked for.
+A project whose build never ran stands its backend's source in for the assembly, which has none.
+
+**Why it matters.** The run reads the project's files through the backend its application runs,
+loaded from the assembly the project's build copies. Without that assembly it reads none of
+them.
+
+**What fixes it.** Build the project before the run, or restore it where the backend comes from
+a package.
+
+**Silent where.** The project was loaded without its restore output, which LOC0216 reports alone,
+since its formats can't be known. The project takes another version of Forma's localization
+core, whose backend the run doesn't load. The format is Forma's JSON, which the tool carries.
+
 ### LOC0032 — A project resolves two formats
 
 **Reports.** A project whose references declare two formats, whatever their extensions, where the
@@ -482,6 +508,32 @@ reference that brings the other.
 
 **Silent where.** Two assemblies declare one format, the same type in the same assembly, for
 one extension or two, as a backend's package and a package wrapping it may.
+
+### LOC0033 — A format that can't be used
+
+**Reports.** A format a project reads its locale files through, one the tool doesn't carry, that
+the run can't use, at the project, saying why:
+
+- its type isn't public, is abstract or an open generic, or has no public parameterless
+  constructor;
+- its type doesn't implement both `ILocaleFileFormat` and `ILocaleFileInspector`;
+- its assembly, or a dependency, won't load, as a dependency among neither the project's runtime
+  assets nor the shared framework;
+- creating it, or reading its extension, throws;
+- its extension isn't one a file name can end in, or isn't the one its assemblies declare it
+  for.
+
+**Why it matters.** The run reads none of the project's files. The application's runtime can't
+create such a format either, or reads files of another extension than its package declares.
+
+**What fixes it.** Fix the backend, or reference one the run can use.
+
+**Silent where.** The project's core version can't be read, as for a core built from source, and
+only running the backend shows the failure: a dependency that won't load, a type that doesn't
+implement both interfaces, a constructor that throws, or an extension. The failure may then be
+the version difference the run can't see. A failure the assembly's metadata shows, as an abstract
+type, is reported whatever the version. The project takes another version of Forma's
+localization core, whose backend the run doesn't load.
 
 ### LOC0034 — A format choice the project doesn't resolve
 

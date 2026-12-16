@@ -33,6 +33,7 @@ public static class LintingServiceTestFactory
             new ProjectLinter(ProjectLinterTestFactory.Checkers(lintingConfiguration)),
             lintingConfiguration,
             new LocaleFormats(LocaleFormatTestFactory.Json, lintingConfiguration),
+            new LocaleBackends(),
             LocaliReleases.ReadShipped());
     }
 }
