@@ -168,30 +168,30 @@ public sealed class LintingConfigurationTests
     }
 
     [Fact]
-    public void Should_let_the_last_formats_line_matching_a_project_choose_its_format_for_an_extension()
+    public void Should_let_the_last_formats_line_matching_a_project_choose_its_format()
     {
         // Arrange
         using var directory = new TempDirectory();
         directory.Write(".locali.json", """
             {
               "formats": {
-                "**": { ".json": "Vendor.Json", ".yaml": "Vendor.Yaml" },
-                "src/App/*": { ".json": "Vendor.CustomJson" }
+                "src/**": "Vendor.Json",
+                "src/App/*": "Vendor.Yaml"
               }
             }
             """);
         var app = Path.Combine(directory.Root, "src", "App", "App.csproj");
         var library = Path.Combine(directory.Root, "src", "Widgets", "Widgets.csproj");
+        var tests = Path.Combine(directory.Root, "tests", "Tests", "Tests.csproj");
 
         // Act
         var configuration = new LintingConfiguration(directory.Root);
 
         // Assert
         Assert.Multiple(
-            () => Assert.Equal("Vendor.CustomJson", configuration.GetFormatSelection(app, ".json")?.Name),
-            () => Assert.Equal("Vendor.Yaml", configuration.GetFormatSelection(app, ".YAML")?.Name),
-            () => Assert.Equal("Vendor.Json", configuration.GetFormatSelection(library, ".json")?.Name),
-            () => Assert.Null(configuration.GetFormatSelection(library, ".po")));
+            () => Assert.Equal("Vendor.Yaml", configuration.GetFormatSelection(app)?.Name),
+            () => Assert.Equal("Vendor.Json", configuration.GetFormatSelection(library)?.Name),
+            () => Assert.Null(configuration.GetFormatSelection(tests)));
     }
 
     [Fact]
@@ -201,18 +201,18 @@ public sealed class LintingConfigurationTests
         using var directory = new TempDirectory();
         var config = directory.Write(".locali.json", """
             {
-              "formats": { "**": { ".json": "Vendor.Json" } }
+              "formats": { "**": "Vendor.Json" }
             }
             """);
 
         // Act
-        var selection = new LintingConfiguration(directory.Root).GetFormatSelection(Path.Combine(directory.Root, "App.csproj"), ".json");
+        var selection = new LintingConfiguration(directory.Root).GetFormatSelection(Path.Combine(directory.Root, "App.csproj"));
 
         // Assert
         Assert.NotNull(selection);
         Assert.Multiple(
             () => Assert.Equal(Path.GetFullPath(config), Path.GetFullPath(selection.Path)),
-            () => Assert.Equal((2, 33), (selection.Line, selection.Column)));
+            () => Assert.Equal((2, 22), (selection.Line, selection.Column)));
     }
 
     [Fact]
@@ -220,9 +220,9 @@ public sealed class LintingConfigurationTests
     {
         // Arrange — the general line comes last, so it chooses for every project the specific one matches.
         using var directory = new TempDirectory();
-        directory.Write(".locali.json", """{ "formats": { "src/App/*": { ".json": "Vendor.CustomJson" }, "**": { ".json": "Vendor.Json" } } }""");
+        directory.Write(".locali.json", """{ "formats": { "src/App/*": "Vendor.CustomJson", "**": "Vendor.Json" } }""");
         var configuration = new LintingConfiguration(directory.Root);
-        _ = configuration.GetFormatSelection(Path.Combine(directory.Root, "src", "App", "App.csproj"), ".json");
+        _ = configuration.GetFormatSelection(Path.Combine(directory.Root, "src", "App", "App.csproj"));
 
         // Act
         var diagnostics = configuration.GetDiagnostics();
@@ -239,9 +239,9 @@ public sealed class LintingConfigurationTests
     {
         // Arrange
         using var directory = new TempDirectory();
-        directory.Write(".locali.json", """{ "formats": { "**": { ".json": "Vendor.Json" } } }""");
+        directory.Write(".locali.json", """{ "formats": { "**": "Vendor.Json" } }""");
         var configuration = new LintingConfiguration(directory.Root);
-        _ = configuration.GetFormatSelection(Path.Combine(directory.Root, "App.csproj"), ".json");
+        _ = configuration.GetFormatSelection(Path.Combine(directory.Root, "App.csproj"));
 
         // Act
         var diagnostics = configuration.GetDiagnostics();

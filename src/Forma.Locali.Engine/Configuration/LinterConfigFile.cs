@@ -58,7 +58,7 @@ public sealed class LinterConfigFile
     /// <summary>Every line of the file's <c>localeSources</c> entry, in the order written.</summary>
     public IReadOnlyList<ConfigLocaleSource> LocaleSources { get; }
 
-    /// <summary>Every choice of the file's <c>formats</c> entry, line by line and extension by extension, in the order written.</summary>
+    /// <summary>Every line of the file's <c>formats</c> entry, in the order written.</summary>
     public IReadOnlyList<ConfigFormatSelection> Formats { get; }
 
     /// <summary>Every item of the <c>localeMembers</c> list of the file's <c>hints</c> entry, in the order written.</summary>
@@ -342,7 +342,7 @@ public sealed class LinterConfigFile
     {
         if (reader.TokenType != JsonTokenType.StartObject)
         {
-            malformedValues.Add(new ConfigMalformedValue((int)reader.TokenStartIndex, $"'{FormatsKey}' is not an object; it pairs a glob with the format a project it matches reads each extension through."));
+            malformedValues.Add(new ConfigMalformedValue((int)reader.TokenStartIndex, $"'{FormatsKey}' is not an object; it pairs a glob with the format a project it matches reads its locale files through."));
             reader.Skip();
 
             return;
@@ -365,48 +365,16 @@ public sealed class LinterConfigFile
                 continue;
             }
 
-            if (reader.TokenType != JsonTokenType.StartObject)
+            if (reader.TokenType != JsonTokenType.String || reader.GetString() is not { Length: > 0 } name)
             {
-                malformedValues.Add(new ConfigMalformedValue((int)reader.TokenStartIndex, $"'{glob}' is not an object; it pairs an extension with a format."));
+                malformedValues.Add(new ConfigMalformedValue((int)reader.TokenStartIndex, $"'{glob}' names no format; one is a format's type's full name, and its assembly's after a comma where two assemblies declare one."));
                 reader.Skip();
                 continue;
             }
 
-            while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
-            {
-                var extensionOffset = (int)reader.TokenStartIndex;
-                var extension = reader.GetString() ?? string.Empty;
-
-                if (!reader.Read())
-                {
-                    return;
-                }
-
-                if (!IsExtension(extension))
-                {
-                    malformedValues.Add(new ConfigMalformedValue(extensionOffset, $"'{extension}' is not an extension; one is a dot and the end of a file's name, such as '.json'."));
-                    reader.Skip();
-                    continue;
-                }
-
-                if (reader.TokenType != JsonTokenType.String || reader.GetString() is not { Length: > 0 } name)
-                {
-                    malformedValues.Add(new ConfigMalformedValue((int)reader.TokenStartIndex, $"The format for '{extension}' names no type; it is a format's type's full name, and its assembly's after a comma where two assemblies declare one."));
-                    reader.Skip();
-                    continue;
-                }
-
-                formats.Add(new ConfigFormatSelection(glob, globOffset, extension, name, (int)reader.TokenStartIndex));
-            }
+            formats.Add(new ConfigFormatSelection(glob, name, (int)reader.TokenStartIndex));
         }
     }
-
-    // An extension ends a file's name, so it holds nothing a name cannot and nothing a glob would read as a wildcard.
-    private static bool IsExtension(string extension)
-        => extension.Length > 1
-            && extension[0] == '.'
-            && extension.IndexOfAny(['*', '?', '/', '\\']) < 0
-            && extension.IndexOfAny(System.IO.Path.GetInvalidFileNameChars()) < 0;
 
     private static void ReadExcludeFiles(ref Utf8JsonReader reader, List<string> excludeFiles, List<ConfigMalformedValue> malformedValues)
     {

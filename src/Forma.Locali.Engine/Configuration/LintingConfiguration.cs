@@ -117,12 +117,11 @@ public sealed class LintingConfiguration : ILintingConfiguration
         return winner.Allowed;
     }
 
-    // A choice of format cannot be merged either, so the last line naming the extension for a project speaks for it.
+    // A choice of format cannot be merged either, so the last line matching a project speaks for it.
     /// <inheritdoc />
-    public LocaleFormatSelection? GetFormatSelection(string project, string extension)
+    public LocaleFormatSelection? GetFormatSelection(string project)
     {
         ArgumentException.ThrowIfNullOrEmpty(project);
-        ArgumentException.ThrowIfNullOrEmpty(extension);
 
         if (_file.Value is not { File: { } config } tracked)
         {
@@ -134,7 +133,7 @@ public sealed class LintingConfiguration : ILintingConfiguration
 
         foreach (var entry in config.Formats)
         {
-            if (entry.Extension.Equals(extension, StringComparison.OrdinalIgnoreCase) && GlobPattern.Matches(entry.Glob, relative))
+            if (GlobPattern.Matches(entry.Glob, relative))
             {
                 last = entry;
             }
@@ -145,36 +144,10 @@ public sealed class LintingConfiguration : ILintingConfiguration
             return null;
         }
 
-        return Select(tracked, config, winner);
-    }
-
-    /// <inheritdoc />
-    public IReadOnlyList<LocaleFormatSelection> GetFormatSelections(string project)
-    {
-        ArgumentException.ThrowIfNullOrEmpty(project);
-
-        if (_file.Value is not { File: { } config } tracked)
-        {
-            return [];
-        }
-
-        var relative = Relative(tracked, project);
-
-        return
-        [
-            .. config.Formats
-                .Where(entry => GlobPattern.Matches(entry.Glob, relative))
-                .GroupBy(entry => entry.Extension, StringComparer.OrdinalIgnoreCase)
-                .Select(extension => Select(tracked, config, extension.Last())),
-        ];
-    }
-
-    private static LocaleFormatSelection Select(TrackedFile tracked, LinterConfigFile config, ConfigFormatSelection winner)
-    {
         tracked.UsedFormats.TryAdd(winner.NameOffset, true);
         var (line, column) = config.Map.Locate(winner.NameOffset);
 
-        return new LocaleFormatSelection(winner.Extension, winner.Name, config.Path, line, column);
+        return new LocaleFormatSelection(winner.Name, config.Path, line, column);
     }
 
     /// <inheritdoc />
@@ -362,7 +335,7 @@ public sealed class LintingConfiguration : ILintingConfiguration
             }
         }
 
-        // A choice is asked about only for a project resolving a format for its extension, so one never asked about chooses nothing.
+        // A choice is asked about only for a project resolving a format, or one whose formats the run can't see, so one never asked about chooses nothing.
         foreach (var entry in config.Formats)
         {
             if (!tracked.UsedFormats.ContainsKey(entry.NameOffset) && IsWithin(entry.Glob, scope))
@@ -370,7 +343,7 @@ public sealed class LintingConfiguration : ILintingConfiguration
                 diagnostics.Add(config.Diagnose(
                     entry.NameOffset,
                     LintingCodes.StaleConfigurationEntry,
-                    $"'{entry.Glob}' is the last line choosing a '{entry.Extension}' format for no project of the run that resolves one, so it chooses nothing."));
+                    $"'{entry.Glob}' is the last line choosing a format for no project of the run that resolves one, so it chooses nothing."));
             }
         }
     }

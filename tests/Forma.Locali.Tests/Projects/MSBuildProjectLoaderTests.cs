@@ -446,12 +446,12 @@ public sealed class MSBuildProjectLoaderTests
     }
 
     [Fact]
-    public async Task Should_leave_the_files_of_a_format_choice_a_reference_the_run_can_not_read_may_declare_unread()
+    public async Task Should_leave_the_files_of_a_project_whose_choice_a_reference_the_run_can_not_read_may_declare_unread()
     {
         // Arrange — the tree was never built and the linter reads no F#, so the backend's assembly is on no disk and nothing stands in for it.
         using var directory = new TempDirectory();
         var token = TestContext.Current.CancellationToken;
-        directory.Write(".locali.json", """{ "formats": { "**": { ".json": "Contoso.Backend.BackendFormat" } } }""");
+        directory.Write(".locali.json", """{ "formats": { "**": "Contoso.Backend.BackendFormat" } }""");
         directory.Write(Path.Combine("Backend", "Contoso.Backend.fsproj"), """
             <Project Sdk="Microsoft.NET.Sdk">
               <PropertyGroup>
@@ -489,7 +489,7 @@ public sealed class MSBuildProjectLoaderTests
         // Arrange — the build hands the compiler every reference in one argument, and a project reading them all reads its files.
         using var directory = new TempDirectory();
         var token = TestContext.Current.CancellationToken;
-        directory.Write(".locali.json", """{ "formats": { "**": { ".json": "Contoso.Backend.BackendFormat" } } }""");
+        directory.Write(".locali.json", """{ "formats": { "**": "Contoso.Backend.BackendFormat" } }""");
         directory.Write("Widget.vb", """
             Namespace Scratch
                 Public NotInheritable Class Widget
@@ -524,7 +524,7 @@ public sealed class MSBuildProjectLoaderTests
         // Arrange
         using var directory = new TempDirectory();
         var token = TestContext.Current.CancellationToken;
-        directory.Write(".locali.json", """{ "formats": { "**": { ".json": "Contoso.Backend.BackendFormat" } } }""");
+        directory.Write(".locali.json", """{ "formats": { "**": "Contoso.Backend.BackendFormat" } }""");
         directory.Write("Widget.cs", "namespace Scratch; public sealed class Widget;");
         directory.Write(Path.Combine(".locales", LocalizationFileFakeData.HebrewName), LocalizationFileFakeData.Unreadable);
         var project = directory.Write("Scratch.csproj", $"""

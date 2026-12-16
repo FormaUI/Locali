@@ -66,7 +66,7 @@ public sealed class LocaleSourceChecker(ILintingConfiguration lintingConfigurati
         }
     }
 
-    // The project a pack's file localizes, with the file's path in the pack placed in that project, its assembly's folder left out.
+    // The project a pack's file localizes, with the file's path in the pack placed in that project.
     private static (LoadedProject Project, string StandIn)? GetPackTarget(LocalePack? pack, string fullPath)
     {
         if (pack?.FileNames.GetValueOrDefault(fullPath)?.AssemblyName is not { } assemblyName
@@ -75,10 +75,7 @@ public sealed class LocaleSourceChecker(ILintingConfiguration lintingConfigurati
             return null;
         }
 
-        var relative = Path.GetRelativePath(Path.GetDirectoryName(Path.GetFullPath(pack.Project.Path))!, fullPath);
-        var segments = relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-
-        return (target, Path.Combine([Path.GetDirectoryName(Path.GetFullPath(target.Path))!, .. segments.Where(segment => segment != assemblyName)]));
+        return (target, LocalePackFiles.StandIn(pack.Project, target, assemblyName, fullPath));
     }
 
     // A pack's every file is the pack's; a file the project embeds is the assembly's own or a satellite's by what the build did with it, an application's included; a file in the project's own .locales folder that it does not embed is the host's.

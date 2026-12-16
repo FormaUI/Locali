@@ -351,6 +351,31 @@ the runtime. Supersedes the formats for each extension of
 - **Why:** the maintainer asked for the licenses to name it.
 - **Turned down:** `eyal@formaui.net`, D9's address, in the licenses.
 
+### D17. A project the run can't see whole is read through its choice
+
+*Implemented. December 16, 2026. Proposed by Locali's session, under the rule that a rule fires only where the failure
+is certain, once a review of [D15](#d15-one-format-for-each-application)'s first step found the case D15 leaves open,
+and confirmed by Eyal Alon the same day.*
+
+- **Decided:** the run can't see every format a project resolves where the project was loaded without its restore
+  output, where it would not load, as with every project in a language Locali doesn't read, or where it references an
+  assembly on no disk that no project of the run stands in for. Such a project is read through the format its
+  `formats` choice names where the run sees that format, Forma's JSON included. Otherwise the run reads none of its
+  files and takes none of them for a locale file, a `localeSources` line counts as applied for each file that may be
+  one, and the project is LOC0032 as well where it resolves two formats the run sees and its `formats` entry chooses
+  no format for it.
+- **Why:** an application reads through the one format it registers, as D15 decided, and a reference the run can't
+  see may declare that one. Reading the project through the one format the run sees, or through Forma's JSON where it
+  sees none, may read files the application never reads and report them. The `formats` entry tells the run which
+  format the application registers.
+- **Turned down:**
+  - Reading such a project through the one format the run sees, or through Forma's JSON where it sees none, as Locali
+    did before D15.
+  - Reading a project in a language Locali doesn't read through Forma's JSON, since it reports files the application
+    never reads wherever that application registers another format.
+  - Reading the formats an F# project's references declare in this change. That is part of reading F#, as the
+    [features status](features-status.md#f-projects) records.
+
 ## Open
 
 No decision is open.

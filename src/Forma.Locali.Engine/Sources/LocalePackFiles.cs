@@ -93,6 +93,13 @@ public static class LocalePackFiles
     /// <param name="extensions">The extensions of the formats whose files are named, each with its leading dot.</param>
     /// <param name="projects">Every project the run loaded, which the names are resolved against.</param>
     public static IReadOnlyList<LoadedProject> ProjectsNamed(LoadedProject project, IReadOnlyCollection<string> extensions, LoadedProjects projects)
+        => [.. FilesNaming(project, extensions, projects).Select(file => file.Project).Distinct()];
+
+    /// <summary>Each embedded file of a locale pack whose resource name, read with one of the given extensions, names a project of the run, with the project and the assembly name the file's name starts with, once for each reading naming one.</summary>
+    /// <param name="project">The locale pack.</param>
+    /// <param name="extensions">The extensions of the formats whose files are named, each with its leading dot.</param>
+    /// <param name="projects">Every project the run loaded, which the names are resolved against.</param>
+    public static IReadOnlyList<(string Path, LoadedProject Project, string AssemblyName)> FilesNaming(LoadedProject project, IReadOnlyCollection<string> extensions, LoadedProjects projects)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(extensions);
@@ -104,12 +111,38 @@ public static class LocalePackFiles
         }
 
         var (built, knownNames) = Assemblies(projects);
+        var named = new List<(string Path, LoadedProject Project, string AssemblyName)>();
 
-        return [.. resourceNames.Values
-            .SelectMany(name => extensions.Select(extension => LocalizationFileName.Read(name, extension, LocaleConfig.DefaultLocalesDir)).OfType<LocaleFileName>().Select(fileName => new PackFileName(name, fileName, Starting(fileName, knownNames))))
-            .Select(packFileName => packFileName.AssemblyName is { } assemblyName ? built.GetValueOrDefault(assemblyName) : null)
-            .OfType<LoadedProject>()
-            .Distinct()];
+        foreach (var (path, name) in resourceNames)
+        {
+            foreach (var extension in extensions)
+            {
+                if (LocalizationFileName.Read(name, extension, LocaleConfig.DefaultLocalesDir) is { } fileName
+                    && new PackFileName(name, fileName, Starting(fileName, knownNames)).AssemblyName is { } assemblyName
+                    && built.GetValueOrDefault(assemblyName) is { } target)
+                {
+                    named.Add((path, target, assemblyName));
+                }
+            }
+        }
+
+        return named;
+    }
+
+    /// <summary>Where a pack's file stands in the project it localizes: its path in the pack, placed in the project's folder with its assembly's folder left out.</summary>
+    /// <param name="pack">The locale pack.</param>
+    /// <param name="target">The project the file localizes.</param>
+    /// <param name="assemblyName">The assembly name the file's name starts with.</param>
+    /// <param name="fullPath">The file, as a full path.</param>
+    public static string StandIn(LoadedProject pack, LoadedProject target, string assemblyName, string fullPath)
+    {
+        ArgumentNullException.ThrowIfNull(pack);
+        ArgumentNullException.ThrowIfNull(target);
+
+        var relative = Path.GetRelativePath(Path.GetDirectoryName(Path.GetFullPath(pack.Path))!, fullPath);
+        var segments = relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+
+        return Path.Combine([Path.GetDirectoryName(Path.GetFullPath(target.Path))!, .. segments.Where(segment => segment != assemblyName)]);
     }
 
     // The projects of the run by the assembly each builds, and every assembly name the run builds or references, split at its dots.

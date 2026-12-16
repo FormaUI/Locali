@@ -10,7 +10,7 @@ using Forma.Locali.Documents;
 public sealed class LintingTargetResolver(ILintingConfiguration lintingConfiguration, ILocaleFormat localeFormat) : ILintingTargetResolver
 {
     private static readonly string[] SourceExtensions = [".cs", ".vb", ".razor"];
-    private static readonly string[] ProjectPatterns = ["*.csproj", "*.vbproj"];
+    private static readonly string[] ProjectPatterns = ["*.csproj", "*.vbproj", "*.fsproj"];
 
     private readonly ILintingConfiguration _lintingConfiguration = lintingConfiguration ?? throw new ArgumentNullException(nameof(lintingConfiguration));
     private readonly ILocaleFormat _localeFormat = localeFormat ?? throw new ArgumentNullException(nameof(localeFormat));

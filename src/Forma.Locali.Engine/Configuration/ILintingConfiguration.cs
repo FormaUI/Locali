@@ -20,14 +20,9 @@ public interface ILintingConfiguration
     /// <param name="file">The file, as a full path.</param>
     LocaleSources? GetLocaleSources(string file);
 
-    /// <summary>The format the last <c>formats</c> line matching a project chooses for the project's files of an extension, or null when no line matching it names the extension.</summary>
+    /// <summary>The format the last <c>formats</c> line matching a project chooses for its locale files, or null when no line matches it; asking counts the line as applied.</summary>
     /// <param name="project">The project file, as a full path.</param>
-    /// <param name="extension">The extension, with its leading dot.</param>
-    LocaleFormatSelection? GetFormatSelection(string project, string extension);
-
-    /// <summary>The format the last <c>formats</c> line matching a project chooses for each extension it names, for a project whose formats the run can't tell, as one it doesn't load.</summary>
-    /// <param name="project">The project file, as a full path.</param>
-    IReadOnlyList<LocaleFormatSelection> GetFormatSelections(string project);
+    LocaleFormatSelection? GetFormatSelection(string project);
 
     /// <summary>What the configuration got wrong, and which of its entries that can match only what the run reads applied to no file it reached.</summary>
     IReadOnlyList<LintingDiagnostic> GetDiagnostics();

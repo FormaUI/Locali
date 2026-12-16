@@ -87,15 +87,15 @@ each pack as a source of its own, and LOC0024 reports a file whose name starts w
 the solution builds or references. `Forma.Framework.Localization`'s README walks the whole
 layout; this document covers the linter.
 
-A file is read through the format its project's build resolves for its extension. A backend
-declares its format through the core's `LocaleFileFormat` attribute, and a project resolves each
-format an assembly it references declares. Forma's JSON is
-the format the tool carries, told by its implementation rather than its extension; it reads a
-project that resolves no format, as a library referencing only the core, and a file no project
-owns. A project resolving two formats for one extension is
-[LOC0032](docs/linting-rules.md#loc0032--a-project-resolves-two-formats-for-one-extension) until
-its `.locali.json` chooses one, and [Rules](docs/linting-rules.md#each-projects-formats) sets out
-what a run does with a format it doesn't read.
+A project's files are read through the one format its build resolves, as its application reads
+them through the one backend it registers. A backend declares its format through the core's
+`LocaleFileFormat` attribute, and a project resolves each format an assembly it references
+declares. Forma's JSON is the format the tool carries, told by its implementation rather than its
+extension; it reads a project that resolves no format, as a library referencing only the core,
+and a file no project reads. A project resolving two formats is
+[LOC0032](docs/linting-rules.md#loc0032--a-project-resolves-two-formats) until its `.locali.json`
+chooses one, and [Rules](docs/linting-rules.md#each-projects-formats) sets out what a run does
+with a format it doesn't read.
 
 ## Options
 
@@ -143,10 +143,11 @@ or embeds it, so a sandbox beside them, or a project the solution does not list,
 what it exists to prove. A `.locali.json` file's `excludeFiles` entry does the same without a
 flag on every invocation, its `ignoreDiagnostics` entry leaves a named file out of named rules,
 its `localeSources` entry says where each part of the tree keeps its entries, its `formats` entry
-chooses the format a project reads an extension through where its build resolves two, and its
-`hints` entry tells the linter what it cannot read in the code, such as the member a compiled
-library's locale is read for. A run reads one such file, the nearest at or above the path it was
-given; [Rules](docs/linting-rules.md) describes all five entries under the linting configuration.
+chooses the format a project reads its files through where its build resolves two or the run
+can't see every format it resolves, and its `hints` entry tells the linter what it cannot read
+in the code, such as the member a compiled library's locale is read for. A run reads one such
+file, the nearest at or above the path it was given; [Rules](docs/linting-rules.md) describes all
+five entries under the linting configuration.
 
 `--severity` decides what counts as a finding. An error is something the runtime will get wrong;
 a warning is something worth changing that still loads.
@@ -379,8 +380,8 @@ under 100, a file rule in the 100s, and a callsite rule in the 200s.
 | LOC0028 | Error | A hint names a type, a member or a package that is not there or not of the kind the hint reads |
 | LOC0029 | Error | A hint disagrees with another written for the same member, or with the type the flow reaches on its own |
 | LOC0030 | Error | Under `--strict-runtime`, a project takes a package of Forma's localization runtime at a version other than the one Locali targets |
-| LOC0032 | Error | A project resolves two formats for one extension, and its `formats` entry chooses neither |
-| LOC0034 | Error | A `formats` choice names no format the project resolves for the extension |
+| LOC0032 | Error | A project resolves two formats, and its `formats` entry chooses neither |
+| LOC0034 | Error | A `formats` choice names no format the project resolves, or two |
 | LOC0100 | Error | The file is not one readable JSON object |
 | LOC0101 | Error | The file carries no `$localization` entry |
 | LOC0102 | Warning | The metadata entry is not the file's first property |
@@ -441,7 +442,7 @@ either project.
 | Engine | `Configuration/` | Reading `.locali.json` into the linting configuration a run applies, with the hints it states and those each library of the run carries, and `.locale.json` for the runtime's rule |
 | Engine | `Diagnostics/` | `LintingCode`, the `LintingCodes` catalogue, `LintingDiagnostic`, and what a run found and how far it checked its lookups |
 | Engine | `Documents/` | The locale format, `ILocaleFormat`, and `LocaleFormat`, which inspects a locale file through the runtime's own format into its ordered entries and sections with their places |
-| Engine | `Formats/` | Finding the formats a project's references declare, and choosing the one it reads each extension through |
+| Engine | `Formats/` | Finding the formats a project's references declare, and choosing the one it reads its files through |
 | Engine | `Linting/` | The services that drive file and schema linting, and the rule each of a format's findings is reported under |
 | Engine | `Projects/` | MSBuild loading, the runtime's localization core each project compiles against, and the record of which release of Locali targets which version of it |
 | Engine | `Rules/` | Rule contracts, rule contexts, shared hole-name reading |

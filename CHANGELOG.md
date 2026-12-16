@@ -59,17 +59,22 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
 - [LOC0126](docs/linting-rules.md#loc0126--a-finding-no-rule-names) reports, in the format's own words, what a file's
   format finds wrong with it that no rule of this release names: an error where the runtime refuses the file for it,
   and a warning where the runtime reads the file regardless.
-- A project's locale files are read through the formats its build resolves, found from the `LocaleFileFormat`
+- A project's locale files are read through the one format its build resolves, found from the `LocaleFileFormat`
   attributes of the assemblies it references, as
-  [D14](docs/decisions.md#d14-each-file-read-through-the-formats-of-the-build-that-reads-it) decides and
+  [D14](docs/decisions.md#d14-each-file-read-through-the-formats-of-the-build-that-reads-it) and
+  [D15](docs/decisions.md#d15-one-format-for-each-application) decide and
   [Each project's formats](docs/linting-rules.md#each-projects-formats) sets out. A project resolving no format, or
-  Forma's JSON, is read as before. A file whose name ends with no extension the project resolves a format for is not
-  one of its locale files, and the run reads no file through a format the tool doesn't carry.
-- [LOC0032](docs/linting-rules.md#loc0032--a-project-resolves-two-formats-for-one-extension), an error, reports a
-  project resolving two formats for one extension, whose files of that extension go unread.
-- A `formats` entry in `.locali.json` chooses the format a project reads an extension through, and
+  Forma's JSON alone, is read as before. A file whose name ends with no extension of the project's format is not one
+  of its locale files, and the run reads no file through a format the tool doesn't carry.
+- A project the run can't see whole, one loaded without its restore output, missing a reference, or that would not
+  load, as a project in a language Locali doesn't read, is read only through the format its `formats` entry chooses,
+  as [D17](docs/decisions.md#d17-a-project-the-run-cant-see-whole-is-read-through-its-choice) decides, since its
+  application may read through a format the run can't see. Choose Forma's JSON there to have its files read.
+- [LOC0032](docs/linting-rules.md#loc0032--a-project-resolves-two-formats), an error, reports a project resolving two
+  formats, whatever their extensions, whose files go unread.
+- A `formats` entry in `.locali.json` chooses the format a project reads its files through, and
   [LOC0034](docs/linting-rules.md#loc0034--a-format-choice-the-project-doesnt-resolve), an error, reports a choice
-  naming no format the project resolves. A choice that is the last match for no project resolving its extension is
+  naming no format the project resolves. A choice that is the last match for no project resolving a format is
   [LOC0021](docs/linting-rules.md#loc0021--an-entry-applied-to-nothing).
 
 ## `1.0.0-preview.29`

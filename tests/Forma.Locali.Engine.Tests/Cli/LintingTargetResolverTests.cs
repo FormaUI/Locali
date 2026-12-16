@@ -220,6 +220,23 @@ public sealed class LintingTargetResolverTests
     }
 
     [Fact]
+    public void Should_give_a_locale_file_beneath_an_F_sharp_project_to_it()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var project = directory.Write(Path.Combine("Fs", "Contoso.Fs.fsproj"), "<Project />");
+        var file = directory.Write(Path.Combine("Fs", ".locales", LocalizationFileFakeData.HebrewName), LocalizationFileFakeData.Valid);
+
+        // Act
+        var target = new LintingTargetResolver(new LintingConfiguration(directory.Root), LocaleFormatTestFactory.Json).Resolve(directory.Root);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal(project, target.ProjectsByFile[file]),
+            () => Assert.Equal([project], target.Projects));
+    }
+
+    [Fact]
     public void Should_record_the_project_owning_each_file_it_found()
     {
         // Arrange
