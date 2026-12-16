@@ -16,6 +16,17 @@ internal static class CompilerCommandLine
     // Every project of a run references the same framework assemblies, which are read from disk once.
     private static readonly ConcurrentDictionary<(string Path, MetadataReferenceProperties Properties), MetadataReference> References = new();
 
+    /// <summary>The path of each assembly the arguments reference, as the compiler reads them.</summary>
+    /// <param name="arguments">The arguments the project's build would hand the compiler.</param>
+    /// <param name="projectDirectory">The folder relative paths among the arguments start from.</param>
+    /// <param name="language">The language the arguments are written for, as <see cref="LanguageNames"/> spells it.</param>
+    public static IReadOnlyList<string> ReferencedAssemblies(IReadOnlyList<string> arguments, string projectDirectory, string language)
+    {
+        var parsed = Frontend.For(language).Parser.Parse(arguments, projectDirectory, sdkDirectory: null, additionalReferenceDirectories: null);
+
+        return [.. parsed.MetadataReferences.Select(reference => reference.Reference)];
+    }
+
     /// <summary>The compilation the arguments describe, its generators' output included.</summary>
     /// <param name="arguments">The arguments the project's build would hand the compiler.</param>
     /// <param name="projectDirectory">The folder relative paths among the arguments start from.</param>

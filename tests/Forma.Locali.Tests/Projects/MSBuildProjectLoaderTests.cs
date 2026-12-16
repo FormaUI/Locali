@@ -484,6 +484,71 @@ public sealed class MSBuildProjectLoaderTests
     }
 
     [Fact]
+    public async Task Should_read_every_reference_of_a_Visual_Basic_project_its_compiler_is_handed_together()
+    {
+        // Arrange — the build hands the compiler every reference in one argument, and a project reading them all reads its files.
+        using var directory = new TempDirectory();
+        var token = TestContext.Current.CancellationToken;
+        directory.Write(".locali.json", """{ "formats": { "**": { ".json": "Contoso.Backend.BackendFormat" } } }""");
+        directory.Write("Widget.vb", """
+            Namespace Scratch
+                Public NotInheritable Class Widget
+                End Class
+            End Namespace
+            """);
+        directory.Write(Path.Combine(".locales", LocalizationFileFakeData.HebrewName), LocalizationFileFakeData.Unreadable);
+        var project = directory.Write("Scratch.vbproj", $"""
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net10.0</TargetFramework>
+              </PropertyGroup>
+              <ItemGroup>
+                <Reference Include="Forma.Framework.Localization" HintPath="{typeof(IStringLocale).Assembly.Location}" />
+              </ItemGroup>
+            </Project>
+            """);
+
+        // Act
+        var (exitCode, output) = await LocaliToolRunner.RunAsync(token, "--path", project, "--severity", "warning");
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal(1, exitCode),
+            () => Assert.Contains(LintingCodes.InvalidJson.Id, output, StringComparison.Ordinal),
+            () => Assert.Contains(LintingCodes.StaleConfigurationEntry.Id, output, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Should_read_a_reference_the_compiler_is_handed_under_an_alias()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var token = TestContext.Current.CancellationToken;
+        directory.Write(".locali.json", """{ "formats": { "**": { ".json": "Contoso.Backend.BackendFormat" } } }""");
+        directory.Write("Widget.cs", "namespace Scratch; public sealed class Widget;");
+        directory.Write(Path.Combine(".locales", LocalizationFileFakeData.HebrewName), LocalizationFileFakeData.Unreadable);
+        var project = directory.Write("Scratch.csproj", $"""
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net11.0</TargetFramework>
+              </PropertyGroup>
+              <ItemGroup>
+                <Reference Include="Forma.Framework.Localization" HintPath="{typeof(IStringLocale).Assembly.Location}" Aliases="FormaCore" />
+              </ItemGroup>
+            </Project>
+            """);
+
+        // Act
+        var (exitCode, output) = await LocaliToolRunner.RunAsync(token, "--path", project, "--severity", "warning");
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal(1, exitCode),
+            () => Assert.Contains(LintingCodes.InvalidJson.Id, output, StringComparison.Ordinal),
+            () => Assert.Contains(LintingCodes.StaleConfigurationEntry.Id, output, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Should_report_a_project_referencing_packages_that_was_never_restored()
     {
         // Arrange — the package is never fetched, so the project's assets file is never written.

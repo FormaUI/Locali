@@ -91,7 +91,7 @@ public sealed class LintingTargetResolver(ILintingConfiguration lintingConfigura
         => Path.GetFileName(file).Equals(LintingConfiguration.FileName, StringComparison.OrdinalIgnoreCase);
 
     private static bool IsProjectFile(string file)
-        => Path.GetExtension(file).ToUpperInvariant() is ".CSPROJ" or ".VBPROJ";
+        => Path.GetExtension(file).ToUpperInvariant() is ".CSPROJ" or ".VBPROJ" or ".FSPROJ";
 
     private LintingTarget FromFiles(IEnumerable<string> files)
     {

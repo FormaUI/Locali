@@ -23,7 +23,6 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
 {
     private const string RazorSuffix = "_razor.g.cs";
     private const string PrepareResourceNamesTarget = "PrepareResourceNames";
-    private const string ReferenceArgument = "/reference:";
 
     // The build hands each language's compiler its arguments under an item named for that compiler.
     private static readonly Dictionary<string, ProjectLanguage> Languages = new(StringComparer.OrdinalIgnoreCase)
@@ -167,9 +166,7 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
         var isLocalePack = instance.GetPropertyValue("IsLocalePack").Equals("true", StringComparison.OrdinalIgnoreCase);
 
         var builtAssemblies = GetBuiltAssemblies(instance);
-        var missingAssemblies = arguments
-            .Where(argument => argument.StartsWith(ReferenceArgument, StringComparison.OrdinalIgnoreCase))
-            .Select(argument => argument[ReferenceArgument.Length..].Trim('"'))
+        var missingAssemblies = CompilerCommandLine.ReferencedAssemblies(arguments, Path.GetDirectoryName(path)!, language.Name)
             .Where(assembly => !File.Exists(assembly) && !builtAssemblies.ContainsKey(assembly))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 

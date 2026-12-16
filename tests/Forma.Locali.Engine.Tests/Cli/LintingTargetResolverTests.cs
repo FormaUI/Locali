@@ -249,13 +249,14 @@ public sealed class LintingTargetResolverTests
         directory.Write(Path.Combine("App", "Widget.cs"), "class Widget;");
         var pack = directory.Write(Path.Combine("Packs", "Contoso.Locales.Hebrew.vbproj"), "<Project />");
         directory.Write(Path.Combine("Packs", "Contoso", "he.yaml"), "Widget: {}");
+        var backend = directory.Write(Path.Combine("Yaml", "Contoso.Yaml.fsproj"), "<Project />");
 
         // Act
         var target = new LintingTargetResolver(new LintingConfiguration(directory.Root), LocaleFormatTestFactory.Json).Resolve(directory.Root);
 
         // Assert
         Assert.Multiple(
-            () => Assert.Equal([application, pack], target.ProjectFiles.Order(StringComparer.Ordinal)),
+            () => Assert.Equal([application, pack, backend], target.ProjectFiles.Order(StringComparer.Ordinal)),
             () => Assert.Equal([application], target.Projects));
     }
 
