@@ -1220,6 +1220,78 @@ public sealed class LintingServiceTests
     }
 
     [Fact]
+    public async Task Should_hold_an_applications_lookup_of_a_library_type_a_file_of_the_application_the_format_throws_reading_may_answer_inconclusive()
+    {
+        // Arrange — the application's own Hebrew files may carry entries for the library's Widget, and its format throws reading one.
+        using var directory = new TempDirectory();
+        var libraryPath = directory.Write(Path.Combine("Widgets", "Contoso.Widgets.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        directory.Write(Path.Combine("Widgets", ".locales", "Widget.he.loc"), LineFile("he", "Today=Hayom"));
+        var library = CompilationTestFactory.Referenced("namespace Contoso.Widgets; public sealed class Widget;").WithAssemblyName("Contoso.Widgets");
+        var page = directory.Write(Path.Combine("Contoso.App", "Page.cs"), """
+            using Forma.Framework.Localization;
+
+            namespace Contoso.App;
+
+            public sealed class Page
+            {
+                private IStringLocale<Contoso.Widgets.Widget> L { get; } = default!;
+
+                public void Show() => _ = L["Tomorrow"];
+            }
+            """);
+        directory.Write(Path.Combine("Contoso.App", ".locales", "Page.he.loc"), LineFile("he", "Today=Hayom"));
+        var backend = LocaleBackendTestFactory.Shared("Contoso.Backend.AppHebrew", LocaleBackendTestFactory.LineBackend(reading: ThrowsIn("Contoso.App/.locales/Page.he.loc")));
+        var app = LineProject(directory.Write(Path.Combine("Contoso.App", "Contoso.App.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />"""), Application("Contoso.App", library, page), backend);
+        var loader = new StubProjectLoader(new LoadedProject(libraryPath, library, false, false), app);
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal([LintingCodes.UnusableLocaleFormat], result.Diagnostics.Codes()),
+            () => Assert.Equal([LintingCodes.MissingLocalization], result.Inconclusive.Select(finding => finding.Diagnostic.Code)));
+    }
+
+    [Fact]
+    public async Task Should_hold_a_lookup_a_file_of_a_parent_culture_the_format_throws_reading_may_answer_inconclusive()
+    {
+        // Arrange — a lookup in Austrian German falls back to German, whose file the format throws reading.
+        using var directory = new TempDirectory();
+        var project = directory.Write("Contoso.App.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        directory.Write(Path.Combine(".locales", "Page.de-AT.loc"), LineFile("de-AT", "Today=Heute"));
+        directory.Write(Path.Combine(".locales", "Page.de.loc"), LineFile("de", "Tomorrow=Morgen"));
+        var backend = LocaleBackendTestFactory.Shared("Contoso.Backend.German", LocaleBackendTestFactory.LineBackend(reading: ThrowsIn("Page.de.loc")));
+        var loader = new StubProjectLoader(LineProject(project, CompilationTestFactory.ReferencedFiles("Contoso.App", WritePage(directory)), backend));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal([LintingCodes.UnusableLocaleFormat], result.Diagnostics.Codes()),
+            () => Assert.Equal([LintingCodes.MissingLocalization], result.Inconclusive.Select(finding => finding.Diagnostic.Code)));
+    }
+
+    [Fact]
+    public async Task Should_count_a_library_lookup_one_reading_checks_and_another_leaves_a_file_unread_for_short_of_fully_checked()
+    {
+        // Arrange — the application, read first, reads the library's entry through Forma's JSON, and the site's format throws reading its line file.
+        using var directory = new TempDirectory();
+        var (library, libraryProject, _) = LibraryProject(directory, ("Widget.he.json", LocalizationFileFakeData.ForCulture("he", "Tomorrow", "מחר")), ("Widget.he.loc", LineFile("he", "Tomorrow=Machar")));
+        var backend = LocaleBackendTestFactory.Shared("Contoso.Backend.Widget", LocaleBackendTestFactory.LineBackend(reading: ThrowsIn("Widget.he.loc")));
+        var site = LineProject(directory.Write(Path.Combine("Contoso.Site", "Contoso.Site.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />"""), Application("Contoso.Site", library), backend);
+        var loader = new StubProjectLoader(libraryProject, JsonApplication(directory, "Contoso.App", library), site);
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal((1, 0, 1), (result.Coverage.Lookups, result.Coverage.FullyChecked, result.Coverage.PartiallyChecked)),
+            () => Assert.Equal(new Dictionary<string, int> { ["unavailableFormat"] = 1 }, result.Coverage.Reasons));
+    }
+    [Fact]
     public async Task Should_count_a_lookup_a_file_the_format_throws_reading_may_answer_short_of_fully_checked_for_an_unavailable_format()
     {
         // Arrange

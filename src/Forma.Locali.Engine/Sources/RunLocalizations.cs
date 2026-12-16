@@ -12,7 +12,7 @@ public sealed class RunLocalizations
     private readonly Dictionary<string, ProjectLocalization> _byAssembly = [with(StringComparer.Ordinal)];
     private readonly Dictionary<string, ILocaleFileFormat> _formats = [with(StringComparer.OrdinalIgnoreCase)];
     private readonly HashSet<string> _unreadAssemblies = [with(StringComparer.Ordinal)];
-    private ILookup<string, CultureInfo?> _unreadCultures = Enumerable.Empty<CultureInfo?>().ToLookup(_ => string.Empty);
+    private ILookup<string, CultureInfo> _unreadCultures = Enumerable.Empty<CultureInfo>().ToLookup(_ => string.Empty);
     private string? _namesExtension;
 
     private RunLocalizations()
@@ -76,10 +76,9 @@ public sealed class RunLocalizations
         ArgumentException.ThrowIfNullOrEmpty(assemblyName);
         ArgumentNullException.ThrowIfNull(isCulture);
 
-        // A file whose name the run can't read may be in any culture.
         bool HoldsUnread(string name)
         {
-            return _unreadCultures[name].Any(culture => culture is null || isCulture(culture));
+            return _unreadCultures[name].Any(isCulture);
         }
 
         return HoldsUnread(assemblyName)

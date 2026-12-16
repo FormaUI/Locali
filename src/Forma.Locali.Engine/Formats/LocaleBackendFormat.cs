@@ -13,7 +13,7 @@ using Forma.Locali.Diagnostics;
 internal sealed class LocaleBackendFormat(ILocaleFileFormat backend, string extension, LocaleFormatIdentity identity, bool isReported) : ILocaleFileFormat, ILocaleFileInspector
 {
     private readonly ILocaleFileInspector _inspector = (ILocaleFileInspector)backend;
-    private readonly ConcurrentDictionary<string, string> _readFailures = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, (string Problem, string CultureName)> _readFailures = new(StringComparer.OrdinalIgnoreCase);
 
     /// <inheritdoc />
     public string Extension { get; } = extension;
@@ -21,8 +21,8 @@ internal sealed class LocaleBackendFormat(ILocaleFileFormat backend, string exte
     /// <summary>The backend's own type, as its load context bound it.</summary>
     public Type BackendType { get; } = backend.GetType();
 
-    /// <summary>The problem reading each file met, keyed by the name it was read under.</summary>
-    public IReadOnlyDictionary<string, string> ReadFailures => _readFailures;
+    /// <summary>The problem reading each file met and the culture it was read for, keyed by the name it was read under.</summary>
+    public IReadOnlyDictionary<string, (string Problem, string CultureName)> ReadFailures => _readFailures;
 
     /// <inheritdoc />
     public LocaleFile Read(Stream stream, string fileName, string cultureName)
@@ -39,7 +39,7 @@ internal sealed class LocaleBackendFormat(ILocaleFileFormat backend, string exte
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             var problem = $"reading it throws ({exception.Message})";
-            _readFailures.TryAdd(fileName, problem);
+            _readFailures.TryAdd(fileName, (problem, cultureName));
 
             throw new LocaleBackendException(this, problem, exception);
         }
@@ -48,7 +48,7 @@ internal sealed class LocaleBackendFormat(ILocaleFileFormat backend, string exte
         if (file is { Root: null })
         {
             const string Problem = "reading it returns a file without its root";
-            _readFailures.TryAdd(fileName, Problem);
+            _readFailures.TryAdd(fileName, (Problem, cultureName));
 
             throw new LocaleBackendException(this, Problem);
         }

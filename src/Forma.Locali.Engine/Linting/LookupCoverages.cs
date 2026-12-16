@@ -13,10 +13,10 @@ internal static class LookupCoverages
     private const string KeyFromParameter = "keyFromParameter";
 
     /// <summary>The coverage of a run's lookups.</summary>
-    /// <param name="lookups">The lookups writing their key, each with the types the flow settled for it, the entries the run read for each assembly where it checked the lookup, and the assembly of the project holding it.</param>
+    /// <param name="lookups">The lookups writing their key, each with the types the flow settled for it, the entries each reading of its project read for each assembly, and the assembly of the project holding it.</param>
     /// <param name="unreadKeys">Where a lookup writes its key as an expression.</param>
     /// <param name="unforwarded">The keys taken from a parameter that some call writes otherwise, or that no call of the run writes at all.</param>
-    public static LookupCoverage Of(IReadOnlyList<(LocalizerLookup Lookup, RunLocalizations Localizations, string? ReaderAssembly)> lookups, IReadOnlyList<FileLinePositionSpan> unreadKeys, IReadOnlyList<ForwardedKey> unforwarded)
+    public static LookupCoverage Of(IReadOnlyList<(LocalizerLookup Lookup, IReadOnlyList<RunLocalizations> Readings, string? ReaderAssembly)> lookups, IReadOnlyList<FileLinePositionSpan> unreadKeys, IReadOnlyList<ForwardedKey> unforwarded)
     {
         int fullyChecked = 0, partiallyChecked = 0, notChecked = 0, byAnalysis = 0, byVerifiedHint = 0, byHint = 0;
         var reasons = new SortedDictionary<string, int>(StringComparer.Ordinal);
@@ -30,14 +30,15 @@ internal static class LookupCoverages
             }
         }
 
-        // A lookup is checked against each certain type whose entries the run reads, from the project building the type's assembly;
-        // what kept it short of that is named for the path that ended, or for the alternatives, the entries or the files it could not use.
-        foreach (var (lookup, localizations, readerAssembly) in lookups)
+        // A lookup is checked against each certain type whose entries a reading reads, from the project building the type's assembly, and
+        // falls short where any reading left files unread that may hold them; what kept it short is named for the path that ended, or for
+        // the alternatives, the entries or the files it could not use.
+        foreach (var (lookup, readings, readerAssembly) in lookups)
         {
             var certain = lookup.Origins.Where(origin => !origin.IsApproximate).ToArray();
-            var read = certain.Where(origin => origin.Type.ContainingAssembly?.Name is { Length: > 0 } name && localizations.ForAssembly(name) is not null).ToArray();
+            var read = certain.Where(origin => origin.Type.ContainingAssembly?.Name is { Length: > 0 } name && readings.Any(localizations => localizations.ForAssembly(name) is not null)).ToArray();
             var unreadFormat = certain.Where(origin => origin.Type.ContainingAssembly?.Name is { Length: > 0 } name
-                && (localizations.IsUnread(name) || (localizations.ForAssembly(name) is not null && localizations.MayBeSupplied(name, readerAssembly, _ => true)))).ToArray();
+                && readings.Any(localizations => localizations.IsUnread(name) || (localizations.ForAssembly(name) is not null && localizations.MayBeSupplied(name, readerAssembly, _ => true)))).ToArray();
 
             var shortfalls = new SortedSet<string>(lookup.Gaps.Select(gap => Camel(gap.Kind.ToString())), StringComparer.Ordinal);
             if (certain.Length < lookup.Origins.Count)
@@ -143,7 +144,7 @@ internal static class LookupCoverages
 
         if (certain.Length > 0 && unreadFormat.Length == certain.Length)
         {
-            return $"The lookup reads '{string.Join("', '", certain.Select(origin => origin.Type.Name).Distinct(StringComparer.Ordinal))}', whose assembly's locale files the run left unread, since it can't read them through the format its application reads them with, so no rule could check '{lookup.Key.Text}'.";
+            return $"The lookup reads '{string.Join("', '", certain.Select(origin => origin.Type.Name).Distinct(StringComparer.Ordinal))}', whose assembly's locale files the run left unread, since it can't read them through the format they're read with, so no rule could check '{lookup.Key.Text}'.";
         }
 
         return certain.Length > 0
