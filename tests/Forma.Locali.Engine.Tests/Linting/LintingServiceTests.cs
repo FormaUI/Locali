@@ -792,7 +792,7 @@ public sealed class LintingServiceTests
     }
 
     [Fact]
-    public async Task Should_leave_a_lookup_a_file_the_format_throws_reading_may_answer_alone()
+    public async Task Should_hold_a_lookup_a_file_the_format_throws_reading_may_answer_inconclusive()
     {
         // Arrange — the throwing file may hold the entry the other file leaves out.
         using var directory = new TempDirectory();
@@ -806,18 +806,62 @@ public sealed class LintingServiceTests
         var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        Assert.Equal([LintingCodes.UnusableLocaleFormat], result.Diagnostics.Codes());
+        Assert.Multiple(
+            () => Assert.Equal([LintingCodes.UnusableLocaleFormat], result.Diagnostics.Codes()),
+            () => Assert.Equal([(project, LintingCodes.MissingLocalization, InconclusiveReason.UnreadFiles)], result.Inconclusive.Select(finding => (finding.Project, finding.Diagnostic.Code, finding.Reason))));
     }
 
     [Fact]
-    public async Task Should_leave_a_culture_a_file_the_format_throws_reading_may_localize_a_type_in_alone()
+    public async Task Should_report_a_lookup_no_file_the_format_throws_reading_could_answer()
     {
-        // Arrange — the throwing file may localize Page in Spanish, which another file of the assembly carries.
+        // Arrange — the throwing file is French, which no Hebrew reader of Page reads.
+        using var directory = new TempDirectory();
+        var project = directory.Write("Contoso.App.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        directory.Write(Path.Combine(".locales", "Page.he.loc"), LineFile("he", "Today=Hayom"));
+        directory.Write(Path.Combine(".locales", "Page.fr.loc"), LineFile("fr", "Tomorrow=Demain"));
+        var backend = LocaleBackendTestFactory.Shared("Contoso.Backend.French", LocaleBackendTestFactory.LineBackend(reading: ThrowsIn("Page.fr.loc")));
+        var loader = new StubProjectLoader(LineProject(project, CompilationTestFactory.ReferencedFiles("Contoso.App", WritePage(directory)), backend));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal([LintingCodes.UnusableLocaleFormat, LintingCodes.MissingLocalization], result.Diagnostics.Codes().OrderBy(code => code.Id)),
+            () => Assert.Empty(result.Inconclusive));
+    }
+
+    [Fact]
+    public async Task Should_hold_a_type_a_file_the_format_throws_reading_may_localize_inconclusive()
+    {
+        // Arrange — Page has no entries in the Hebrew the assembly carries, and the throwing file may give it some.
+        using var directory = new TempDirectory();
+        var project = directory.Write("Contoso.App.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        directory.Write(Path.Combine(".locales", "Other.he.loc"), LineFile("he", "Today=Hayom"));
+        directory.Write(Path.Combine(".locales", "Page.fr.loc"), LineFile("fr", "Tomorrow=Demain"));
+        directory.Write("Other.cs", "namespace Contoso.App; public sealed class Other;");
+        var backend = LocaleBackendTestFactory.Shared("Contoso.Backend.French", LocaleBackendTestFactory.LineBackend(reading: ThrowsIn("Page.fr.loc")));
+        var loader = new StubProjectLoader(LineProject(project, CompilationTestFactory.ReferencedFiles("Contoso.App", WritePage(directory), Path.Combine(directory.Root, "Other.cs")), backend));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal([LintingCodes.UnusableLocaleFormat], result.Diagnostics.Codes()),
+            () => Assert.Equal([LintingCodes.UnlocalizedType], result.Inconclusive.Select(finding => finding.Diagnostic.Code)));
+    }
+
+    [Fact]
+    public async Task Should_hold_a_culture_a_file_the_format_throws_reading_may_localize_a_type_in_inconclusive()
+    {
+        // Arrange — the throwing file may localize Page in Spanish, which another file of the assembly carries for Other, as Hebrew is.
         using var directory = new TempDirectory();
         var project = directory.Write("Contoso.App.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
         directory.Write(Path.Combine(".locales", "Page.he.loc"), LineFile("he", "Tomorrow=Machar"));
         directory.Write(Path.Combine(".locales", "Page.es.loc"), LineFile("es", "Tomorrow=Manana"));
         directory.Write(Path.Combine(".locales", "Other.es.loc"), LineFile("es", "Today=Hoy"));
+        directory.Write(Path.Combine(".locales", "Other.he.loc"), LineFile("he", "Today=Hayom"));
         directory.Write("Other.cs", "namespace Contoso.App; public sealed class Other;");
         var backend = LocaleBackendTestFactory.Shared("Contoso.Backend.Spanish", LocaleBackendTestFactory.LineBackend(reading: ThrowsIn("Page.es.loc")));
         var loader = new StubProjectLoader(LineProject(project, CompilationTestFactory.ReferencedFiles("Contoso.App", WritePage(directory), Path.Combine(directory.Root, "Other.cs")), backend));
@@ -826,11 +870,13 @@ public sealed class LintingServiceTests
         var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        Assert.Equal([LintingCodes.UnusableLocaleFormat], result.Diagnostics.Codes());
+        Assert.Multiple(
+            () => Assert.Equal([LintingCodes.UnusableLocaleFormat], result.Diagnostics.Codes()),
+            () => Assert.Equal([LintingCodes.MissingCultureCoverage], result.Inconclusive.Select(finding => finding.Diagnostic.Code)));
     }
 
     [Fact]
-    public async Task Should_leave_a_lookup_a_file_the_format_throws_reading_may_answer_alone_where_the_projects_core_version_can_not_be_read()
+    public async Task Should_hold_a_lookup_a_file_the_format_throws_reading_may_answer_inconclusive_where_the_projects_core_version_can_not_be_read()
     {
         // Arrange
         using var directory = new TempDirectory();
@@ -844,11 +890,13 @@ public sealed class LintingServiceTests
         var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, new StubProjectLoader(loaded)).RunAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        Assert.Empty(result.Diagnostics);
+        Assert.Multiple(
+            () => Assert.Empty(result.Diagnostics),
+            () => Assert.Equal([LintingCodes.MissingLocalization], result.Inconclusive.Select(finding => finding.Diagnostic.Code)));
     }
 
     [Fact]
-    public async Task Should_leave_a_lookup_a_pack_file_the_format_throws_reading_may_answer_alone()
+    public async Task Should_hold_a_lookup_a_pack_file_the_format_throws_reading_may_answer_inconclusive()
     {
         // Arrange — the application reads the pack through its own format, which throws reading the pack's file.
         using var directory = new TempDirectory();
@@ -861,7 +909,9 @@ public sealed class LintingServiceTests
         var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        Assert.Equal([LintingCodes.UnusableLocaleFormat], result.Diagnostics.Codes());
+        Assert.Multiple(
+            () => Assert.Equal([LintingCodes.UnusableLocaleFormat], result.Diagnostics.Codes()),
+            () => Assert.Equal([LintingCodes.MissingLocalization], result.Inconclusive.Select(finding => finding.Diagnostic.Code)));
     }
 
     [Fact]
@@ -1025,7 +1075,7 @@ public sealed class LintingServiceTests
     }
 
     [Fact]
-    public async Task Should_leave_a_key_a_pack_the_application_does_not_reference_may_answer_alone()
+    public async Task Should_hold_a_key_a_pack_the_application_does_not_reference_may_answer_inconclusive()
     {
         // Arrange — the pack is read through Forma's JSON alone, and a run that hosted it beside the application would read its file.
         using var directory = new TempDirectory();
@@ -1038,7 +1088,66 @@ public sealed class LintingServiceTests
         var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        Assert.DoesNotContain(result.Diagnostics, diagnostic => diagnostic.Code == LintingCodes.MissingLocalization);
+        Assert.Multiple(
+            () => Assert.DoesNotContain(result.Diagnostics, diagnostic => diagnostic.Code == LintingCodes.MissingLocalization),
+            () => Assert.Contains(result.Inconclusive, finding => finding.Diagnostic.Code == LintingCodes.MissingLocalization && finding.Reason == InconclusiveReason.UnreadFiles));
+    }
+
+    [Fact]
+    public async Task Should_report_a_key_no_file_of_a_pack_the_application_does_not_reference_could_answer()
+    {
+        // Arrange — the pack's one file is Hebrew, which no Spanish reader of Page reads.
+        using var directory = new TempDirectory();
+        var (_, packProject) = LinePack(directory);
+        directory.Write(Path.Combine(".locales", "Page.es.loc"), LineFile("es", "Today=Hoy"));
+        var app = Application("Contoso.App", CompilationTestFactory.Referenced(), WritePage(directory));
+        var loader = new StubProjectLoader(packProject, LineProject(directory.Write("Contoso.App.csproj", """<Project Sdk="Microsoft.NET.Sdk" />"""), app));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Contains(result.Diagnostics, diagnostic => diagnostic.Code == LintingCodes.MissingLocalization),
+            () => Assert.Empty(result.Inconclusive));
+    }
+
+    [Fact]
+    public async Task Should_count_a_lookup_a_file_the_format_throws_reading_may_answer_short_of_fully_checked_for_an_unavailable_format()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var project = directory.Write("Contoso.App.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        directory.Write(Path.Combine(".locales", "Page.he.loc"), LineFile("he", "Tomorrow=Machar"));
+        directory.Write(Path.Combine(".locales", "Page.fr.loc"), LineFile("fr", "Tomorrow=Demain"));
+        var backend = LocaleBackendTestFactory.Shared("Contoso.Backend.French", LocaleBackendTestFactory.LineBackend(reading: ThrowsIn("Page.fr.loc")));
+        var loader = new StubProjectLoader(LineProject(project, CompilationTestFactory.ReferencedFiles("Contoso.App", WritePage(directory)), backend));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        var coverage = result.Coverage;
+        Assert.Multiple(
+            () => Assert.Equal((1, 0, 1, 0), (coverage.Lookups, coverage.FullyChecked, coverage.PartiallyChecked, coverage.Unchecked)),
+            () => Assert.Equal(new Dictionary<string, int> { ["unavailableFormat"] = 1 }, coverage.Reasons));
+    }
+
+    [Fact]
+    public async Task Should_count_a_lookup_of_a_project_whose_format_the_run_can_not_use_unchecked_for_an_unavailable_format()
+    {
+        // Arrange — the format's runtime assembly is on no disk, so the run reads none of the project's files.
+        using var directory = new TempDirectory();
+        var project = directory.Write("Contoso.App.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var app = CompilationTestFactory.ReferencedFiles("Contoso.App", WritePage(directory)).AddReferences(YamlBackend());
+        var loader = new StubProjectLoader(new LoadedProject(project, app, false, false));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        var entry = Assert.Single(result.Coverage.UncheckedLookups);
+        Assert.Equal(["unavailableFormat"], entry.Reasons);
     }
 
     [Fact]

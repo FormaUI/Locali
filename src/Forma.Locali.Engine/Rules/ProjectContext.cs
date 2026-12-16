@@ -1,5 +1,7 @@
 namespace Forma.Locali.Rules;
 
+using System.Globalization;
+
 using Forma.Locali.Diagnostics;
 using Forma.Locali.Projects;
 using Forma.Locali.Sources;
@@ -52,6 +54,17 @@ public sealed class ProjectContext(
         return Localization is { } own && own.AssemblyName == assemblyName ? own : Run?.ForAssembly(assemblyName);
     }
 
+    /// <summary>Whether a locale file the run left unread may localize a type of the owner's assembly in a culture the predicate accepts: one of the assembly's own, one a locale pack holds for it, or, where this project is an application, one of its own.</summary>
+    /// <param name="owner">The locale files of the assembly declaring the type.</param>
+    /// <param name="isCulture">Whether a culture is one the finding concerns.</param>
+    public bool MayBeSupplied(ProjectLocalization owner, Func<CultureInfo, bool> isCulture)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        ArgumentNullException.ThrowIfNull(isCulture);
+
+        return Run?.MayBeSupplied(owner.AssemblyName, Localization?.AssemblyName, isCulture) ?? false;
+    }
+
     /// <summary>Everything the rules reported.</summary>
     public IReadOnlyList<LintingDiagnostic> Reported
         => _reported;
@@ -60,19 +73,21 @@ public sealed class ProjectContext(
     /// <param name="code">The rule reporting.</param>
     /// <param name="path">The file the diagnostic is about.</param>
     /// <param name="message">What is wrong, in a sentence.</param>
-    public void Report(LintingCode code, string path, string message)
+    /// <param name="restsOnUnreadFiles">Whether the diagnostic says something is missing that a locale file the run left unread may supply.</param>
+    public void Report(LintingCode code, string path, string message, bool restsOnUnreadFiles = false)
     {
         ArgumentNullException.ThrowIfNull(code);
         ArgumentException.ThrowIfNullOrEmpty(path);
 
-        _reported.Add(new LintingDiagnostic(path, 1, 1, code.DefaultSeverity, code, message));
+        _reported.Add(new LintingDiagnostic(path, 1, 1, code.DefaultSeverity, code, message) { RestsOnUnreadFiles = restsOnUnreadFiles });
     }
 
     /// <summary>Reports against the key a callsite writes.</summary>
     /// <param name="code">The rule reporting.</param>
     /// <param name="site">The callsite whose key the diagnostic is about.</param>
     /// <param name="message">What is wrong, in a sentence.</param>
-    public void Report(LintingCode code, LocalizerLookup site, string message)
+    /// <param name="restsOnUnreadFiles">Whether the diagnostic says something is missing that a locale file the run left unread may supply.</param>
+    public void Report(LintingCode code, LocalizerLookup site, string message, bool restsOnUnreadFiles = false)
     {
         ArgumentNullException.ThrowIfNull(code);
         ArgumentNullException.ThrowIfNull(site);
@@ -83,6 +98,9 @@ public sealed class ProjectContext(
             site.Key.Location.StartLinePosition.Character + 1 + site.Key.TextOffset,
             code.DefaultSeverity,
             code,
-            message));
+            message)
+        {
+            RestsOnUnreadFiles = restsOnUnreadFiles,
+        });
     }
 }

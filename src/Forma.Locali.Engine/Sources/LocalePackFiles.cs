@@ -95,11 +95,11 @@ public static class LocalePackFiles
     public static IReadOnlyList<LoadedProject> ProjectsNamed(LoadedProject project, IReadOnlyCollection<string> extensions, LoadedProjects projects)
         => [.. FilesNaming(project, extensions, projects).Select(file => file.Project).Distinct()];
 
-    /// <summary>Each embedded file of a locale pack whose resource name, read with one of the given extensions, names a project of the run, with the project and the assembly name the file's name starts with, once for each reading naming one.</summary>
+    /// <summary>Each embedded file of a locale pack whose resource name, read with one of the given extensions, names a project of the run, with the project, the assembly name the file's name starts with and the culture it gives the file, once for each reading naming one.</summary>
     /// <param name="project">The locale pack.</param>
     /// <param name="extensions">The extensions of the formats whose files are named, each with its leading dot.</param>
     /// <param name="projects">Every project the run loaded, which the names are resolved against.</param>
-    public static IReadOnlyList<(string Path, LoadedProject Project, string AssemblyName)> FilesNaming(LoadedProject project, IReadOnlyCollection<string> extensions, LoadedProjects projects)
+    public static IReadOnlyList<(string Path, LoadedProject Project, string AssemblyName, string Culture)> FilesNaming(LoadedProject project, IReadOnlyCollection<string> extensions, LoadedProjects projects)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(extensions);
@@ -111,7 +111,7 @@ public static class LocalePackFiles
         }
 
         var (built, knownNames) = Assemblies(projects);
-        var named = new List<(string Path, LoadedProject Project, string AssemblyName)>();
+        var named = new List<(string Path, LoadedProject Project, string AssemblyName, string Culture)>();
 
         foreach (var (path, name) in resourceNames)
         {
@@ -121,7 +121,7 @@ public static class LocalePackFiles
                     && new PackFileName(name, fileName, Starting(fileName, knownNames)).AssemblyName is { } assemblyName
                     && built.GetValueOrDefault(assemblyName) is { } target)
                 {
-                    named.Add((path, target, assemblyName));
+                    named.Add((path, target, assemblyName, fileName.Culture));
                 }
             }
         }

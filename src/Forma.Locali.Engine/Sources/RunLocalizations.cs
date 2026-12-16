@@ -1,5 +1,7 @@
 namespace Forma.Locali.Sources;
 
+using System.Globalization;
+
 using Forma.Framework.Localization.Files;
 using Forma.Locali.Projects;
 
@@ -9,6 +11,8 @@ public sealed class RunLocalizations
     private readonly Dictionary<string, ProjectLocalization?> _byProject = [with(StringComparer.OrdinalIgnoreCase)];
     private readonly Dictionary<string, ProjectLocalization> _byAssembly = [with(StringComparer.Ordinal)];
     private readonly Dictionary<string, ILocaleFileFormat> _formats = [with(StringComparer.OrdinalIgnoreCase)];
+    private readonly HashSet<string> _unreadAssemblies = [with(StringComparer.Ordinal)];
+    private ILookup<string, CultureInfo?> _unreadCultures = Enumerable.Empty<CultureInfo?>().ToLookup(_ => string.Empty);
     private string? _namesExtension;
 
     private RunLocalizations()
@@ -22,13 +26,17 @@ public sealed class RunLocalizations
     /// <param name="packs">Every locale pack of the run.</param>
     /// <param name="builtAssemblies">Every assembly a project of the run builds.</param>
     /// <param name="namesExtension">The extension the locale files of a project the run reads none of end with, which their names are read by, or null where the run can't tell it.</param>
+    /// <param name="unreadFiles">The locale files of the projects given that the run left unread, asked for once every project's files are read; none unless given.</param>
+    /// <param name="unreadAssemblies">The assemblies built by projects of the run whose locale files it read none of, none unless given.</param>
     public static RunLocalizations Resolve(
         Func<LoadedProject, ILocaleFileFormat> formatOf,
         IReadOnlyList<LoadedProject> projects,
         Func<string, IReadOnlyList<string>> localizationFilesOf,
         IReadOnlyList<LocalePack> packs,
         IReadOnlyList<BuiltAssembly> builtAssemblies,
-        string? namesExtension = null)
+        string? namesExtension = null,
+        Func<IReadOnlyList<UnreadLocaleFile>>? unreadFiles = null,
+        IReadOnlyCollection<string>? unreadAssemblies = null)
     {
         ArgumentNullException.ThrowIfNull(formatOf);
         ArgumentNullException.ThrowIfNull(projects);
@@ -37,6 +45,7 @@ public sealed class RunLocalizations
         ArgumentNullException.ThrowIfNull(builtAssemblies);
 
         var run = new RunLocalizations { _namesExtension = namesExtension };
+        run._unreadAssemblies.UnionWith(unreadAssemblies ?? []);
 
         // Projects building one assembly, one per platform, are told apart by path, and the first by path speaks for the assembly.
         foreach (var project in projects.OrderBy(project => project.Path, StringComparer.Ordinal))
@@ -52,7 +61,38 @@ public sealed class RunLocalizations
             }
         }
 
+        // Which files a format failed on is known only once it has read them all.
+        run._unreadCultures = (unreadFiles?.Invoke() ?? []).ToLookup(file => file.AssemblyName, file => file.Culture, StringComparer.Ordinal);
+
         return run;
+    }
+
+    /// <summary>Whether a locale file the run left unread may localize a type of the assembly in a culture the predicate accepts: one of the assembly's own, one a locale pack holds for it, or, where the assembly reading the type is an application, one of the application's.</summary>
+    /// <param name="assemblyName">The assembly declaring the type.</param>
+    /// <param name="readerAssemblyName">The assembly of the project whose lookup reads the type, or null where none does.</param>
+    /// <param name="isCulture">Whether a culture is one the finding concerns.</param>
+    public bool MayBeSupplied(string assemblyName, string? readerAssemblyName, Func<CultureInfo, bool> isCulture)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(assemblyName);
+        ArgumentNullException.ThrowIfNull(isCulture);
+
+        // A file whose name the run can't read may be in any culture.
+        bool HoldsUnread(string name)
+        {
+            return _unreadCultures[name].Any(culture => culture is null || isCulture(culture));
+        }
+
+        return HoldsUnread(assemblyName)
+            || (readerAssemblyName is { } reader && reader != assemblyName && _byAssembly.GetValueOrDefault(reader) is { IsApplication: true } && HoldsUnread(reader));
+    }
+
+    /// <summary>Whether a project of the run builds the assembly and the run read none of its locale files, its format being one it can't read through.</summary>
+    /// <param name="assemblyName">The assembly's name.</param>
+    public bool IsUnread(string assemblyName)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(assemblyName);
+
+        return _unreadAssemblies.Contains(assemblyName);
     }
 
     /// <summary>The extension the project's locale files end with, which their names are read by: that of the format the run read them through, the one given for a project it read none of, or null where the run can't tell it.</summary>

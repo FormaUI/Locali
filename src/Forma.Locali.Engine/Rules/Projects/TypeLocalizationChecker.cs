@@ -56,7 +56,8 @@ public sealed class TypeLocalizationChecker : IProjectRuleChecker
                     context.Report(
                         Code,
                         site,
-                        $"'{typeName}', the type the lookup reads through {origin.Root}{HintClause(site, origin)}, has no entries in '{culture.Name}', a culture {owner.AssemblyName}'s locale files carry, so every key read for it renders in the source language there.");
+                        $"'{typeName}', the type the lookup reads through {origin.Root}{HintClause(site, origin)}, has no entries in '{culture.Name}', a culture {owner.AssemblyName}'s locale files carry, so every key read for it renders in the source language there.",
+                        context.MayBeSupplied(owner, _ => true));
                 }
             }
         }

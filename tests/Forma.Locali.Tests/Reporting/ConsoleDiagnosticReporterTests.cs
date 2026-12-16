@@ -173,6 +173,33 @@ public sealed class ConsoleDiagnosticReporterTests
     }
 
     [Fact]
+    public async Task Should_count_each_finding_an_unread_file_leaves_inconclusive_apart_after_the_summary()
+    {
+        // Arrange
+        await using var writer = new StringWriter();
+        var reporter = new ConsoleDiagnosticReporter(writer);
+        var undefined = new LintingDiagnostic("he.json", 3, 3, LintingSeverity.Error, LintingCodes.ReservedShapedKey, "Unknown.") { IsUnrecognized = true };
+        var missing = new LintingDiagnostic("Page.cs", 9, 31, LintingSeverity.Warning, LintingCodes.MissingLocalization, "Missing.") { RestsOnUnreadFiles = true };
+        var result = new LintingResult([], 1, [], 0)
+        {
+            Inconclusive = [new("Alpha.csproj", undefined), new("Beta.csproj", missing) { Reason = InconclusiveReason.UnreadFiles }],
+        };
+
+        // Act
+        await reporter.ReportAsync(result, TestContext.Current.CancellationToken);
+
+        // Assert
+        var lines = writer.ToString().TrimEnd().Split(Environment.NewLine);
+        Assert.Equal(
+            [
+                "Linted 1 file(s); no diagnostics.",
+                "1 finding(s) were inconclusive, since they rest on what Locali's runtime does not define in a project on another version; pass --verbose or --report to list each.",
+                "1 finding(s) were inconclusive, since a locale file the run left unread may supply what they find missing; pass --verbose or --report to list each.",
+            ],
+            lines);
+    }
+
+    [Fact]
     public async Task Should_list_each_item_every_count_stands_for_before_the_summary_in_its_order_when_verbose()
     {
         // Arrange — one item behind each count the summary makes.

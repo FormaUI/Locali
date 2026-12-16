@@ -12,6 +12,9 @@ public sealed record LintingDiagnostic(string Path, int Line, int Column, Lintin
     /// <summary>Whether the finding rests on a construct the runtime Locali targets does not define, which a runtime of another version may.</summary>
     public bool IsUnrecognized { get; init; }
 
+    /// <summary>Whether the finding says an entry or a type's localization is missing where a locale file the run left unread may supply it.</summary>
+    public bool RestsOnUnreadFiles { get; init; }
+
     /// <summary>The severity as a build log writes it.</summary>
     public string SeverityLabel
         => Severity == LintingSeverity.Error ? "error" : "warning";

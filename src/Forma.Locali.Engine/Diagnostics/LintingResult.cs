@@ -23,7 +23,7 @@ public sealed record LintingResult(
     /// <summary>The runtime's localization core each project of the run compiles against and how it stands to the one Locali targets, ordered by project, a project compiling against none left out.</summary>
     public IReadOnlyList<RuntimeCompatibility> RuntimeCompatibility { get; init; } = [];
 
-    /// <summary>Each finding the run holds inconclusive in a project on another version of the runtime, since it rests on what the runtime Locali targets does not define, ordered by project and then by file and position; a finding in a file several such projects read is listed under each.</summary>
+    /// <summary>Each finding the run holds inconclusive, with why, ordered by project and then by file and position: one resting on what the runtime Locali targets does not define, under each project on another version reading its file, and one saying something is missing that a locale file the run left unread may supply, under the project it was found for.</summary>
     public IReadOnlyList<InconclusiveFinding> Inconclusive { get; init; } = [];
 
     /// <summary>Each place the linting configuration names something Locali has retired, ordered as the file writes them.</summary>

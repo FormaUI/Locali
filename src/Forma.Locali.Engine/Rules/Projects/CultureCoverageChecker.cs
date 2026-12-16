@@ -51,7 +51,8 @@ public sealed class CultureCoverageChecker : IProjectRuleChecker
                 context.Report(
                     Code,
                     filePath,
-                    $"'{typeName}' is localized in '{answeredFamily}' here, and has no entry anywhere for '{family}', so it renders in the source language for every '{family}' reader.");
+                    $"'{typeName}' is localized in '{answeredFamily}' here, and has no entry anywhere for '{family}', so it renders in the source language for every '{family}' reader.",
+                    context.MayBeSupplied(localization, candidate => GetFamily(candidate) == family));
             }
         }
     }

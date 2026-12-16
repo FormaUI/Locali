@@ -99,9 +99,14 @@ public sealed class ConsoleDiagnosticReporter(TextWriter writer, bool verbose = 
             await WriteAsync($"{unverified.Length} project(s) compile against a build of Forma's localization runtime Locali cannot hold to the {LocalizationRuntime.Version} it targets; {where}.", cancellationToken).ConfigureAwait(false);
         }
 
-        if (inconclusive.Count > 0)
+        if (CountInconclusive(result, InconclusiveReason.UndefinedByRuntime) is > 0 and var undefinedCount)
         {
-            await WriteAsync($"{inconclusive.Count} finding(s) were inconclusive, since they rest on what Locali's runtime does not define in a project on another version; {where}.", cancellationToken).ConfigureAwait(false);
+            await WriteAsync($"{undefinedCount} finding(s) were inconclusive, since they rest on what Locali's runtime does not define in a project on another version; {where}.", cancellationToken).ConfigureAwait(false);
+        }
+
+        if (CountInconclusive(result, InconclusiveReason.UnreadFiles) is > 0 and var unreadCount)
+        {
+            await WriteAsync($"{unreadCount} finding(s) were inconclusive, since a locale file the run left unread may supply what they find missing; {where}.", cancellationToken).ConfigureAwait(false);
         }
 
         if (result.Suppressed.Count == 0)
@@ -128,6 +133,10 @@ public sealed class ConsoleDiagnosticReporter(TextWriter writer, bool verbose = 
 
         await WriteAsync(hint, cancellationToken).ConfigureAwait(false);
     }
+
+    // A finding is counted once for each reason, however many projects hold it inconclusive.
+    private static int CountInconclusive(LintingResult result, InconclusiveReason reason)
+        => result.Inconclusive.Where(finding => finding.Reason == reason).Select(finding => finding.Diagnostic).Distinct().Count();
 
     // The linting configuration reports under 100, a file rule in the 100s, and a callsite rule in the
     // 200s, so the range gives the brief its lines.

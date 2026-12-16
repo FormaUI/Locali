@@ -47,7 +47,7 @@ public sealed class JsonDiagnosticReporter(string path) : IDiagnosticReporter
             [
                 .. result.RuntimeCompatibility.Select(compatibility => RuntimeCompatibilityEntry.From(
                     compatibility,
-                    result.Inconclusive.Where(finding => finding.Project == compatibility.Project).Select(finding => finding.Diagnostic))),
+                    result.Inconclusive.Where(finding => finding.Reason == InconclusiveReason.UndefinedByRuntime && finding.Project == compatibility.Project).Select(finding => finding.Diagnostic))),
             ]);
 
         var stream = File.Create(_path);

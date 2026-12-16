@@ -98,14 +98,23 @@ through a package or through another project. Forma's JSON backend,
   and it is LOC0032 as well where it resolves two formats the run sees and its `formats` entry
   chooses no format for it.
 
-A project whose files the run doesn't read may keep any of its entries in them, and a locale
-pack doing so may keep the entries of each project its embedded files name. So may a project or
-a pack holding a file a loaded format throws reading. A pack that no project of a reading
-references is unread in that reading in the same way, counting every file it embeds, whatever its
-extension. The rules over
-names still hold each file that is certainly one of its locale files, such as LOC0025. No rule
-reads those projects' files together, and no rule holds their lookups, or a lookup of one of
-their types, to a type's entries.
+A project whose files the run doesn't read may keep any of its entries in them, so no rule reads
+its files together, and no rule holds its lookups, or a lookup of one of its types, to a type's
+entries. The rules over names still hold each file that is certainly one of its locale files,
+such as LOC0025.
+
+A file the run leaves unread beside files it reads leaves the rest checked. Such a file is one a
+loaded format throws reading, or one of a locale pack that no project of a reading references,
+which is unread in that reading, whatever its extension. It may keep any entry for the types of
+the assembly it localizes, its project's or the one a pack's file names, in the culture its name
+gives it. So a finding that an entry or a type's localization is missing is **inconclusive**
+where such a file may supply it: one localizing the type's assembly, or one of the application
+whose lookup reads the type, in a culture the finding concerns, or in any culture where the run can't
+read the file's name. That holds for LOC0119, LOC0207 and LOC0217. An inconclusive finding never
+fails a run: the summary counts them apart from those of a project on another version,
+`--verbose` lists each under its code, and the JSON report counts them. Every other finding of
+the project is reported, and a lookup such a file may answer counts as short of fully checked,
+for `unavailableFormat`.
 
 ## Linting configuration (LOC0020–LOC0099)
 
@@ -847,7 +856,9 @@ lookup reads it; a regional culture, `es-419` among them, answers where its neut
 `es`, does not, and the reverse, since one stands for the family; or the only entries a culture
 carries for the type come from a `$shared` block above it, a folder's or an outer type's, which
 answers for every type beneath and says nothing about this one. A `$shared` block in the type's
-own section or file is the type's own and counts.
+own section or file is the type's own and counts. Where a file the run left unread may localize
+the type in the missing family, the finding is inconclusive, as
+[Each project's formats](#each-projects-formats) sets out.
 
 ### LOC0120 — Two files give an entry different texts
 
@@ -1203,7 +1214,9 @@ returns nothing the walk can read; a type derived from the lookup's own override
 holding the lookup, so its instances never run it; the lookup goes through Microsoft's
 `IStringLocalizer` where the run does not have Forma's adapter answer it, so it reads the
 localizer's own resources; a parent culture answers, since `es-419` reads `es` for what it does
-not declare; or the run did not name the project's files.
+not declare; or the run did not name the project's files. Where a file the run left unread may
+hold the entry, in the culture or one it reads, the finding is inconclusive, as
+[Each project's formats](#each-projects-formats) sets out.
 
 ### LOC0209 — A key with holes and no words
 
@@ -1303,6 +1316,8 @@ leaves out; a culture where a `$shared` block above it gives it entries, to whic
 its keys, or where a parent culture or the lookup's application gives it any; its assembly's
 files carry no culture; no project of the run builds the type's assembly; or the walk from the
 lookup reaches no type, or only alternatives it cannot pair with the lookup, as for LOC0207.
+Where a file the run left unread may give the type entries, in any culture, the finding is
+inconclusive, as [Each project's formats](#each-projects-formats) sets out.
 
 ### LOC0218 — A gender expression without `other`
 

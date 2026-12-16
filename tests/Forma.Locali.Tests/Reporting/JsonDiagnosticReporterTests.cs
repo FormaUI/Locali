@@ -184,6 +184,29 @@ public sealed class JsonDiagnosticReporterTests
     }
 
     [Fact]
+    public async Task Should_leave_a_finding_an_unread_file_leaves_inconclusive_out_of_the_projects_runtime()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var report = Path.Combine(directory.Root, "report.json");
+        var finding = new LintingDiagnostic("Page.cs", 9, 31, LintingSeverity.Warning, LintingCodes.MissingLocalization, "Missing.") { RestsOnUnreadFiles = true };
+        var result = new LintingResult([], 1, [], 0)
+        {
+            RuntimeCompatibility = [new("Alpha.csproj", LocalizationRuntimeSource.Package, LocalizationRuntime.Version, RuntimeCompatibilityStatus.Matched)],
+            Inconclusive = [new("Alpha.csproj", finding) { Reason = InconclusiveReason.UnreadFiles }],
+        };
+
+        // Act
+        await new JsonDiagnosticReporter(report).ReportAsync(result, TestContext.Current.CancellationToken);
+
+        // Assert
+        var written = LintReportTestReader.Read(await File.ReadAllTextAsync(report, TestContext.Current.CancellationToken));
+        Assert.Multiple(
+            () => Assert.Equal(1, written.InconclusiveCount),
+            () => Assert.Empty(Assert.Single(written.RuntimeCompatibility).Inconclusive));
+    }
+
+    [Fact]
     public async Task Should_create_the_directory_the_report_goes_into()
     {
         // Arrange

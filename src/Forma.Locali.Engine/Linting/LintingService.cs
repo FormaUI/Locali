@@ -1,6 +1,7 @@
 namespace Forma.Locali.Linting;
 
 using System.Collections.Concurrent;
+using System.Globalization;
 
 using Forma.Framework.Localization.Files;
 using Forma.Locali.Cli;
@@ -246,7 +247,8 @@ public sealed class LintingService(
         }
 
         // What the linting configuration leaves out never reaches the result, whatever the severity. A finding resting on what Locali's
-        // runtime does not define is inconclusive where every project reading it may define it, and is listed under each rather than reported.
+        // runtime does not define is inconclusive where every project reading it may define it, and one saying something is missing that an
+        // unread file may supply is inconclusive in the project it was found for; each is listed under its projects rather than reported.
         var reported = new List<LintingDiagnostic>();
         var inconclusiveFindings = new List<InconclusiveFinding>();
         foreach (var (diagnostic, project) in all.Where(entry => !IsLeftOut(entry.Diagnostic)))
@@ -255,6 +257,10 @@ public sealed class LintingService(
             if (diagnostic.IsUnrecognized && owners.Count > 0 && owners.All(partial.ContainsKey))
             {
                 inconclusiveFindings.AddRange(owners.Select(reader => new InconclusiveFinding(partial[reader], diagnostic)));
+            }
+            else if (diagnostic.RestsOnUnreadFiles && owners.Count > 0)
+            {
+                inconclusiveFindings.AddRange(owners.Select(reader => new InconclusiveFinding(reader, diagnostic) { Reason = InconclusiveReason.UnreadFiles }));
             }
             else
             {
@@ -492,7 +498,7 @@ public sealed class LintingService(
         diagnostics.AddRange(flow.GetDiagnostics().Select(Unowned));
 
         var coverage = LookupCoverages.Of(
-            [.. checkedProjects.SelectMany((entry, index) => entry.Callsites.Select(lookup => (lookup, checkedAgainst[index]!)))],
+            [.. checkedProjects.SelectMany((entry, index) => entry.Callsites.Select(lookup => (lookup, checkedAgainst[index]!, entry.Project.Compilation?.AssemblyName)))],
             [.. linted.SelectMany(entry => entry.Sources.UnreadKeys)],
             [.. forwarded.Unforwarded.Where(key => wanted.Contains(key.Key.Path))]);
 
@@ -528,43 +534,58 @@ public sealed class LintingService(
 
         // A file the reading's backend throws reading may hold any entry, as a file of a format the run doesn't read may.
         var readFailures = (reading.Format.Format?.RuntimeFormat as LocaleBackendFormat)?.ReadFailures ?? new Dictionary<string, string>();
-        bool HoldsFailure(IEnumerable<string> files)
-        {
-            return files.Any(file => readFailures.ContainsKey(Path.GetFullPath(file)));
-        }
 
-        // A reading through a format the run doesn't read keeps entries no rule sees, and so does a pack the reading doesn't reach, read in
-        // other readings alone, or one holding a file it throws reading. Such a pack keeps the entries of each project its embedded files
-        // name as well, any of them where the reading doesn't reach it, so no rule reads those projects' files together or says a type of
-        // theirs lacks an entry. Each name still answers to the rules over names.
+        // A reading through a format the run doesn't read reads none of the files of the projects it reaches. A pack the reading doesn't reach
+        // is read in other readings alone, so its embedded files are unread here, each for the project it names, any of them where the reading
+        // doesn't reach it. Each name still answers to the rules over names.
         HashSet<string> unread = reading.Format.Format is null ? [with(StringComparer.OrdinalIgnoreCase), .. reading.Reach] : [with(StringComparer.OrdinalIgnoreCase)];
-        unread.UnionWith(resolvedPacks.Where(pack => HoldsFailure(pack.FileNames.Keys)).Select(pack => Path.GetFullPath(pack.Project.Path)));
         LocalePack[] unreadPacks = [.. resolvedPacks.Where(pack => unread.Contains(Path.GetFullPath(pack.Project.Path)) || !reading.Reach.Contains(Path.GetFullPath(pack.Project.Path)))];
-        unread.UnionWith(unreadPacks
-            .SelectMany(pack => LocalePackFiles.ProjectsNamed(pack.Project, reading.Reach.Contains(Path.GetFullPath(pack.Project.Path)) ? ExtensionsOf(reading.Format, pack.Project) : EmbeddedExtensions(pack.Project), projects))
-            .Select(project => Path.GetFullPath(project.Path)));
         LocalePack[] packs = [.. resolvedPacks.Select(pack => unreadPacks.Contains(pack) ? WithoutEntries(pack) : pack)];
+        LoadedProject[] reached = [.. projects.All.Where(project => reading.Reach.Contains(Path.GetFullPath(project.Path)) && !unread.Contains(Path.GetFullPath(project.Path)))];
 
-        // A type's entries are read from its own assembly's project, so every project the reading reaches is resolved before any rule reads
-        // them, and resolved again without each project holding a file the reading's backend threw reading.
-        RunLocalizations Resolve()
+        // A file the reading's backend throws reading is unread as well, for its own project or for the project a pack's file names, and the
+        // backend has thrown on each only once the reading has read them all.
+        IReadOnlyList<UnreadLocaleFile> UnreadFiles()
         {
-            return RunLocalizations.Resolve(
-                RuntimeFormatOf,
-                [.. projects.All.Where(project => reading.Reach.Contains(Path.GetFullPath(project.Path)) && !unread.Contains(Path.GetFullPath(project.Path)))],
-                FilesOf,
-                packs,
-                builtAssemblies,
-                reading.Format.Format?.RuntimeFormat.Extension ?? reading.Format.Extensions?.MaxBy(extension => extension.Length));
+            var files = new List<UnreadLocaleFile>();
+            foreach (var pack in unreadPacks)
+            {
+                var extensions = reading.Reach.Contains(Path.GetFullPath(pack.Project.Path)) ? ExtensionsOf(reading.Format, pack.Project) : EmbeddedExtensions(pack.Project);
+                files.AddRange(LocalePackFiles.FilesNaming(pack.Project, extensions, projects).Select(named => new UnreadLocaleFile(Path.GetFullPath(named.Path), named.AssemblyName, CultureInfo.GetCultureInfo(named.Culture))));
+            }
+
+            foreach (var pack in packs.Except(unreadPacks))
+            {
+                files.AddRange(pack.FileNames
+                    .Where(pair => readFailures.ContainsKey(Path.GetFullPath(pair.Key)) && pair.Value.AssemblyName is not null)
+                    .Select(pair => new UnreadLocaleFile(Path.GetFullPath(pair.Key), pair.Value.AssemblyName!, CultureInfo.GetCultureInfo(pair.Value.FileName.Culture))));
+            }
+
+            foreach (var project in reached.Where(project => !project.IsLocalePack && project.Compilation?.AssemblyName is { Length: > 0 }))
+            {
+                var localesDir = RuntimeConfigFile.ReadLocalesDir(project.Path);
+                files.AddRange(FilesOf(project.Path)
+                    .Select(Path.GetFullPath)
+                    .Where(readFailures.ContainsKey)
+                    .Select(file => new UnreadLocaleFile(
+                        file,
+                        project.Compilation!.AssemblyName!,
+                        LocalizationFileName.ReadInProject(file, project.Path, RuntimeFormatOf(project).Extension, localesDir) is { } name ? CultureInfo.GetCultureInfo(name.Culture) : null)));
+            }
+
+            return files;
         }
 
-        var localizations = Resolve();
-        string[] failed = [.. reading.Reach.Where(project => !unread.Contains(project) && HoldsFailure(FilesOf(project)))];
-        if (failed.Length > 0)
-        {
-            unread.UnionWith(failed);
-            localizations = Resolve();
-        }
+        // A type's entries are read from its own assembly's project, so every project the reading reaches is resolved before any rule reads them.
+        var localizations = RunLocalizations.Resolve(
+            RuntimeFormatOf,
+            reached,
+            FilesOf,
+            packs,
+            builtAssemblies,
+            reading.Format.Format?.RuntimeFormat.Extension ?? reading.Format.Extensions?.MaxBy(extension => extension.Length),
+            UnreadFiles,
+            [.. projects.All.Where(project => unread.Contains(Path.GetFullPath(project.Path))).Select(project => project.Compilation?.AssemblyName).OfType<string>()]);
 
         return (packs, localizations);
     }

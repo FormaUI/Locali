@@ -7,7 +7,7 @@ using Forma.Locali.Diagnostics;
 /// <param name="DiagnosticCount">How many diagnostics the run produced.</param>
 /// <param name="SuppressedCount">How many diagnostics were left out, whether by severity or by a file's own configuration.</param>
 /// <param name="IgnoredCount">How many of those a file's own configuration left out, rather than the severity.</param>
-/// <param name="InconclusiveCount">How many findings the run holds inconclusive, since they rest on what Locali's runtime does not define in a project on another version, each counted once.</param>
+/// <param name="InconclusiveCount">How many findings the run holds inconclusive, each counted once: those resting on what Locali's runtime does not define in a project on another version, and those saying something is missing that a locale file the run left unread may supply.</param>
 /// <param name="Diagnostics">The diagnostics themselves.</param>
 /// <param name="Obsolete">Each place the linting configuration names something Locali has retired.</param>
 /// <param name="Coverage">How far the run checked the lookups writing their keys.</param>

@@ -78,7 +78,15 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   [LOC0031](docs/linting-rules.md#loc0031--a-format-with-no-runtime-assembly), an error, reports a format whose runtime
   assembly isn't on disk, and [LOC0033](docs/linting-rules.md#loc0033--a-format-that-cant-be-used), an error, one the
   run can't use, or a file such a format fails reading or inspecting, by throwing or by returning what can't be read,
-  which the run leaves unread rather than stopping, holding no lookup to the entries it may supply.
+  which the run leaves unread rather than stopping.
+- A finding that an entry or a type's localization is missing, under
+  [LOC0119](docs/linting-rules.md#loc0119--a-type-answered-in-one-culture-family-and-left-out-of-another),
+  [LOC0207](docs/linting-rules.md#loc0207--a-key-is-not-answered-in-a-culture-its-type-is-localized-in) or
+  [LOC0217](docs/linting-rules.md#loc0217--a-type-lookups-read-is-localized-in-no-culture), is inconclusive where a
+  locale file the run left unread may supply it, such as one a format throws reading, in a culture the finding
+  concerns, as [Rules](docs/linting-rules.md#each-projects-formats) sets out. The summary counts such findings apart,
+  `--verbose` lists each, and a lookup such a file may answer, or one of a type whose files the run read none of, counts
+  in the report's coverage as short of fully checked, for `unavailableFormat`.
 - A library or a locale pack that an application of the run references is read through the application's format, its
   files and its lookups alike, as its runtime reads them, rather than through the library's own, as
   [D14](docs/decisions.md#d14-each-file-read-through-the-formats-of-the-build-that-reads-it) decides. A library that

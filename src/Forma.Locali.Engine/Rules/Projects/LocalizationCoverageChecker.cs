@@ -69,7 +69,8 @@ public sealed class LocalizationCoverageChecker : IProjectRuleChecker
                     context.Report(
                         Code,
                         site,
-                        $"'{site.Key.Text}' has no entry in '{filePath}', which localizes '{typeName}' in '{culture.Name}', the type the lookup reads through {origin.Root}{HintClause(site, origin)}, so it renders in the source language there.");
+                        $"'{site.Key.Text}' has no entry in '{filePath}', which localizes '{typeName}' in '{culture.Name}', the type the lookup reads through {origin.Root}{HintClause(site, origin)}, so it renders in the source language there.",
+                        context.MayBeSupplied(owner, candidate => IsReadFor(candidate, culture)));
                 }
             }
         }
@@ -95,6 +96,20 @@ public sealed class LocalizationCoverageChecker : IProjectRuleChecker
         {
             if (owner.Read(typeName, candidate).Any(entry => entry.Key == key)
                 || (lookupProject != owner && lookupProject.ReadApplication(owner.AssemblyName, typeName, candidate).Any(entry => entry.Key == key)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // A lookup in a culture reads the culture's entries and those of each culture above it.
+    private static bool IsReadFor(CultureInfo candidate, CultureInfo culture)
+    {
+        for (var reading = culture; reading.Name.Length != 0; reading = reading.Parent)
+        {
+            if (reading.Equals(candidate))
             {
                 return true;
             }

@@ -212,11 +212,14 @@ diagnostic, so the line after the summary counts those, `--verbose` lists each b
 summary, and the JSON report lists each.
 
 A run over a project on another version of Forma's localization runtime says so once for each
-version, and counts the findings it holds inconclusive there, which never fail it:
+version, and counts the findings it holds inconclusive there, which never fail it. It counts
+apart the findings it holds inconclusive because a locale file it left unread, as one a format
+throws reading, may supply what they find missing:
 
 ```text
 2 project(s) take 1.0.0-preview.33 of Forma's localization runtime while Locali targets 1.0.0-preview.31, so a finding resting on what Locali's runtime does not define there is inconclusive.
 3 finding(s) were inconclusive, since they rest on what Locali's runtime does not define in a project on another version; pass --verbose or --report to list each.
+1 finding(s) were inconclusive, since a locale file the run left unread may supply what they find missing; pass --verbose or --report to list each.
 ```
 
 A line after the summary counting lookups, referenced projects, unverified projects or findings
@@ -255,7 +258,8 @@ each was held to every type it reads with entries the run could read, to some, o
 confirmed (`verifiedHint`), or on a hint alone (`hint`); `reasons`, how many lookups each reason
 left short of fully checked: the kind of place a path ended, as `customFactory` or
 `externalCallers`, `approximate` alternatives, `unavailableEntries` for a type whose assembly no
-project of the run builds, `notFollowed` for a lookup found without a bound compilation, or in
+project of the run builds, `unavailableFormat` for a type whose locale files the run left some or
+all of unread, as through a format it can't use, `notFollowed` for a lookup found without a bound compilation, or in
 code no instance runs, `keyNotWritten` for a key written as an expression, or `keyFromParameter`
 for a key a parameter takes that some call writes otherwise; and `uncheckedLookups`, each lookup
 counted unchecked with its `path`, `line`, `column`, `reasons` and an `explanation` of what kept
