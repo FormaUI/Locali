@@ -220,6 +220,40 @@ public sealed class LintingTargetResolverTests
     }
 
     [Fact]
+    public void Should_read_a_file_of_an_extension_a_loaded_format_reads_as_a_locale_file()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var project = directory.Write("Scratch.csproj", "<Project />");
+        var file = directory.Write(Path.Combine(".locales", "he.loc"), "Save=Shmor");
+
+        // Act
+        var target = new LintingTargetResolver(new LintingConfiguration(directory.Root), LocaleFormatTestFactory.Json).Resolve(directory.Root, [".loc"]);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal([file], target.LocalizationFiles),
+            () => Assert.Equal([file], target.LocalizationFilesOf(project)));
+    }
+
+    [Fact]
+    public void Should_load_a_project_whose_folder_of_locale_files_holds_a_file_of_another_extension()
+    {
+        // Arrange — the project's format, which only loading it tells, may read the file, as a locale pack's does.
+        using var directory = new TempDirectory();
+        var project = directory.Write(Path.Combine("Pack", "Contoso.Pack.csproj"), "<Project />");
+        directory.Write(Path.Combine("Pack", ".locales", "Contoso.App", "he.loc"), "Save=Shmor");
+
+        // Act
+        var target = new LintingTargetResolver(new LintingConfiguration(directory.Root), LocaleFormatTestFactory.Json).Resolve(directory.Root);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal([project], target.Projects),
+            () => Assert.Empty(target.LocalizationFiles));
+    }
+
+    [Fact]
     public void Should_give_a_locale_file_beneath_an_F_sharp_project_to_it()
     {
         // Arrange

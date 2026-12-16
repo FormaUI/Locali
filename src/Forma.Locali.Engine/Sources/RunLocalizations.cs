@@ -8,25 +8,26 @@ public sealed class RunLocalizations
 {
     private readonly Dictionary<string, ProjectLocalization?> _byProject = [with(StringComparer.OrdinalIgnoreCase)];
     private readonly Dictionary<string, ProjectLocalization> _byAssembly = [with(StringComparer.Ordinal)];
+    private readonly Dictionary<string, ILocaleFileFormat> _formats = [with(StringComparer.OrdinalIgnoreCase)];
 
     private RunLocalizations()
     {
     }
 
     /// <summary>Resolves every project's locale files, each against the projects of the run and the packs naming its assembly.</summary>
-    /// <param name="format">The format the files are written in, read as the runtime reads it.</param>
+    /// <param name="formatOf">The format a project's files are written in, read as the runtime reads it.</param>
     /// <param name="projects">Every project the run loaded.</param>
     /// <param name="localizationFilesOf">The locale files a project owns, by the project's path.</param>
     /// <param name="packs">Every locale pack of the run.</param>
     /// <param name="builtAssemblies">Every assembly a project of the run builds.</param>
     public static RunLocalizations Resolve(
-        ILocaleFileFormat format,
+        Func<LoadedProject, ILocaleFileFormat> formatOf,
         IReadOnlyList<LoadedProject> projects,
         Func<string, IReadOnlyList<string>> localizationFilesOf,
         IReadOnlyList<LocalePack> packs,
         IReadOnlyList<BuiltAssembly> builtAssemblies)
     {
-        ArgumentNullException.ThrowIfNull(format);
+        ArgumentNullException.ThrowIfNull(formatOf);
         ArgumentNullException.ThrowIfNull(projects);
         ArgumentNullException.ThrowIfNull(localizationFilesOf);
         ArgumentNullException.ThrowIfNull(packs);
@@ -37,7 +38,9 @@ public sealed class RunLocalizations
         // Projects building one assembly, one per platform, are told apart by path, and the first by path speaks for the assembly.
         foreach (var project in projects.OrderBy(project => project.Path, StringComparer.Ordinal))
         {
+            var format = formatOf(project);
             var localization = ProjectLocaleFiles.Resolve(format, project, localizationFilesOf(project.Path), packs, builtAssemblies);
+            run._formats[project.Path] = format;
             run._byProject[project.Path] = localization;
 
             if (localization is not null)
@@ -47,6 +50,15 @@ public sealed class RunLocalizations
         }
 
         return run;
+    }
+
+    /// <summary>The format the run read the project's files through, or null where it read none of them.</summary>
+    /// <param name="project">The project, one of the run's.</param>
+    public ILocaleFileFormat? FormatOf(LoadedProject project)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+
+        return _formats.GetValueOrDefault(project.Path);
     }
 
     /// <summary>The project's locale files resolved against its types, or null when the project did not compile or is a locale pack.</summary>

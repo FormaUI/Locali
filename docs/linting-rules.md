@@ -53,8 +53,9 @@ backend, `Forma.Framework.Localization.Json`, declares the format for `.json`.
   any other file is none, as to its runtime.
 - A project resolving no format, as a library referencing only the core does, is read through
   Forma's JSON, the format the tool carries.
-- A project reads the files beneath its folder and each file it embeds from elsewhere. A file no
-  project of the run reads is read through Forma's JSON.
+- A project reads the files beneath its folder and each file it embeds from elsewhere. A `.json`
+  file no project of the run reads is read through Forma's JSON, and a file of another extension
+  no project reads goes unread.
 - A format is one implementation, its type and its assembly, however many references declare
   it. Forma's JSON is told by its implementation rather than by its extension, and is read
   through the tool's own copy, whatever extension a reference declares it for. Another format

@@ -92,8 +92,8 @@ them through the one backend it registers. A backend declares its format through
 `LocaleFileFormat` attribute, and a project resolves each format an assembly it references
 declares. Forma's JSON is the format the tool carries, told by its implementation rather than its
 extension; it reads a project that resolves no format, as a library referencing only the core,
-and a file no project reads. Any other format is loaded from the runtime assembly the project's
-build copies, in a load context of its own. A project resolving two formats is
+and a `.json` file no project reads. Any other format is loaded from the runtime assembly the
+project's build copies, in a load context of its own. A project resolving two formats is
 [LOC0032](docs/linting-rules.md#loc0032--a-project-resolves-two-formats) until its `.locali.json`
 chooses one, and [Rules](docs/linting-rules.md#each-projects-formats) sets out what a run does
 with a format it can't load or doesn't read.
@@ -134,8 +134,10 @@ Usage: locali --path <file-or-directory> [--report [<path>]] [--exclude <glob>]
 
 `--path` accepts a `.json` file, a `.cs`, `.vb` or `.razor` file, a `.csproj` or `.vbproj`, a
 `.sln`/`.slnx`, or a directory. A directory is searched for `.json`, `.cs`, `.vb` and `.razor`,
-skipping `bin` and `obj`. Source files are linted through the project that owns them, found by
-walking up to the nearest `.csproj` or `.vbproj`. A solution or a project is read as the
+skipping `bin` and `obj`, and for the extension of each format the run loads beside Forma's JSON.
+A project whose `.locales` folder holds a file of another extension is loaded too, so its format
+tells whether the file is one of its locale files. Source files are linted through the project
+that owns them, found by walking up to the nearest `.csproj` or `.vbproj`. A solution or a project is read as the
 projects the run loads, its own and, in a tree never built, the projects they reference: a file
 in its folder is read where the nearest project above it is one of them or one of them compiles
 or embeds it, so a sandbox beside them, or a project the solution does not list, goes unread.

@@ -53,7 +53,7 @@ public static class ProjectLinterTestFactory
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(localizationFiles);
 
-        var run = RunLocalizations.Resolve(LocaleFormatTestFactory.Json.RuntimeFormat, [project], _ => localizationFiles, packs ?? [], builtAssemblies ?? []);
+        var run = RunLocalizations.Resolve(_ => LocaleFormatTestFactory.Json.RuntimeFormat, [project], _ => localizationFiles, packs ?? [], builtAssemblies ?? []);
 
         return new ProjectLinter([checker]).Lint(project, localizationFiles, callsites ?? [], packs ?? [], run, restsOnUnrecognized: false);
     }

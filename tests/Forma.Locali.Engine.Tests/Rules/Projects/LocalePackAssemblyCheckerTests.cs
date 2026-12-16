@@ -123,7 +123,7 @@ public sealed class LocalePackAssemblyCheckerTests
     }
 
     private static IReadOnlyList<LintingDiagnostic> Check(LoadedProject project, IReadOnlyList<string> files, LoadedProjects projects)
-        => ProjectLinterTestFactory.Check(new LocalePackAssemblyChecker(), project, files, packs: LocalePackFiles.ResolveAll(LocaleFormatTestFactory.Json.RuntimeFormat, projects, _ => files));
+        => ProjectLinterTestFactory.Check(new LocalePackAssemblyChecker(), project, files, packs: LocalePackFiles.ResolveAll(_ => LocaleFormatTestFactory.Json.RuntimeFormat, projects, _ => files));
 
     private static LoadedProject Pack(TempDirectory directory, params string[] files)
     {

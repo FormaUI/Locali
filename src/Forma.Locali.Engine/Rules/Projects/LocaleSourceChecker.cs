@@ -9,7 +9,7 @@ using Forma.Locali.Sources;
 
 /// <summary>Checks that every locale file comes from a source the linting configuration in force over it allows, a pack's file by the project it localizes.</summary>
 /// <param name="lintingConfiguration">The linting configuration, read for the sources each file's ancestry allows.</param>
-/// <param name="localeFormat">Names the extension a locale file ends in.</param>
+/// <param name="localeFormat">Names the extension a locale file ends in where the run reads none of its project's files.</param>
 public sealed class LocaleSourceChecker(ILintingConfiguration lintingConfiguration, ILocaleFormat localeFormat) : IProjectRuleChecker
 {
     private readonly ILintingConfiguration _lintingConfiguration = lintingConfiguration ?? throw new ArgumentNullException(nameof(lintingConfiguration));
@@ -29,11 +29,12 @@ public sealed class LocaleSourceChecker(ILintingConfiguration lintingConfigurati
 
         // A pack's build reads no config, and embeds its files from .locales.
         var localesDir = project.IsLocalePack ? LocaleConfig.DefaultLocalesDir : RuntimeConfigFile.ReadLocalesDir(project.Path);
+        var extension = (context.Run?.FormatOf(project) ?? _localeFormat.RuntimeFormat).Extension;
 
         foreach (var file in context.LocalizationFiles)
         {
             var fullPath = Path.GetFullPath(file);
-            if (LocalizationFileName.ReadInProject(fullPath, project.Path, _localeFormat.RuntimeFormat.Extension, localesDir) is null)
+            if (LocalizationFileName.ReadInProject(fullPath, project.Path, extension, localesDir) is null)
             {
                 continue;
             }

@@ -17,12 +17,19 @@ public sealed class LintingTargetResolver(ILintingConfiguration lintingConfigura
 
     /// <inheritdoc />
     public LintingTarget Resolve(string path)
+        => Resolve(path, []);
+
+    /// <inheritdoc />
+    public LintingTarget Resolve(string path, IReadOnlyCollection<string> localeExtensions)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
+        ArgumentNullException.ThrowIfNull(localeExtensions);
+
+        string[] extensions = [_localeFormat.RuntimeFormat.Extension, .. localeExtensions];
 
         if (Directory.Exists(path))
         {
-            return FromFiles(Walk(path));
+            return FromFiles(Walk(path, extensions), extensions);
         }
 
         if (!File.Exists(path))
@@ -32,9 +39,9 @@ public sealed class LintingTargetResolver(ILintingConfiguration lintingConfigura
 
         return Path.GetExtension(path).ToUpperInvariant() switch
         {
-            ".SLN" or ".SLNX" => FromSolution(path),
-            ".CSPROJ" or ".VBPROJ" => FromProject(path),
-            _ => FromFiles([path]),
+            ".SLN" or ".SLNX" => FromSolution(path, extensions),
+            ".CSPROJ" or ".VBPROJ" => FromProject(path, extensions),
+            _ => FromFiles([path], extensions),
         };
     }
 
@@ -74,15 +81,15 @@ public sealed class LintingTargetResolver(ILintingConfiguration lintingConfigura
         => file.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
             .Any(static segment => segment is "bin" or "obj");
 
-    private IEnumerable<string> Walk(string folder)
+    private static IEnumerable<string> Walk(string folder, IReadOnlyCollection<string> extensions)
         => Directory.EnumerateFiles(folder, "*.*", SearchOption.AllDirectories)
             .Where(static file => !IsBuildOutput(file))
-            .Where(file => IsLocalizationFile(file) || IsSourceFile(file) || IsConfigurationFile(file) || IsProjectFile(file));
+            .Where(file => IsLocalizationFile(file, extensions) || IsSourceFile(file) || IsConfigurationFile(file) || IsProjectFile(file) || IsInLocalesFolder(file));
 
     // The runtime's config file is read whatever the locale format; the linting configuration file may end like a locale file, but it is never one.
-    private bool IsLocalizationFile(string file)
+    private static bool IsLocalizationFile(string file, IReadOnlyCollection<string> extensions)
         => Path.GetFileName(file).Equals(LocaleConfig.FileName, StringComparison.OrdinalIgnoreCase)
-            || (Path.GetExtension(file).Equals(_localeFormat.RuntimeFormat.Extension, StringComparison.OrdinalIgnoreCase) && !IsConfigurationFile(file));
+            || (extensions.Any(extension => file.EndsWith(extension, StringComparison.OrdinalIgnoreCase)) && !IsConfigurationFile(file));
 
     private static bool IsSourceFile(string file)
         => SourceExtensions.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase);
@@ -93,7 +100,10 @@ public sealed class LintingTargetResolver(ILintingConfiguration lintingConfigura
     private static bool IsProjectFile(string file)
         => Path.GetExtension(file).ToUpperInvariant() is ".CSPROJ" or ".VBPROJ" or ".FSPROJ";
 
-    private LintingTarget FromFiles(IEnumerable<string> files)
+    private static bool IsInLocalesFolder(string file)
+        => file.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).SkipLast(1).Contains(LocaleConfig.DefaultLocalesDir, StringComparer.Ordinal);
+
+    private LintingTarget FromFiles(IEnumerable<string> files, IReadOnlyCollection<string> extensions)
     {
         var localization = new List<string>();
         var sources = new List<string>();
@@ -131,7 +141,7 @@ public sealed class LintingTargetResolver(ILintingConfiguration lintingConfigura
                 continue;
             }
 
-            if (IsLocalizationFile(file))
+            if (IsLocalizationFile(file, extensions))
             {
                 localization.Add(file);
 
@@ -147,9 +157,13 @@ public sealed class LintingTargetResolver(ILintingConfiguration lintingConfigura
                     mine.Add(file);
                 }
             }
-            else if (IsSourceFile(file))
+            else if (IsSourceFile(file) || IsInLocalesFolder(file))
             {
-                sources.Add(file);
+                // A file of another extension in a folder of locale files may be one of a format only loading its project tells, as in a locale pack.
+                if (IsSourceFile(file))
+                {
+                    sources.Add(file);
+                }
 
                 if (project is not null)
                 {
@@ -170,16 +184,16 @@ public sealed class LintingTargetResolver(ILintingConfiguration lintingConfigura
         };
     }
 
-    private LintingTarget FromProject(string project)
+    private LintingTarget FromProject(string project, IReadOnlyCollection<string> extensions)
     {
-        var target = FromFiles(Walk(ScopeOf(project)));
+        var target = FromFiles(Walk(ScopeOf(project), extensions), extensions);
 
         return target with { Projects = [project], IsBoundToProjects = true };
     }
 
-    private LintingTarget FromSolution(string solution)
+    private LintingTarget FromSolution(string solution, IReadOnlyCollection<string> extensions)
     {
-        var target = FromFiles(Walk(ScopeOf(solution)));
+        var target = FromFiles(Walk(ScopeOf(solution), extensions), extensions);
 
         return target with { Projects = [solution], IsSolution = true, IsBoundToProjects = true };
     }

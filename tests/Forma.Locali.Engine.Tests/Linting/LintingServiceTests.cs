@@ -686,6 +686,89 @@ public sealed class LintingServiceTests
     }
 
     [Fact]
+    public async Task Should_read_a_file_of_the_extension_of_the_format_its_project_loads()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var project = directory.Write("Scratch.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var file = directory.Write(Path.Combine("Components", ".locales", "he.loc"), "not a line");
+        var loader = new StubProjectLoader(LineProject(project, LocaleBackendTestFactory.Using()));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Contains(result.Diagnostics, diagnostic => diagnostic.Path == file);
+    }
+
+    [Fact]
+    public async Task Should_leave_a_file_of_the_extension_of_a_loaded_format_no_project_reads_unread()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var project = directory.Write(Path.Combine("App", "Scratch.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        directory.Write(Path.Combine("App", ".locales", "he.loc"), $"$localization=SchemaVersion: {LocalizationSchema.CurrentVersion}; Culture: he;");
+        directory.Write(Path.Combine("Notes", "he.loc"), $"$localization=SchemaVersion: {LocalizationSchema.CurrentVersion}; Culture: he;\nnot a line");
+        var loader = new StubProjectLoader(LineProject(project, LocaleBackendTestFactory.Using()));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Empty(result.Diagnostics);
+    }
+
+    [Fact]
+    public async Task Should_answer_a_lookup_from_a_file_of_the_format_its_project_loads()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var project = directory.Write("Contoso.App.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        directory.Write(Path.Combine(".locales", "Page.he.loc"), $"$localization=SchemaVersion: {LocalizationSchema.CurrentVersion}; Culture: he;\nTomorrow=Machar");
+        var loader = new StubProjectLoader(LineProject(project, CompilationTestFactory.ReferencedFiles("Contoso.App", WritePage(directory))));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Empty(result.Diagnostics);
+    }
+
+    [Fact]
+    public async Task Should_report_a_lookup_the_files_of_the_format_its_project_loads_lack()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var project = directory.Write("Contoso.App.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        directory.Write(Path.Combine(".locales", "Page.he.loc"), $"$localization=SchemaVersion: {LocalizationSchema.CurrentVersion}; Culture: he;\nToday=Hayom");
+        var loader = new StubProjectLoader(LineProject(project, CompilationTestFactory.ReferencedFiles("Contoso.App", WritePage(directory))));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal([LintingCodes.MissingLocalization], result.Diagnostics.Codes());
+    }
+
+    [Fact]
+    public async Task Should_hold_a_file_of_the_format_its_project_loads_to_its_locale_sources_line()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        directory.Write(".locali.json", """{ "localeSources": { "**": ["pack"] } }""");
+        var project = directory.Write("Scratch.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var file = directory.Write(Path.Combine("Components", ".locales", "he.loc"), $"$localization=SchemaVersion: {LocalizationSchema.CurrentVersion}; Culture: he;");
+        var resourceNames = new Dictionary<string, string> { [Path.GetFullPath(file)] = "Scratch/Components/.locales/he.loc" };
+        var loader = new StubProjectLoader(LineProject(project, LocaleBackendTestFactory.Using()) with { EmbeddedResourceNames = resourceNames });
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal([LintingCodes.DisallowedLocaleSource], result.Diagnostics.Codes());
+    }
+
+    [Fact]
     public async Task Should_report_a_format_a_project_resolves_that_can_not_be_used()
     {
         // Arrange
@@ -1924,6 +2007,27 @@ public sealed class LintingServiceTests
             "Scratch",
             [LocaleBackendTestFactory.Declaring("Vendor.Formats", "Vendor.Formats.CustomJsonFormat", ".json")],
             "namespace Scratch.Components; public sealed class Widget;");
+
+    // A project reading its files through the line backend, a format the tool doesn't carry, for '.loc' files.
+    private static LoadedProject LineProject(string path, Compilation compilation)
+        => new(path, LocaleBackendTestFactory.WithoutJson(compilation).AddReferences(LocaleBackendTestFactory.Shared("Contoso.Backend", LocaleBackendTestFactory.LineBackend())), false, false)
+        {
+            LocalizationRuntime = new LocalizationRuntimeReference(LocalizationRuntimeSource.Package, LocalizationRuntime.Version),
+        };
+
+    private static string WritePage(TempDirectory directory)
+        => directory.Write("Page.cs", """
+            using Forma.Framework.Localization;
+
+            namespace Contoso.App;
+
+            public sealed class Page
+            {
+                private IStringLocale<Page> L { get; } = default!;
+
+                public void Show() => _ = L["Tomorrow"];
+            }
+            """);
 
     // A backend declaring a format for '.yaml' files, which the tool doesn't carry.
     private static MetadataReference YamlBackend()

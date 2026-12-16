@@ -73,18 +73,18 @@ public static class LocalePackFiles
     }
 
     /// <summary>Every locale pack of the run, each resolved against the run's projects.</summary>
-    /// <param name="format">The format the files are written in, read as the runtime reads it.</param>
+    /// <param name="formatOf">The format a pack's files are written in, read as the runtime reads it.</param>
     /// <param name="projects">Every project the run loaded.</param>
     /// <param name="localizationFilesOf">The locale files a project owns, by the project's path.</param>
-    public static IReadOnlyList<LocalePack> ResolveAll(ILocaleFileFormat format, LoadedProjects projects, Func<string, IReadOnlyList<string>> localizationFilesOf)
+    public static IReadOnlyList<LocalePack> ResolveAll(Func<LoadedProject, ILocaleFileFormat> formatOf, LoadedProjects projects, Func<string, IReadOnlyList<string>> localizationFilesOf)
     {
-        ArgumentNullException.ThrowIfNull(format);
+        ArgumentNullException.ThrowIfNull(formatOf);
         ArgumentNullException.ThrowIfNull(projects);
         ArgumentNullException.ThrowIfNull(localizationFilesOf);
 
         return [.. projects.All
             .Where(project => project.IsLocalePack)
-            .Select(project => Resolve(format, project, localizationFilesOf(project.Path), projects))
+            .Select(project => Resolve(formatOf(project), project, localizationFilesOf(project.Path), projects))
             .OfType<LocalePack>()];
     }
 
