@@ -1,5 +1,7 @@
 namespace Forma.Locali.Tests.Projects;
 
+using System.Runtime.InteropServices;
+
 using Forma.Framework.Localization;
 using Forma.Locali.Tests.Support.Cli;
 
@@ -714,6 +716,179 @@ public sealed class MSBuildProjectLoaderTests
             () => Assert.Equal(project, entry.Project, ignoreCase: true),
             () => Assert.Equal(("assembly", LocalizationRuntime.Version, "unverified"), (entry.Source, entry.Version, entry.Status)));
     }
+
+    [Fact]
+    public async Task Should_load_a_backend_whose_dependencies_its_build_runs_from_a_shared_framework_and_from_beside_it()
+    {
+        // Arrange — the backend reaches an assembly only ASP.NET Core's shared framework holds, and a helper the application's build
+        // copies beside it that its compiler never reads; only a backend that loads reads the file and finds its bad line.
+        using var directory = new TempDirectory();
+        var token = TestContext.Current.CancellationToken;
+        var core = typeof(IStringLocale).Assembly.Location;
+        directory.Write(Path.Combine("Helpers", "Contoso.Helpers.csproj"), """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net11.0</TargetFramework>
+              </PropertyGroup>
+            </Project>
+            """);
+        directory.Write(Path.Combine("Helpers", "Helper.cs"), "namespace Contoso.Helpers; public static class Helper { public static int Size => 1; }");
+        var backendProject = directory.Write(Path.Combine("Backend", "Contoso.Backend.csproj"), $"""
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net11.0</TargetFramework>
+              </PropertyGroup>
+              <ItemGroup>
+                <FrameworkReference Include="Microsoft.AspNetCore.App" />
+                <Reference Include="Forma.Framework.Localization" HintPath="{core}" />
+                <ProjectReference Include="..\Helpers\Contoso.Helpers.csproj" />
+              </ItemGroup>
+            </Project>
+            """);
+        directory.Write(Path.Combine("Backend", "LineFormat.cs"), LineBackendSource("_ = new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions(); _ = Contoso.Helpers.Helper.Size;"));
+        var built = await DotnetRunner.RunAsync(directory.Root, token, "build", backendProject);
+        Assert.True(built.ExitCode == 0, built.Output);
+        var application = directory.Write(Path.Combine("App", "Contoso.App.csproj"), $"""
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net11.0</TargetFramework>
+              </PropertyGroup>
+              <ItemGroup>
+                <FrameworkReference Include="Microsoft.AspNetCore.App" />
+                <Reference Include="Forma.Framework.Localization" HintPath="{core}" />
+                <Reference Include="Contoso.Backend" HintPath="{Path.Combine(directory.Root, "Backend", "bin", "Debug", "net11.0", "Contoso.Backend.dll")}" />
+              </ItemGroup>
+            </Project>
+            """);
+        directory.Write(Path.Combine("App", "Widget.cs"), "namespace Contoso.App; public sealed class Widget;");
+        directory.Write(Path.Combine("App", ".locales", "he.loc"), "not a line");
+        var restored = await DotnetRunner.RunAsync(directory.Root, token, "restore", application);
+        Assert.True(restored.ExitCode == 0, restored.Output);
+
+        // Act
+        var (_, output) = await LocaliToolRunner.RunAsync(token, "--path", application, "--severity", "warning");
+
+        // Assert
+        Assert.Contains("is not a name=value line", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Should_load_a_backend_whose_dependency_a_package_holds_for_this_platform_from_the_platforms_file()
+    {
+        // Arrange — the package's portable assembly throws where its file for this platform doesn't, as a build running here takes
+        // the platform's; only a backend that loads reads the file and finds its bad line.
+        using var directory = new TempDirectory();
+        var token = TestContext.Current.CancellationToken;
+        var core = typeof(IStringLocale).Assembly.Location;
+        Directory.CreateDirectory(Path.Combine(directory.Root, "feed"));
+        directory.Write("nuget.config", """
+            <?xml version="1.0" encoding="utf-8"?>
+            <configuration>
+              <packageSources>
+                <clear />
+                <add key="local" value="feed" />
+              </packageSources>
+            </configuration>
+            """);
+        directory.Write("Directory.Build.props", """
+            <Project>
+              <PropertyGroup>
+                <RestorePackagesPath>$(MSBuildThisFileDirectory)packages</RestorePackagesPath>
+              </PropertyGroup>
+            </Project>
+            """);
+        var platformProject = directory.Write(Path.Combine("ForPlatform", "Contoso.Platform.csproj"), """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net11.0</TargetFramework>
+              </PropertyGroup>
+            </Project>
+            """);
+        directory.Write(Path.Combine("ForPlatform", "Probe.cs"), "namespace Contoso.Platform; public static class Probe { public static int Size => 1; }");
+        var platformBuilt = await DotnetRunner.RunAsync(directory.Root, token, "build", platformProject, "--output", Path.Combine(directory.Root, "platform-output"));
+        Assert.True(platformBuilt.ExitCode == 0, platformBuilt.Output);
+        var package = directory.Write(Path.Combine("Portable", "Contoso.Platform.csproj"), $"""
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net11.0</TargetFramework>
+                <Version>1.0.0</Version>
+              </PropertyGroup>
+              <ItemGroup>
+                <None Include="..\platform-output\Contoso.Platform.dll" Pack="true" PackagePath="runtimes/{RuntimeInformation.RuntimeIdentifier}/lib/net11.0/" />
+              </ItemGroup>
+            </Project>
+            """);
+        directory.Write(Path.Combine("Portable", "Probe.cs"), "namespace Contoso.Platform; public static class Probe { public static int Size => throw new System.PlatformNotSupportedException(); }");
+        var packed = await DotnetRunner.RunAsync(directory.Root, token, "pack", package, "--output", "feed");
+        Assert.True(packed.ExitCode == 0, packed.Output);
+        var backendProject = directory.Write(Path.Combine("Backend", "Contoso.Backend.csproj"), $"""
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net11.0</TargetFramework>
+              </PropertyGroup>
+              <ItemGroup>
+                <PackageReference Include="Contoso.Platform" Version="1.0.0" />
+                <Reference Include="Forma.Framework.Localization" HintPath="{core}" />
+              </ItemGroup>
+            </Project>
+            """);
+        directory.Write(Path.Combine("Backend", "LineFormat.cs"), LineBackendSource("_ = Contoso.Platform.Probe.Size;"));
+        var built = await DotnetRunner.RunAsync(directory.Root, token, "build", backendProject);
+        Assert.True(built.ExitCode == 0, built.Output);
+        var application = directory.Write(Path.Combine("App", "Contoso.App.csproj"), $"""
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net11.0</TargetFramework>
+              </PropertyGroup>
+              <ItemGroup>
+                <PackageReference Include="Contoso.Platform" Version="1.0.0" />
+                <Reference Include="Forma.Framework.Localization" HintPath="{core}" />
+                <Reference Include="Contoso.Backend" HintPath="{Path.Combine(directory.Root, "Backend", "bin", "Debug", "net11.0", "Contoso.Backend.dll")}" />
+              </ItemGroup>
+            </Project>
+            """);
+        directory.Write(Path.Combine("App", "Widget.cs"), "namespace Contoso.App; public sealed class Widget;");
+        directory.Write(Path.Combine("App", ".locales", "he.loc"), "not a line");
+        var restored = await DotnetRunner.RunAsync(directory.Root, token, "restore", application);
+        Assert.True(restored.ExitCode == 0, restored.Output);
+
+        // Act
+        var (_, output) = await LocaliToolRunner.RunAsync(token, "--path", application, "--severity", "warning");
+
+        // Assert
+        Assert.Contains("is not a name=value line", output, StringComparison.Ordinal);
+    }
+
+    // A backend reading files of name=value lines, whose constructor runs the statements given.
+    private static string LineBackendSource(string constructor) => $$"""
+        using System.IO;
+        using Forma.Framework.Localization.Files;
+
+        [assembly: LocaleFileFormat(typeof(Contoso.Backend.LineFormat), ".loc")]
+
+        namespace Contoso.Backend;
+
+        public sealed class LineFormat : ILocaleFileFormat, ILocaleFileInspector
+        {
+            public LineFormat()
+            {
+                {{constructor}}
+            }
+
+            public string Extension => ".loc";
+
+            public LocaleFile Read(Stream stream, string fileName, string cultureName)
+                => throw new LocaleFileException($"'{fileName}' is not a line file.");
+
+            public LocaleFileInspection Inspect(Stream stream, string fileName, string? cultureName)
+            {
+                var span = new LocaleFileSpan(new LocaleFilePosition(1, 1), new LocaleFilePosition(1, 2));
+                var finding = new LocaleFileFinding("LINE001", LocaleFileFindingKind.Unreadable, true, $"Line 1 of '{fileName}' is not a name=value line.", span);
+
+                return new LocaleFileInspection([], [finding], false, LocaleFileAcceptance.Refused, null);
+            }
+        }
+        """;
 
     // An application restored against a core of its own, packed at a version no release of Locali targets, which stands in for a release of the runtime's.
     private static async Task<string> RestoreApplicationOnPackagedCoreAsync(TempDirectory directory, CancellationToken token)

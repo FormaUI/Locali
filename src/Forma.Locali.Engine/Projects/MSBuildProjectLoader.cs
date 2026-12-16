@@ -1,6 +1,7 @@
 namespace Forma.Locali.Projects;
 
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Threading.Channels;
 
@@ -31,10 +32,14 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
         [".vbproj"] = new(LanguageNames.VisualBasic, "VbcCommandLineArgs"),
     };
 
+    // .NET's own framework, which a backend's load context binds to the one Locali runs on.
+    private const string NetCoreFramework = "Microsoft.NETCore.App";
+
     // The targets run in one build: a second build of the same instance fails, and the compiler's arguments with it.
     private static readonly string[] Targets = [PrepareResourceNamesTarget, "Compile", "CoreCompile"];
 
-    // A design-time build runs the project's own targets up to the compiler and stops short of it, handing back what it would have been given.
+    // A design-time build runs the project's own targets up to the compiler and stops short of it, handing back what it would have been given,
+    // and finds each reference's dependencies, as a build does, since a backend loads them from the files the build copies.
     private static readonly Dictionary<string, string> DesignTimeProperties = new(StringComparer.OrdinalIgnoreCase)
     {
         ["DesignTimeBuild"] = "true",
@@ -42,6 +47,7 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
         ["BuildProjectReferences"] = "false",
         ["SkipCompilerExecution"] = "true",
         ["ProvideCommandLineArgs"] = "true",
+        ["_ResolveReferenceDependencies"] = "true",
     };
 
     private readonly IReadOnlyDictionary<string, string> _properties = options?.Value.Properties ?? throw new ArgumentNullException(nameof(options));
@@ -189,6 +195,7 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
             IsRestored(instance))
         {
             LocalizationRuntime = GetLocalizationRuntime(instance),
+            RuntimeAssets = GetRuntimeAssets(instance),
             BuiltAssemblies = builtAssemblies,
             MissingAssemblies = missingAssemblies,
         });
@@ -292,6 +299,7 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
             result = result with
             {
                 RuntimeAssemblyPaths = project.RuntimeAssemblyPaths ?? new Dictionary<string, string>(),
+                RuntimeAssets = project.RuntimeAssets,
                 IsTestProject = project.IsTestProject,
                 Packages = project.Packages ?? [],
                 LocalizationRuntime = project.LocalizationRuntime,
@@ -445,6 +453,71 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
         return properties;
     }
 
+    // The build runs a framework's assemblies from the shared framework rather than its reference pack, and copies beside the
+    // application each dependency's files and the files a package holds for this platform.
+    private static Dictionary<string, string> GetRuntimeAssets(ProjectInstance instance)
+    {
+        var assets = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var reference in instance.GetItems("ReferencePath"))
+        {
+            if (reference.GetMetadataValue("FrameworkReferenceName") is { Length: > 0 } framework
+                && !framework.Equals(NetCoreFramework, StringComparison.OrdinalIgnoreCase)
+                && SharedFrameworks.FindAssembly(framework, reference.GetMetadataValue("NuGetPackageVersion"), Path.GetFileName(reference.GetMetadataValue("FullPath"))) is { } path)
+            {
+                assets[Path.GetFileNameWithoutExtension(path)] = path;
+            }
+        }
+
+        // A file copied into a folder of its own, as a satellite assembly is, is no dependency bound by its name.
+        foreach (var item in instance.GetItems("ReferenceCopyLocalPaths").Concat(instance.GetItems("RuntimeCopyLocalItems")))
+        {
+            if (item.GetMetadataValue("DestinationSubDirectory").Length == 0 && AssemblyPathOf(item.GetMetadataValue("FullPath")) is { } path)
+            {
+                assets[Path.GetFileNameWithoutExtension(path)] = path;
+            }
+        }
+
+        // A package's file for a platform takes the place of its others, the nearest platform's last.
+        var platforms = PlatformsOf(RuntimeInformation.RuntimeIdentifier);
+        foreach (var (item, _) in instance.GetItems("RuntimeTargetsCopyLocalItems")
+            .Where(item => item.GetMetadataValue("AssetType").Equals("runtime", StringComparison.OrdinalIgnoreCase))
+            .Select(item => (Item: item, Nearness: platforms.IndexOf(item.GetMetadataValue("RuntimeIdentifier"))))
+            .Where(candidate => candidate.Nearness >= 0)
+            .OrderByDescending(candidate => candidate.Nearness))
+        {
+            if (AssemblyPathOf(item.GetMetadataValue("FullPath")) is { } path)
+            {
+                assets[Path.GetFileNameWithoutExtension(path)] = path;
+            }
+        }
+
+        return assets;
+    }
+
+    // The full path of a file that is an assembly, or null where it is another file the build copies.
+    private static string? AssemblyPathOf(string path)
+        => path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ? Path.GetFullPath(path) : null;
+
+    // The platforms whose files a package holds that run here, nearest first, as the host walks them.
+    private static List<string> PlatformsOf(string runtimeIdentifier)
+    {
+        var platforms = new List<string> { runtimeIdentifier };
+        var system = runtimeIdentifier.Split('-')[0];
+        if (system != runtimeIdentifier)
+        {
+            platforms.Add(system);
+        }
+
+        if (system is "linux" or "osx" or "freebsd" or "illumos" or "solaris" or "android" or "ios" or "tvos" or "maccatalyst")
+        {
+            platforms.Add("unix");
+        }
+
+        platforms.Add("any");
+
+        return platforms;
+    }
+
     // The compiler reads a referenced project's reference assembly and a package's compile-time assembly, where the build runs the
     // project's own assembly and the package's runtime one.
     private static Dictionary<string, string> GetRuntimeAssemblyPaths(ProjectInstance instance)
@@ -593,6 +666,9 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
 
         // The runtime's localization core the project compiles against, or null where it compiles against none.
         public LocalizationRuntimeReference? LocalizationRuntime { get; init; }
+
+        // Each assembly the build runs that no reference of the compiler's gives, keyed by its name.
+        public IReadOnlyDictionary<string, string> RuntimeAssets { get; init; } = new Dictionary<string, string>();
 
         // Each assembly the compiler is handed that neither is on disk nor has a built assembly to read in its place.
         public IReadOnlySet<string> MissingAssemblies { get; init; } = new HashSet<string>();

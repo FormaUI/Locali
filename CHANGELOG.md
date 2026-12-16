@@ -71,8 +71,10 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   [D14](docs/decisions.md#d14-each-file-read-through-the-formats-of-the-build-that-reads-it) decides: the run finds
   the files of its extension, answers the project's lookups from them and holds them to its `localeSources` line. A
   run given a directory loads a project whose `.locales` folder holds a file of another extension, so its format tells
-  whether that file is one of its locale files. A project on another version of Forma's localization core isn't read
-  through such a format.
+  whether that file is one of its locale files. The backend's dependencies load from the assemblies the project's build
+  runs: each reference's runtime assembly, each file the build copies beside the application, and each assembly of
+  another shared framework it references, as ASP.NET Core's. A project on another version of Forma's localization core
+  isn't read through such a format.
   [LOC0031](docs/linting-rules.md#loc0031--a-format-with-no-runtime-assembly), an error, reports a format whose runtime
   assembly isn't on disk, and [LOC0033](docs/linting-rules.md#loc0033--a-format-that-cant-be-used), an error, one the
   run can't use, or a file such a format throws reading or inspecting, which the run leaves unread rather than

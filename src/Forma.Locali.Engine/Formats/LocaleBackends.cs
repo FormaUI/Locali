@@ -37,14 +37,16 @@ public sealed class LocaleBackends : ILocaleBackends
             return Unavailable(chosen);
         }
 
-        var assemblyPath = RuntimeAssemblyOf(project, identity);
+        var (assemblyPath, isStoodIn) = RuntimeAssemblyOf(project, identity);
         if (assemblyPath is null || !File.Exists(assemblyPath))
         {
+            var where = isStoodIn ? "on disk, its project never having been built"
+                : assemblyPath is null ? "among the assemblies its build copies"
+                : $"at '{assemblyPath}'";
+
             // A project that wasn't restored is LOC0216's alone, since its formats can't be known.
             return project.IsRestored
-                ? Unavailable(chosen, Diagnose(project, LintingCodes.MissingFormatAssembly, assemblyPath is null
-                    ? $"'{identity}', the format '{Path.GetFileName(project.Path)}' reads its locale files through, has no runtime assembly on disk, its project never having been built, so Locali cannot load it and leaves them unread."
-                    : $"'{identity}', the format '{Path.GetFileName(project.Path)}' reads its locale files through, has no runtime assembly at '{assemblyPath}', so Locali cannot load it and leaves them unread."))
+                ? Unavailable(chosen, Diagnose(project, LintingCodes.MissingFormatAssembly, $"'{identity}', the format '{Path.GetFileName(project.Path)}' reads its locale files through, has no runtime assembly {where}, so Locali cannot load it and leaves them unread."))
                 : Unavailable(chosen);
         }
 
@@ -141,27 +143,25 @@ public sealed class LocaleBackends : ILocaleBackends
             : Loaded.Failed($"its extension '{extension}' is not the {string.Join(" or ", extensions.Select(declared => $"'{declared}'"))} its assemblies declare it for", isShownByRunning: true);
     }
 
-    // The assembly the build runs for the reference declaring the format's type, or null where the compilation stood a project's source in for it.
-    private static string? RuntimeAssemblyOf(LoadedProject project, LocaleFormatIdentity identity)
+    // The assembly the build runs for the reference declaring the format's type, or the one it copies where no reference of the
+    // compiler's declares it; none where the compilation stood a project's source in for it, which has no assembly.
+    private static (string? Path, bool IsStoodIn) RuntimeAssemblyOf(LoadedProject project, LocaleFormatIdentity identity)
     {
-        if (project.Compilation is not { } compilation)
+        foreach (var reference in project.Compilation?.References ?? [])
         {
-            return null;
-        }
-
-        foreach (var reference in compilation.References)
-        {
-            if (compilation.GetAssemblyOrModuleSymbol(reference) is IAssemblySymbol { Name: var name } && name.Equals(identity.AssemblyName, StringComparison.Ordinal))
+            if (project.Compilation!.GetAssemblyOrModuleSymbol(reference) is IAssemblySymbol { Name: var name } && name.Equals(identity.AssemblyName, StringComparison.Ordinal))
             {
                 return reference is PortableExecutableReference { FilePath: { } path }
-                    ? project.RuntimeAssemblyPaths.GetValueOrDefault(Path.GetFullPath(path), Path.GetFullPath(path))
-                    : null;
+                    ? (project.RuntimeAssemblyPaths.GetValueOrDefault(Path.GetFullPath(path), Path.GetFullPath(path)), false)
+                    : (null, true);
             }
         }
 
-        return null;
+        return (project.RuntimeAssets.GetValueOrDefault(identity.AssemblyName), false);
     }
 
+    // The assembly the build runs for each reference of the compiler's, and each it runs that no reference gives, which takes the place
+    // of a reference's where the build copies its own.
     private static Dictionary<string, string> RuntimeAssetsOf(LoadedProject project)
     {
         Dictionary<string, string> assets = [with(StringComparer.OrdinalIgnoreCase)];
@@ -172,6 +172,11 @@ public sealed class LocaleBackends : ILocaleBackends
                 var runtimePath = project.RuntimeAssemblyPaths.GetValueOrDefault(Path.GetFullPath(path), Path.GetFullPath(path));
                 assets.TryAdd(Path.GetFileNameWithoutExtension(runtimePath), runtimePath);
             }
+        }
+
+        foreach (var (name, path) in project.RuntimeAssets)
+        {
+            assets[name] = path;
         }
 
         return assets;

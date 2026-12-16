@@ -223,6 +223,121 @@ public sealed class LocaleBackendsTests
     }
 
     [Fact]
+    public void Should_load_a_format_whose_dependency_its_build_copies_where_no_reference_of_the_compilers_gives_it()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var helpers = LocaleBackendTestFactory.Shared("Contoso.Helpers", HelperSource);
+        var source = LocaleBackendTestFactory.LineBackend(constructor: "public LineFormat() => _ = new Contoso.Helpers.Helper();");
+        var project = Project(directory, Backend(source, helpers)) with { RuntimeAssets = new Dictionary<string, string> { ["Contoso.Helpers"] = PathOf(helpers) } };
+
+        // Act
+        var format = Load(directory, project);
+
+        // Assert
+        Assert.Equal(ProjectFormatStatus.Available, format.Status);
+    }
+
+    [Fact]
+    public void Should_load_a_format_whose_dependency_the_compiler_reads_as_a_reference_assembly_from_the_assembly_the_build_runs()
+    {
+        // Arrange — a reference assembly can't be run, so only the assembly the build runs in its place lets the backend load.
+        using var directory = new TempDirectory();
+        var helpers = LocaleBackendTestFactory.Shared("Contoso.Helpers", HelperSource);
+        var referenceAssembly = Path.Combine(directory.Root, "ref", "Contoso.Helpers.dll");
+        var compiled = CompilationTestFactory.WrittenTo(CompilationTestFactory.Referencing("Contoso.Helpers", [], HelperSource), referenceAssembly, metadataOnly: true);
+        var source = LocaleBackendTestFactory.LineBackend(constructor: "public LineFormat() => _ = new Contoso.Helpers.Helper();");
+        var project = Project(directory, Backend(source, helpers), compiled) with { RuntimeAssemblyPaths = new Dictionary<string, string> { [referenceAssembly] = PathOf(helpers) } };
+
+        // Act
+        var format = Load(directory, project);
+
+        // Assert
+        Assert.Equal(ProjectFormatStatus.Available, format.Status);
+    }
+
+    [Fact]
+    public void Should_load_a_format_whose_type_sits_in_an_assembly_its_build_copies_where_no_reference_of_the_compilers_gives_it()
+    {
+        // Arrange — a wrapper declares the format, and only the build's copy holds the type.
+        using var directory = new TempDirectory();
+        var backend = Backend(LocaleBackendTestFactory.LineBackend());
+        var wrapper = LocaleBackendTestFactory.Redeclaring("Contoso.Wrapper", backend, "Contoso.Backend.LineFormat", ".loc");
+        var project = Project(directory, wrapper) with { RuntimeAssets = new Dictionary<string, string> { ["Contoso.Backend"] = PathOf(backend) } };
+
+        // Act
+        var format = Load(directory, project);
+
+        // Assert
+        Assert.Equal(ProjectFormatStatus.Available, format.Status);
+    }
+
+    [Fact]
+    public void Should_report_a_format_whose_type_sits_in_an_assembly_neither_the_compiler_reads_nor_its_build_copies()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var backend = Backend(LocaleBackendTestFactory.LineBackend());
+        var wrapper = LocaleBackendTestFactory.Redeclaring("Contoso.Wrapper", backend, "Contoso.Backend.LineFormat", ".loc");
+
+        // Act
+        var format = Load(directory, Project(directory, wrapper));
+
+        // Assert
+        Assert.Equal([LintingCodes.MissingFormatAssembly], format.Diagnostics.Codes());
+    }
+
+    [Fact]
+    public void Should_report_a_format_whose_dependency_Locali_carries_but_the_projects_build_does_not()
+    {
+        // Arrange — Locali's own copy of the dependency is never bound for the backend.
+        using var directory = new TempDirectory();
+        var source = LocaleBackendTestFactory.LineBackend(constructor: "public LineFormat() => _ = typeof(Microsoft.CodeAnalysis.Compilation).Name;");
+        var project = Project(directory, Backend(source));
+        project = project with { Compilation = Without(project.Compilation!, "Microsoft.CodeAnalysis") };
+
+        // Act
+        var format = Load(directory, project);
+
+        // Assert
+        Assert.Equal([LintingCodes.UnusableLocaleFormat], format.Diagnostics.Codes());
+    }
+
+    [Fact]
+    public void Should_bind_the_culture_library_beneath_the_core_to_Localis_own()
+    {
+        // Arrange — the project's build carries no copy of the culture library, as Locali binds its own.
+        using var directory = new TempDirectory();
+        var source = LocaleBackendTestFactory.LineBackend(constructor: "public LineFormat() => _ = typeof(Forma.Framework.Culture.AmbientCulture).Name;");
+        var project = Project(directory, Backend(source));
+        project = project with { Compilation = Without(project.Compilation!, "Forma.Framework.Culture") };
+
+        // Act
+        var format = Load(directory, project);
+
+        // Assert
+        Assert.Equal(ProjectFormatStatus.Available, format.Status);
+    }
+
+    [Fact]
+    public void Should_load_a_format_apart_for_projects_whose_runtime_assets_differ()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var backends = new LocaleBackends();
+        var helpers = LocaleBackendTestFactory.Shared("Contoso.Helpers", HelperSource);
+        var app = Project(directory, Backend(LocaleBackendTestFactory.LineBackend()));
+        var other = app with { Path = Path.Combine(directory.Root, "Other", "Other.csproj"), RuntimeAssets = new Dictionary<string, string> { ["Contoso.Helpers"] = PathOf(helpers) } };
+
+        // Act
+        var first = Load(directory, app, backends);
+        var second = Load(directory, other, backends);
+
+        // Assert
+        Assert.NotSame(first.Format, second.Format);
+    }
+
+    [Fact]
     public void Should_report_a_format_one_of_whose_constructors_names_a_type_of_a_dependency_that_will_not_load()
     {
         // Arrange — reading the type's constructors binds the helper, which the project's build doesn't copy.
@@ -244,7 +359,7 @@ public sealed class LocaleBackendsTests
         using var directory = new TempDirectory();
         var backend = Backend(LocaleBackendTestFactory.LineBackend());
         var runtimeAssembly = directory.Write(Path.Combine("bin", "Contoso.Backend.dll"), "not an assembly");
-        var project = Project(directory, backend) with { RuntimeAssemblyPaths = new Dictionary<string, string> { [Path.GetFullPath(((PortableExecutableReference)backend).FilePath!)] = runtimeAssembly } };
+        var project = Project(directory, backend) with { RuntimeAssemblyPaths = new Dictionary<string, string> { [PathOf(backend)] = runtimeAssembly } };
 
         // Act
         var format = Load(directory, project);
@@ -260,7 +375,7 @@ public sealed class LocaleBackendsTests
         using var directory = new TempDirectory();
         var backend = Backend(LocaleBackendTestFactory.LineBackend());
         var helpers = LocaleBackendTestFactory.Shared("Contoso.Helpers", "namespace Contoso.Helpers; public sealed class Helper;");
-        var project = Project(directory, backend) with { RuntimeAssemblyPaths = new Dictionary<string, string> { [Path.GetFullPath(((PortableExecutableReference)backend).FilePath!)] = ((PortableExecutableReference)helpers).FilePath! } };
+        var project = Project(directory, backend) with { RuntimeAssemblyPaths = new Dictionary<string, string> { [PathOf(backend)] = PathOf(helpers) } };
 
         // Act
         var format = Load(directory, project);
@@ -322,6 +437,16 @@ public sealed class LocaleBackendsTests
         // Assert
         Assert.Equal([LintingCodes.UnusableLocaleFormat], format.Diagnostics.Codes());
     }
+
+    private const string HelperSource = "namespace Contoso.Helpers; public sealed class Helper;";
+
+    private static string PathOf(MetadataReference reference)
+        => ((PortableExecutableReference)reference).FilePath!;
+
+    // The compilation without the assembly of the name given, as a build that doesn't copy it.
+    private static Compilation Without(Compilation compilation, string assemblyName)
+        => compilation.RemoveReferences(compilation.References.Where(reference =>
+            reference is PortableExecutableReference { FilePath: { } path } && Path.GetFileNameWithoutExtension(path).Equals(assemblyName, StringComparison.Ordinal)));
 
     private static MetadataReference Backend(string source, params MetadataReference[] references)
         => LocaleBackendTestFactory.Shared("Contoso.Backend", source, references);

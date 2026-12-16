@@ -66,11 +66,13 @@ backend, `Forma.Framework.Localization.Json`, declares the format for `.json`.
   them.
 - A format the tool doesn't carry is loaded from the runtime assembly the project's build copies,
   into a load context of its own. The context binds Forma's localization core, and the culture
-  library beneath it, to Locali's own, the shared framework to the framework's, and every other
-  dependency to the project's runtime assets alone. Projects whose backend and runtime assets are
-  the same files share one context for the run, kept apart from a project whose core version
-  can't be read. The backend runs in Locali's process; its context separates its
-  dependencies, and it isn't a sandbox.
+  library beneath it, to Locali's own, .NET's shared framework to the framework's, and every other
+  dependency to the project's runtime assets alone. Those are the assemblies the project's build
+  runs: each reference's runtime assembly, each file the build copies beside the application, and
+  each assembly of another shared framework the project references, as ASP.NET Core's, from its
+  installed version. Projects whose backend and runtime assets are the same files share one
+  context for the run, kept apart from a project whose core version can't be read. The backend
+  runs in Locali's process; its context separates its dependencies, and it isn't a sandbox.
 - A loaded format's files are those whose name ends with its own extension. Where it can't be
   loaded, the run reads none of the project's files: LOC0031 reports a runtime assembly that
   isn't on disk, LOC0033 a format that can't be used, and a project on another version of the

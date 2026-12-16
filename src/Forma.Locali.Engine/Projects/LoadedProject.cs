@@ -26,6 +26,9 @@ public sealed record LoadedProject(
     /// <summary>The assembly the build runs in place of each one the compiler reads where the two differ, keyed by the full path the compiler reads: a referenced project's own assembly for its reference assembly, or a package's runtime assembly for its compile-time one.</summary>
     public IReadOnlyDictionary<string, string> RuntimeAssemblyPaths { get; init; } = new Dictionary<string, string>();
 
+    /// <summary>The path of each assembly the build runs that no reference of the compiler's gives, keyed by its name: each file the build copies beside the application, and each assembly of a shared framework the project references beside .NET's own.</summary>
+    public IReadOnlyDictionary<string, string> RuntimeAssets { get; init; } = new Dictionary<string, string>();
+
     /// <summary>Whether the project declares <c>IsTestProject</c>, whose calls and registrations never speak for product code.</summary>
     public bool IsTestProject { get; init; }
 
