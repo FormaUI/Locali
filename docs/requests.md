@@ -11,7 +11,7 @@ names that release. The next is L4.
 
 ### L3. A lookup reads a backend's locale files
 
-*Filed with Forma on December 16, 2026*
+*Filed with Forma on December 16, 2026, as Forma's 52*
 
 - **Needed:** an application whose locale files are written in a backend's format has its `IStringLocale` lookups
   answered from them. Forma's one localizer that reads locale files, `JsonStringLocaleFactory`, creates
