@@ -6,3 +6,4 @@ Each builds and runs on its own, as its README says, and holds Locali to the rep
 | Example | What it shows |
 | --- | --- |
 | [YAML](Yaml/README.md) | A locale file format a third party publishes as a package, reaching an application through a library and a locale pack. |
+| [RESX](Resx/README.md) | A locale file format whose extension the SDK compiles, read by an application written against Microsoft's `IStringLocalizer` through Forma's adapter. |

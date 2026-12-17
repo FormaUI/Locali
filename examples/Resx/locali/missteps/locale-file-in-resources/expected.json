@@ -1,0 +1,25 @@
+{
+  "remove": ["src/Contoso.Billing.Web/.locales/InvoicePage.he.resx"],
+  "diagnostics": [
+    {
+      "code": "LOC0129",
+      "severity": "warning",
+      "path": "src/Contoso.Billing.Web/Resources/InvoicePage.he.resx",
+      "line": 1,
+      "column": 1,
+      "names": ["Contoso.Billing.Web.csproj"]
+    }
+  ],
+  "coverage": {
+    "lookups": 6,
+    "fullyChecked": 6,
+    "partiallyChecked": 0,
+    "unchecked": 0,
+    "uncheckedLookups": []
+  },
+  "readFiles": [
+    "src/Contoso.Billing.Web/.locales/InvoicePage.es.resx"
+  ],
+  "unreadFiles": [],
+  "unreadCode": []
+}

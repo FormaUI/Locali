@@ -1,0 +1,25 @@
+{
+  "diagnostics": [
+    {
+      "code": "LOC0220",
+      "severity": "warning",
+      "path": "src/Contoso.Billing.Web/Program.cs",
+      "line": 11,
+      "column": 1,
+      "names": ["AddLocalization"]
+    }
+  ],
+  "coverage": {
+    "lookups": 0,
+    "fullyChecked": 0,
+    "partiallyChecked": 0,
+    "unchecked": 0,
+    "uncheckedLookups": []
+  },
+  "readFiles": [
+    "src/Contoso.Billing.Web/.locales/InvoicePage.es.resx",
+    "src/Contoso.Billing.Web/.locales/InvoicePage.he.resx"
+  ],
+  "unreadFiles": [],
+  "unreadCode": []
+}

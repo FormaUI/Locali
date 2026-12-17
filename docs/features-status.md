@@ -22,7 +22,7 @@ each CI run.
 | Loading projects on the installed SDK's MSBuild and compiler | [Roslyn Is The SDK's Compiler](../README.md#roslyn-is-the-sdks-compiler) | Implemented | None |
 | The console's output, the JSON report and its coverage | [Output](../README.md#output) | Implemented | None |
 | The package and its release | [Releasing](../README.md#releasing) | Implemented | None |
-| Examples of each extension point, held to Locali's report | [Examples design](examples-design.md) | YAML built | RESX, after D25 to D28, and F#, as [below](#examples) |
+| Examples of each extension point, held to Locali's report | [Examples design](examples-design.md) | YAML and RESX built | F#, as [below](#examples) |
 
 ## Work that remains
 
@@ -65,32 +65,19 @@ orders it on the roadmap.
 ### Examples
 
 The three examples [D19](decisions.md#d19-examples-that-prove-the-extension-points-held-to-localis-exact-report)
-decided are designed, and YAML is built: its store answers in each culture as its README shows, and the examples gate,
-`./build.ps1 -Part Examples`, part of the full gate, holds Locali's reports over it and its four missteps to the
-expected ones. RESX and F# remain, each in a commit of its own, once its applications answer as its README shows and
-Locali's reports over it and its missteps match the expected ones. RESX's application answers in each culture on
-Forma's `dev` from `438da69c`, which embeds a `.resx` locale file as written, as
-[L6](requests.md#l6-a-locale-file-is-embedded-as-written-whatever-its-extension) asked.
+decided are designed, and YAML and RESX are built: each application answers in each culture as its README shows, and
+the examples gate, `./build.ps1 -Part Examples`, part of the full gate, holds Locali's reports over each example and
+its missteps to the expected ones. F# remains, in a commit of its own, once its applications answer as its README shows
+and Locali's reports over it and its missteps match the expected ones.
 
-RESX found what a run left unseen without a word, and lands once each of these is built, with a misstep for each new
-rule:
-
-- [D25](decisions.md#d25-the-compilation-holds-the-sources-a-build-gives-the-compiler), built: the build loading a
-  project runs the SDK's `ResGen`, so a lookup passing a value of a designer's generated class compiles.
-- [D26](decisions.md#d26-a-run-never-narrows-its-analysis-silently), built: a lookup the compilation can't bind
-  counts as unchecked, and a project whose loading build reports an error is a warning the summary counts.
-- [D27](decisions.md#d27-a-locale-file-the-build-compiles-is-reported), built: a file carrying a format's marker
-  that its build compiles is reported.
-- [D28](decisions.md#d28-formas-adapter-registered-after-microsofts-localization-is-reported), built: Forma's adapter
-  registered after Microsoft's localization is reported, which is RESX's third misstep.
-
-YAML found that an application never reads a locale pack it references as a project, since Forma's packaged build
-records only a pack referenced by its package. A run reads an application without the packs its build doesn't
-record, and reports each under LOC0128, as [D21](decisions.md#d21-an-application-reads-the-locale-packs-its-build-records)
-decided. Forma's `dev` answers [L4](requests.md#l4-an-application-reads-a-locale-pack-it-references-as-a-project)
-from `8efb6c5b`, which the gate packs Forma from on the machine. CI packs Forma at the commit `forma-commit.txt` pins,
-whose build records no such pack and names no format's assembly, which LOC0127 needs to know a format. The examples
-pass in CI's full gate once the pin moves to Forma's `1.0.0-preview.32`, before Locali's next release.
+The examples gate packs Forma from the sibling checkout, whose `dev` answers what each example needs of Forma: YAML's
+application reads a locale pack it references as a project, as
+[L4](requests.md#l4-an-application-reads-a-locale-pack-it-references-as-a-project) asked, from `8efb6c5b`, and RESX's
+build embeds a `.resx` locale file as written, as
+[L6](requests.md#l6-a-locale-file-is-embedded-as-written-whatever-its-extension) asked, from `438da69c`. CI packs
+Forma at the commit `forma-commit.txt` pins, which answers neither, and whose build names no format's assembly, which
+LOC0127 needs to know a format. The examples pass in CI's full gate once the pin moves to Forma's
+`1.0.0-preview.32`, before Locali's next release.
 
 ### Each localization package's version
 

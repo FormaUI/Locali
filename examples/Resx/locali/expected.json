@@ -1,0 +1,16 @@
+{
+  "diagnostics": [],
+  "coverage": {
+    "lookups": 6,
+    "fullyChecked": 6,
+    "partiallyChecked": 0,
+    "unchecked": 0,
+    "uncheckedLookups": []
+  },
+  "readFiles": [
+    "src/Contoso.Billing.Web/.locales/InvoicePage.es.resx",
+    "src/Contoso.Billing.Web/.locales/InvoicePage.he.resx"
+  ],
+  "unreadFiles": [],
+  "unreadCode": []
+}

@@ -1,0 +1,30 @@
+{
+  "diagnostics": [
+    {
+      "code": "LOC0127",
+      "severity": "warning",
+      "path": "src/Contoso.Billing.Web/.locales/InvoicePage.es.resx",
+      "line": 1,
+      "column": 1,
+      "names": ["Contoso.Billing.Web.csproj", ".resx", "Contoso.Localization.Resx.ResxLocaleFileFormat"]
+    },
+    {
+      "code": "LOC0127",
+      "severity": "warning",
+      "path": "src/Contoso.Billing.Web/.locales/InvoicePage.he.resx",
+      "line": 1,
+      "column": 1,
+      "names": ["Contoso.Billing.Web.csproj", ".resx", "Contoso.Localization.Resx.ResxLocaleFileFormat"]
+    }
+  ],
+  "coverage": {
+    "lookups": 6,
+    "fullyChecked": 6,
+    "partiallyChecked": 0,
+    "unchecked": 0,
+    "uncheckedLookups": []
+  },
+  "readFiles": [],
+  "unreadFiles": [],
+  "unreadCode": []
+}

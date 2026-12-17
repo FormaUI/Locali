@@ -59,6 +59,8 @@ project.fragment.lock.json
 [Ww][Ii][Nn]32/
 [Aa][Rr][Mm]*/
 **/Properties/*
+# An example's designer resources, which the SDK compiles, are part of the example.
+!examples/*/src/*/Properties/*.resx
 **/PublishProfiles/*.pubxml
 **/PublishProfiles/*.pubxml.*
 Benchmarks/

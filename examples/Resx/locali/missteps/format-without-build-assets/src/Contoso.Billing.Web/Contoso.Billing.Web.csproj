@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+    <PropertyGroup>
+        <Description>Contoso's billing, written against Microsoft's IStringLocalizer and localized in RESX files Forma reads.</Description>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Contoso.Localization.Resx" ExcludeAssets="build;buildTransitive" />
+        <PackageReference Include="formaui-net.Framework.Localization.Runtime" />
+        <PackageReference Include="formaui-net.Framework.Localization.StringLocalizerAdapter" />
+    </ItemGroup>
+
+    <!-- The designer's resources stay the SDK's: it compiles them and generates their class, as Visual Studio would. -->
+    <ItemGroup>
+        <EmbeddedResource Update="Properties\Resources.resx" StronglyTypedLanguage="CSharp" StronglyTypedNamespace="Contoso.Billing.Web.Properties" StronglyTypedClassName="Resources" StronglyTypedFileName="$(IntermediateOutputPath)Resources.Designer.cs" />
+    </ItemGroup>
+
+</Project>

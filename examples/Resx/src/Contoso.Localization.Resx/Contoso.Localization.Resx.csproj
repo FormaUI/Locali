@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <PackageId>Contoso.Localization.Resx</PackageId>
+        <Version>1.0.0-preview.1</Version>
+        <Description>The RESX locale file format for Forma's localization.</Description>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="formaui-net.Framework.Localization" />
+    </ItemGroup>
+
+    <!--
+        The format's one declaration: its extension, the marker its files match where they name the $localization entry,
+        and the type that reads them. Forma's build packs it into the package's buildTransitive props, which carry it to
+        every project the package reaches, and embeds each locale file in .locales as written. The SDK's default items
+        leave out a folder whose name starts with a dot, so the SDK compiles only the other .resx files.
+    -->
+    <ItemGroup>
+        <LocaleFileFormat Include=".resx" Marker="name\s*=\s*[&quot;']\$localization[&quot;']" ImplementationType="Contoso.Localization.Resx.ResxLocaleFileFormat" />
+    </ItemGroup>
+
+</Project>

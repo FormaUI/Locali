@@ -166,7 +166,9 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
 - [Examples](examples/README.md) show the ways Forma's localization extends, each a solution that builds and runs on
   its own, with Locali's report over it and over each misstep its README describes. The
   [YAML example](examples/Yaml/README.md) reads a third party's locale file format, reaching a store through its
-  catalog library and a locale pack.
+  catalog library and a locale pack, and the [RESX example](examples/Resx/README.md) reads locale files of an
+  extension the SDK compiles, in an application written against Microsoft's `IStringLocalizer` that Forma's adapter
+  answers.
 
 ## `1.0.0-preview.29`
 

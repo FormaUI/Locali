@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Contoso.Localization.Resx/Contoso.Localization.Resx.csproj" />
+    <Project Path="src/Contoso.Billing.Web/Contoso.Billing.Web.csproj" />
+  </Folder>
+</Solution>

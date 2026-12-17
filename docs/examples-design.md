@@ -81,18 +81,19 @@ ProductCard:
 - An entry removed from the library's Hebrew file.
 - A malformed YAML file.
 - The library and the locale pack referencing the YAML package with `PrivateAssets="all"`, so the format's build
-  files reach the application through neither. Removing a reference the application never had changes nothing, so the misstep is
-  built where a host would make it, on every path the format takes.
+  files reach the application through neither. Removing a reference the application never had changes nothing, so
+  the misstep is built where a host would make it, on every path the format takes.
 - The locale pack taking the YAML package without its build assets.
 
 ## RESX: a format the SDK already claims
 
-RESX proves a format whose extension the SDK claims: the SDK compiles every `.resx` file into a resource, so Forma's
-build would never see one.
+RESX proves a format whose extension the SDK claims: the SDK compiles each `.resx` file its default items find into
+a resource, which no format reads. Its default items leave out a folder whose name starts with a dot, so a locale file
+in `.locales` stays Forma's, and Forma's build embeds it as written.
 
 | Project | What it is |
 | --- | --- |
-| `Contoso.Localization.Resx` | The format's package. Its `buildTransitive` build file takes the `.resx` files under `.locales` back from the SDK's `EmbeddedResource` items, so Forma's build embeds them, and leaves every other `.resx` file to the SDK. |
+| `Contoso.Localization.Resx` | The format's package. It declares the format with a `LocaleFileFormat` item in its project file, whose marker, a `$localization` entry, tells a locale file from the `.resx` files the SDK compiles. |
 | `Contoso.Billing.Web` | An ASP.NET Core application written against `IStringLocalizer<T>`, registered with `AddFormaLocalization()` and `AddFormaStringLocalizerAdapter()`. It keeps a designer `Properties/Resources.resx`, which the SDK still compiles. |
 
 - **A file holds a type's entries.** RESX has no nesting, so each file holds one type's entries, placed on the type's
@@ -104,8 +105,10 @@ build would never see one.
 **Missteps:**
 
 - An entry removed from a culture's file.
-- The format's package taken without its build assets, so the SDK compiles the locale files into resources.
-- `AddFormaStringLocalizerAdapter()` left out, so Microsoft's localizer answers the lookups.
+- The format's package taken without its build assets, so the application's build gives no format for `.resx`.
+- A locale file moved into `Resources`, where the SDK's default items take it and the SDK compiles it.
+- `AddFormaStringLocalizerAdapter()` registered after `AddLocalization()`, so the adapter registers nothing and
+  Microsoft's localizer answers the lookups.
 
 ## F#: a language whose code Locali doesn't read
 
