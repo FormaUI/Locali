@@ -33,7 +33,7 @@ internal static class MSBuildItemPattern
 
         var split = normalized.AsSpan(0, wildcard).LastIndexOf('/');
         var fixedPart = split < 0 ? "." : normalized[..split];
-        var baseFolder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.Combine(projectFolder, fixedPart.Length == 0 ? "/" : fixedPart))) + Path.DirectorySeparatorChar;
+        var baseFolder = Path.GetFullPath(Path.Combine(projectFolder, fixedPart.Length == 0 ? "/" : fixedPart)).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
         if (!fullPath.StartsWith(baseFolder, StringComparison.OrdinalIgnoreCase))
         {
             return false;

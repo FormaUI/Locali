@@ -94,6 +94,22 @@ public sealed class LintingTargetTests
         Assert.Equal([above, among], narrowed.ConfigurationFiles.Order(StringComparer.Ordinal));
     }
 
+    [Fact]
+    public void Should_keep_a_configuration_file_at_a_drive_root_above_a_project_of_the_run()
+    {
+        // Arrange — the paths are only compared, so none is written.
+        var root = Path.GetPathRoot(Path.GetFullPath(Path.GetTempPath()))!;
+        var configuration = Path.Combine(root, ".locali.json");
+        var project = Path.Combine(root, "Widgets", "Widgets.csproj");
+        var target = LintingTarget.Empty with { ConfigurationFiles = [configuration] };
+
+        // Act
+        var narrowed = target.Within(Set(project), Set());
+
+        // Assert
+        Assert.Equal([configuration], narrowed.ConfigurationFiles);
+    }
+
     private static LintingTarget Resolve(TempDirectory directory)
         => new LintingTargetResolver(new LintingConfiguration(directory.Root), LocaleFormatTestFactory.Json).Resolve(directory.Root);
 

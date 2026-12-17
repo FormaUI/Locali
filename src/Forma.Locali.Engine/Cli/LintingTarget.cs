@@ -52,7 +52,7 @@ public sealed record LintingTarget(
         // A configuration file no project of the run owns still governs every project of the run beneath its folder.
         bool IsAboveRun(string file)
         {
-            var folder = Path.TrimEndingDirectorySeparator(Path.GetDirectoryName(Path.GetFullPath(file))!) + Path.DirectorySeparatorChar;
+            var folder = Path.GetDirectoryName(Path.GetFullPath(file))!.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
 
             return projectPaths.Any(project => project.StartsWith(folder, StringComparison.OrdinalIgnoreCase));
         }
