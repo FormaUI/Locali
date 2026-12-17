@@ -576,18 +576,20 @@ the build compiles it into a binary resource no format reads.*
 
 ### D25. The compilation holds the sources a build gives the compiler
 
-*Accepted. December 17, 2026. Decided by the maintainer, on what D19's RESX example found: a lookup passing a value of
-the class the SDK generates for a designer's `.resx` file didn't compile in the run, since the build Locali runs to load
-a project stopped before the SDK generates the class, and the run never saw the lookup.*
+*Implemented. December 17, 2026. Decided by the maintainer, on what D19's RESX example found: a lookup passing a value
+of the class the SDK generates for a designer's `.resx` file didn't compile in the run, since the build Locali runs to
+load a project stopped before the SDK generates the class, and the run never saw the lookup.*
 
-- **Decided:** the build Locali runs to load a project runs the SDK's `PrepareResources` ahead of the compiler, so the
+- **Decided:** the build Locali runs to load a project runs the SDK's `ResGen` ahead of the compiler, so the
   compilation holds each strongly typed resource class the SDK generates, as a build's does. The step writes what a
   build writes under the project's intermediate folder, and a resource the SDK can't compile fails the project's load,
   as it fails its build.
 - **Why:** Locali analyzes the sources the compiler receives. MSBuild generates the class and adds it to the
   compilation in that step, and running it keeps a freshly restored repository's run whole.
 - **Turned down:** adding the files a previous build left under the intermediate folder, which ties a run to the
-  build's history and reads stale classes; leaving the gap stated in the RESX example.
+  build's history and reads stale classes; leaving the gap stated in the RESX example; running the whole of
+  `PrepareResources`, whose WPF markup passes, which a Windows MAUI project imports, need the assembly a load never
+  builds and fail its load.
 
 ### D26. A run never narrows its analysis silently
 

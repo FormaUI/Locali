@@ -75,8 +75,8 @@ Forma's `dev` from `438da69c`, which embeds a `.resx` locale file as written, as
 RESX found what a run left unseen without a word, and lands once each of these is built, with a misstep for each new
 rule:
 
-- [D25](decisions.md#d25-the-compilation-holds-the-sources-a-build-gives-the-compiler): the build loading a project
-  runs the SDK's `PrepareResources`, so a lookup passing a value of a designer's generated class compiles.
+- [D25](decisions.md#d25-the-compilation-holds-the-sources-a-build-gives-the-compiler), built: the build loading a
+  project runs the SDK's `ResGen`, so a lookup passing a value of a designer's generated class compiles.
 - [D26](decisions.md#d26-a-run-never-narrows-its-analysis-silently): a lookup the compilation can't bind counts as
   unchecked, and a project whose loading build reports an error is a warning the summary counts.
 - [D27](decisions.md#d27-a-locale-file-the-build-compiles-is-reported): a file carrying a format's marker that its

@@ -73,6 +73,45 @@ public sealed class MSBuildProjectLoaderTests
     }
 
     [Fact]
+    public async Task Should_compile_the_class_the_SDK_generates_for_a_resource()
+    {
+        // Arrange — the locale file localizes the class the SDK generates for the designer's resources, so LOC0112 speaks exactly
+        // when the compilation lacks it.
+        using var directory = new TempDirectory();
+        var project = directory.Write("Contoso.Widgets.csproj", """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net11.0</TargetFramework>
+              </PropertyGroup>
+              <ItemGroup>
+                <EmbeddedResource Include=".locales\Properties\he.json" WithCulture="false" />
+                <EmbeddedResource Update="Properties\Resources.resx" StronglyTypedLanguage="CSharp" StronglyTypedNamespace="Contoso.Widgets.Properties" StronglyTypedClassName="Resources" StronglyTypedFileName="$(IntermediateOutputPath)Resources.Designer.cs" />
+              </ItemGroup>
+            </Project>
+            """);
+        directory.Write("Widget.cs", "namespace Contoso.Widgets; public sealed class Widget;");
+        directory.Write(Path.Combine("Properties", "Resources.resx"), """
+            <?xml version="1.0" encoding="utf-8"?>
+            <root>
+              <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+              <resheader name="version"><value>2.0</value></resheader>
+              <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+              <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+              <data name="Today" xml:space="preserve"><value>Today</value></data>
+            </root>
+            """);
+        directory.Write(Path.Combine(".locales", "Properties", "he.json"), LocalizationFileFakeData.WithSection("Resources", "Today", "היום"));
+
+        // Act
+        var (exitCode, output) = await LocaliToolRunner.RunAsync(TestContext.Current.CancellationToken, "--path", project);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal(0, exitCode),
+            () => Assert.DoesNotContain(LintingCodes.UnreachableLocalization.Id, output, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Should_leave_a_file_a_satellite_holds_under_another_cultures_name_unread()
     {
         // Arrange — the SDK moves the file into the 'he' satellite for the culture its file name ends in, under a name whose culture is 'es'.

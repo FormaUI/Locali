@@ -706,8 +706,11 @@ compiler is found the linter stops with exit code 2 and says where it looked.
 
 A project is loaded in one MSBuild design-time build, which runs the project's own targets up to
 the compiler and hands back what it would have been given, together with the names the build
-embeds each resource under. `CompilerCommandLine` turns those arguments into a compilation and
-runs the generators they name, as the compiler would. The targets run in one build because a
+embeds each resource under. Those targets include the SDK's resource step, which generates each
+strongly typed resource class a build compiles, writing what a build writes under the project's
+intermediate folder, so a resource the SDK can't compile fails the load as it fails the build.
+`CompilerCommandLine` turns those arguments into a compilation and runs the generators they
+name, as the compiler would. The targets run in one build because a
 second build of the same project instance fails, and every project of a run builds inside one
 MSBuild session in one project collection, so the SDK's targets are parsed once and what MSBuild
 resolves for one project, its SDKs and assembly references among it, serves the next. MSBuild

@@ -41,8 +41,10 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
     // .NET's own framework, which a backend's load context binds to the one Locali runs on.
     private const string NetCoreFramework = "Microsoft.NETCore.App";
 
-    // The targets run in one build: a second build of the same instance fails, and the compiler's arguments with it.
-    private static readonly string[] Targets = [PrepareResourceNamesTarget, "Compile", "CoreCompile"];
+    // The targets run in one build: a second build of the same instance fails, and the compiler's arguments with it. The SDK's ResGen
+    // generates each strongly typed resource class and hands it to the compiler, as a build does; the rest of PrepareResources, WPF's
+    // markup passes among them, needs the assembly a load never builds.
+    private static readonly string[] Targets = [PrepareResourceNamesTarget, "ResGen", "Compile", "CoreCompile"];
 
     // A design-time build runs the project's own targets up to the compiler and stops short of it, handing back what it would have been given,
     // and finds each reference's dependencies, as a build does, since a backend loads them from the files the build copies.

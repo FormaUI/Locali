@@ -73,6 +73,11 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   `Properties/Resources.he.resx`, is not one of its locale files and reaches no application's reading, as
   [D24](docs/decisions.md#d24-a-file-the-build-compiles-into-a-resource-is-no-locale-file) decides, since the build
   embeds the compiled stream in its place.
+- The build loading a project runs the SDK's `ResGen`, so a lookup reading the class the SDK generates for a
+  designer's `.resx` file, `Resources.SupportAddress`, compiles and is checked, as
+  [D25](docs/decisions.md#d25-the-compilation-holds-the-sources-a-build-gives-the-compiler) decides. The step writes
+  what a build writes under the project's intermediate folder, and a resource the SDK can't compile fails the
+  project's load as it fails its build.
 - An F# project's build is asked for its formats too, so its locale files are read through them, and through the
   formats of each application referencing it, while its callsites go unread. An F# project is held to the runtime
   Locali targets, and one loaded without its restore output is
