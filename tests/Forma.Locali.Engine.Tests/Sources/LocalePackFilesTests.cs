@@ -149,6 +149,24 @@ public sealed class LocalePackFilesTests
     }
 
     [Fact]
+    public void Should_know_every_assembly_when_a_project_of_the_solution_has_code_the_run_does_not_read()
+    {
+        // Arrange — the compilation of an F# project's references carries the name of the assembly its build writes.
+        using var directory = new TempDirectory();
+        var file = directory.Write(Path.Combine("Contoso.Widgets", "Bars", "he.json"), LocalizationFileFakeData.Valid);
+        var pack = Pack(directory, file);
+        var target = Project(directory, null) with { ReferenceCompilation = CompilationTestFactory.Building("Contoso.Widgets") };
+
+        // Act
+        var resolved = LocalePackFiles.Resolve([LocaleFormatTestFactory.Json.RuntimeFormat], pack, [file], new LoadedProjects([pack, target], IsWholeSolution: true))!;
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Same(target, Assert.Single(resolved.Assemblies).Target),
+            () => Assert.True(resolved.IsEveryAssemblyKnown));
+    }
+
+    [Fact]
     public void Should_keep_the_assembly_a_file_that_will_not_read_names()
     {
         // Arrange — an unreadable file is the file rules' business, and its name still names an assembly.

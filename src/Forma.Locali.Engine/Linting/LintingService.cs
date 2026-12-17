@@ -582,7 +582,7 @@ public sealed class LintingService(
         var projectPath = Path.GetFullPath(project.Path);
         var isOwn = applications.Count == 0 || applications.Contains(projectPath, StringComparer.OrdinalIgnoreCase);
         var reader = isOwn ? project : projects.All.FirstOrDefault(candidate => Path.GetFullPath(candidate.Path).Equals(applications[0], StringComparison.OrdinalIgnoreCase)) ?? project;
-        var assemblyName = project.Compilation?.AssemblyName;
+        var assemblyName = project.AssemblyName;
         UnreadFile[] packFiles = [.. packFilesOutOfReach
             .Where(named => named.File.AssemblyName == assemblyName)
             .Select(named => new UnreadFile(
@@ -646,7 +646,7 @@ public sealed class LintingService(
 
     // The version of the assembly a project's compilation references under the name, as its informational version gives it.
     private static string? ResolvedVersionOf(LoadedProject project, LocaleFormatIdentity identity)
-        => project.Compilation?.SourceModule.ReferencedAssemblySymbols.FirstOrDefault(assembly => assembly.Name.Equals(identity.AssemblyName, StringComparison.Ordinal)) is { } referenced
+        => (project.Compilation ?? project.ReferenceCompilation)?.SourceModule.ReferencedAssemblySymbols.FirstOrDefault(assembly => assembly.Name.Equals(identity.AssemblyName, StringComparison.Ordinal)) is { } referenced
             ? referenced.GetAttributes().FirstOrDefault(attribute => attribute.AttributeClass?.ToDisplayString() == typeof(AssemblyInformationalVersionAttribute).FullName) is { ConstructorArguments: [{ Value: string informational }] }
                 ? informational.Split('+')[0]
                 : referenced.Identity.Version.ToString()
@@ -738,7 +738,7 @@ public sealed class LintingService(
                     .Select(named => new UnreadLocaleFile(Path.GetFullPath(named.Path), named.AssemblyName, CultureInfo.GetCultureInfo(named.Culture))));
             }
 
-            foreach (var project in reached.Where(project => !project.IsLocalePack && project.Compilation?.AssemblyName is { Length: > 0 }))
+            foreach (var project in reached.Where(project => !project.IsLocalePack && project.AssemblyName is { Length: > 0 }))
             {
                 var localesDir = RuntimeConfigFile.ReadLocalesDir(project.Path);
                 foreach (var file in MayBeLocaleFilesOf(target, FormatsOf(project.Path), delivery, project.Path).Select(Path.GetFullPath))
@@ -747,7 +747,7 @@ public sealed class LintingService(
                         ?? (reading.Formats.FormatOf(file) is { } format && (format.Format is null || delivery.Delivers(project.Path, file) is null) ? LocalizationFileName.ReadInProject(file, project.Path, format.Extension, localesDir)?.Culture : null);
                     if (culture is not null)
                     {
-                        files.Add(new UnreadLocaleFile(file, project.Compilation!.AssemblyName!, CultureInfo.GetCultureInfo(culture)));
+                        files.Add(new UnreadLocaleFile(file, project.AssemblyName!, CultureInfo.GetCultureInfo(culture)));
                     }
                 }
             }
@@ -764,7 +764,7 @@ public sealed class LintingService(
             builtAssemblies,
             unreadExtensions,
             UnreadFiles,
-            [.. projects.All.Where(project => unread.Contains(Path.GetFullPath(project.Path))).Select(project => project.Compilation?.AssemblyName).OfType<string>()]);
+            [.. projects.All.Where(project => unread.Contains(Path.GetFullPath(project.Path))).Select(project => project.AssemblyName).OfType<string>()]);
 
         // A pack out of the reading's reach is unread in it whatever its format, while one the reading reaches lists its own files.
         return (
@@ -784,7 +784,7 @@ public sealed class LintingService(
             .GroupBy(project => Path.GetDirectoryName(Path.GetFullPath(project.Path))!, StringComparer.OrdinalIgnoreCase)
             .Select(folder => new HintsFolder(
                 folder.Key,
-                [.. folder.Select(project => project.Compilation?.AssemblyName ?? Path.GetFileNameWithoutExtension(project.Path)).Distinct(StringComparer.Ordinal)],
+                [.. folder.Select(project => project.AssemblyName ?? Path.GetFileNameWithoutExtension(project.Path)).Distinct(StringComparer.Ordinal)],
                 IsPackage: false));
         var packageRoots = projects
             .SelectMany(project => project.Packages)

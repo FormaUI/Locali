@@ -106,10 +106,12 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   `AddRequestLocalization` and an application's own call no longer count. A call chained on the adapter's runs after
   it, and a call that may not run, or one followed by a call removing or replacing a registration, settles no order.
 - An F# project's build is asked for its formats too, so its locale files are read through them, and through the
-  formats of each application referencing it, while its callsites go unread. An F# project is held to the runtime
-  Locali targets, and one loaded without its restore output is
-  [LOC0216](docs/linting-rules.md#loc0216--a-project-was-not-restored), as a C# or Visual Basic project is. `--path`
-  accepts a `.fsproj`.
+  formats of each application referencing it, while its callsites go unread. A lookup in C# or Visual Basic on one of
+  its types is checked against its locale files, and a locale pack's file naming its assembly is resolved to it, so
+  [LOC0024](docs/linting-rules.md#loc0024--a-pack-file-names-an-assembly-the-solution-does-not-have) checks a pack in
+  a solution holding an F# project. An F# project is held to the runtime Locali targets, and one loaded
+  without its restore output is [LOC0216](docs/linting-rules.md#loc0216--a-project-was-not-restored), as a C# or
+  Visual Basic project is. `--path` accepts a `.fsproj`.
 - [LOC0127](docs/linting-rules.md#loc0127--a-locale-file-no-format-reads), a warning, reports a file of a format the
   run knows carrying `$localization` in a project whose runtime reads only the formats its build records, as one later
   than `1.0.0-preview.31` does, and whose build gives no format for its extension, which the build embeds nowhere and

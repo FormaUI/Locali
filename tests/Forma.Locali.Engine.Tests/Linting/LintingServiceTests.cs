@@ -820,6 +820,25 @@ public sealed class LintingServiceTests
     }
 
     [Fact]
+    public async Task Should_report_the_version_of_the_format_a_project_whose_code_the_run_does_not_read_resolves()
+    {
+        // Arrange — the run compiles an F# project's references without its code.
+        using var directory = new TempDirectory();
+        var project = directory.Write("Scratch.fsproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        directory.Write(Path.Combine(".locales", "he.json"), LocalizationFileFakeData.Valid);
+        var loader = new StubProjectLoader(new LoadedProject(project, null, false, false) { ReferenceCompilation = CompilationTestFactory.Referenced() });
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        var report = Assert.Single(result.Formats);
+        Assert.Multiple(
+            () => Assert.NotNull(report.ResolvedVersion),
+            () => Assert.Equal(report.LocaliVersion, report.ResolvedVersion));
+    }
+
+    [Fact]
     public async Task Should_report_each_format_a_project_reads_through_with_the_files_it_read_through_it()
     {
         // Arrange
@@ -2255,6 +2274,101 @@ public sealed class LintingServiceTests
     }
 
     [Fact]
+    public async Task Should_report_a_lookup_on_a_type_of_a_project_whose_code_the_run_does_not_read_that_its_files_leave_out()
+    {
+        // Arrange — the library's Hebrew file lacks the key the application looks up for the library's type.
+        using var directory = new TempDirectory();
+        var (library, application, page) = UnreadLibraryAndApplication(directory, [("Widget.he.json", LocalizationFileFakeData.ForCulture("he", "Today", "היום"))]);
+        var loader = new StubProjectLoader(library, application);
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        var diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal((LintingCodes.MissingLocalization, page), (diagnostic.Code, diagnostic.Path));
+    }
+
+    [Fact]
+    public async Task Should_count_a_lookup_on_a_type_of_a_project_whose_code_the_run_does_not_read_as_checked()
+    {
+        // Arrange — the library's Hebrew file holds the key the application looks up for the library's type.
+        using var directory = new TempDirectory();
+        var (library, application, _) = UnreadLibraryAndApplication(directory, [("Widget.he.json", LocalizationFileFakeData.ForCulture("he", "Tomorrow", "מחר"))]);
+        var loader = new StubProjectLoader(library, application);
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        var coverage = result.Coverage;
+        Assert.Multiple(
+            () => Assert.Empty(result.Diagnostics),
+            () => Assert.Equal((1, 1, 0, 0), (coverage.Lookups, coverage.FullyChecked, coverage.PartiallyChecked, coverage.Unchecked)));
+    }
+
+    [Fact]
+    public async Task Should_leave_a_lookup_on_a_type_of_a_project_whose_code_the_run_does_not_read_the_applications_file_for_its_assembly_answers_alone()
+    {
+        // Arrange — the library's own Hebrew file lacks the key, which the runtime finds in the application's file for the library's assembly.
+        using var directory = new TempDirectory();
+        directory.Write(Path.Combine("App", ".locales", "he", "Contoso.Widgets.json"), LocalizationFileFakeData.WithSection("he", "Widget", "Tomorrow", "מחר"));
+        var (library, application, _) = UnreadLibraryAndApplication(directory, [("Widget.he.json", LocalizationFileFakeData.ForCulture("he", "Today", "היום"))]);
+        var loader = new StubProjectLoader(library, application);
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Empty(result.Diagnostics);
+    }
+
+    [Fact]
+    public async Task Should_hold_a_lookup_on_a_type_of_a_project_whose_code_the_run_does_not_read_a_file_of_a_format_the_run_can_not_load_may_answer_inconclusive()
+    {
+        // Arrange — the library's build and the application's both give the line backend's format, and the run reads the library's '.json'
+        // file and leaves its '.loc' file unread, since the line backend was never built.
+        using var directory = new TempDirectory();
+        var (library, application, _) = UnreadLibraryAndApplication(
+            directory,
+            [("Widget.he.json", LocalizationFileFakeData.ForCulture("he", "Today", "היום")), ("Widget.he.loc", LineFile("he", "Tomorrow=Machar"))]);
+        var backend = CompilationTestFactory.Referencing("Contoso.Backend", [], LocaleBackendTestFactory.LineBackend()).ToMetadataReference();
+        var loader = new StubProjectLoader(
+            library with { ReferenceCompilation = library.ReferenceCompilation!.AddReferences(backend), LocaleFileFormats = LibraryFormats },
+            application with { Compilation = application.Compilation!.AddReferences(backend) });
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.DoesNotContain(LintingCodes.MissingLocalization, result.Diagnostics.Codes()),
+            () => Assert.Equal([(application.Path, LintingCodes.MissingLocalization, InconclusiveReason.UnreadFiles)], result.Inconclusive.Select(finding => (finding.Project, finding.Diagnostic.Code, finding.Reason))));
+    }
+
+    [Fact]
+    public async Task Should_leave_a_lookup_on_a_type_of_a_project_whose_code_the_run_does_not_read_a_pack_the_application_records_answers_alone()
+    {
+        // Arrange — the library's own Hebrew file lacks the key, which the pack the application records gives.
+        using var directory = new TempDirectory();
+        var pack = CompilationTestFactory.Referencing("Contoso.Widgets.Locales.Hebrew", []);
+        var packPath = directory.Write(Path.Combine("Packs", "Contoso.Widgets.Locales.Hebrew.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var packFile = directory.Write(Path.Combine("Packs", "Contoso.Widgets", "Widget.he.json"), LocalizationFileFakeData.ForCulture("he", "Tomorrow", "מחר"));
+        var record = directory.Write(Path.Combine("App", "Packs.cs"), """[assembly: Forma.Framework.Localization.LocalePack("Contoso.Widgets.Locales.Hebrew")]""");
+        var (library, application, _) = UnreadLibraryAndApplication(directory, [("Widget.he.json", LocalizationFileFakeData.ForCulture("he", "Today", "היום"))], [pack], [record]);
+        var loader = new StubProjectLoader(
+            new LoadedProject(packPath, pack, false, false, EmbeddedResourceNames: new Dictionary<string, string> { [Path.GetFullPath(packFile)] = "Contoso.Widgets/Widget.he.json" }, IsLocalePack: true),
+            library,
+            application);
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.DoesNotContain(LintingCodes.MissingLocalization, result.Diagnostics.Codes());
+    }
+
+    [Fact]
     public async Task Should_list_a_project_its_build_never_compiled_as_one_whose_code_the_run_does_not_read()
     {
         // Arrange — the build stopped before the project's compiler, so the run holds none of its code.
@@ -3180,6 +3294,44 @@ public sealed class LintingServiceTests
         var compilation = CompilationTestFactory.ReferencedFiles("Contoso.Widgets", source);
 
         return (compilation, new LoadedProject(path, compilation, false, false) { LocaleFileFormats = LibraryFormats }, source);
+    }
+
+    // The F# library Contoso.Widgets, whose code the run doesn't read, with the files given in its folder of locale files, and the
+    // application Contoso.App, whose Page looks 'Tomorrow' up for the library's Widget through the library's built assembly, referencing
+    // the packs given and building the sources given beside its page.
+    private static (LoadedProject Library, LoadedProject Application, string Page) UnreadLibraryAndApplication(
+        TempDirectory directory,
+        (string Name, string Content)[] files,
+        Compilation[]? packs = null,
+        string[]? sources = null)
+    {
+        var libraryPath = directory.Write(Path.Combine("Widgets", "Contoso.Widgets.fsproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        foreach (var (name, content) in files)
+        {
+            directory.Write(Path.Combine("Widgets", ".locales", name), content);
+        }
+
+        var built = CompilationTestFactory.Referencing("Contoso.Widgets", [], "namespace Contoso.Widgets; public sealed class Widget;");
+        var page = directory.Write(Path.Combine("App", "Page.cs"), """
+            using Contoso.Widgets;
+            using Forma.Framework.Localization;
+
+            namespace Contoso.App;
+
+            public sealed class Page
+            {
+                private IStringLocale<Widget> L { get; } = default!;
+
+                public void Show() => _ = L["Tomorrow"];
+            }
+            """);
+
+        var application = Application("Contoso.App", built, [page, .. sources ?? []]).AddReferences((packs ?? []).Select(CompilationTestFactory.MetadataOf));
+
+        return (
+            new LoadedProject(libraryPath, null, false, false) { ReferenceCompilation = CompilationTestFactory.Referencing("Contoso.Widgets", []), LocaleFileFormats = [LibraryFormats[0]] },
+            new LoadedProject(directory.Write(Path.Combine("App", "Contoso.App.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />"""), application, false, false),
+            page);
     }
 
     // An application referencing the library, reading through the line backend.

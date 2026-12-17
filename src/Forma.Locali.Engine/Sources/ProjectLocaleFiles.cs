@@ -12,7 +12,8 @@ using Microsoft.CodeAnalysis;
 /// <summary>Resolves a project's locale files against the types the runtime finds them by.</summary>
 public static class ProjectLocaleFiles
 {
-    /// <summary>Every readable culture-named file the project embeds, and every pack's files naming its assembly, resolved against the compilation, or null when the project would not load or is a locale pack, whose files are other assemblies'.</summary>
+    /// <summary>Every readable culture-named file the project embeds, and every pack's files naming its assembly, resolved against the compilation, or null when the project's build never reached its compiler or the project is a locale pack, whose files are other assemblies'.</summary>
+    /// <remarks>A project whose code the run doesn't compile, such as an F# project, is resolved against the compilation of its references, under the name of the assembly its build writes. Its files are read for a type another project's lookup names, and the run knows none of its types and takes it for no application.</remarks>
     /// <param name="formats">The formats the files are written in, each file read through the one whose extension its name ends with, as the runtime reads it.</param>
     /// <param name="project">The project the files belong to.</param>
     /// <param name="localizationFiles">The locale files this project owns, which the target attributed.</param>
@@ -30,7 +31,7 @@ public static class ProjectLocaleFiles
         ArgumentNullException.ThrowIfNull(localizationFiles);
 
         // A pack embeds its files for the assemblies their names start with, and declares no type of its own to read them.
-        if (project.IsLocalePack || project.Compilation is not { AssemblyName.Length: > 0 } compilation)
+        if (project.IsLocalePack || (project.Compilation ?? project.ReferenceCompilation) is not { AssemblyName.Length: > 0 } compilation)
         {
             return null;
         }
@@ -100,16 +101,19 @@ public static class ProjectLocaleFiles
             }
         }
 
+        // Placing an application's own files takes its code, so a project whose code goes unread is read as a library.
+        var isCompiled = project.Compilation is not null;
+
         return new ProjectLocalization(
             compilation.AssemblyName!,
-            ResourceTypeNames.GetAll(compilation),
+            isCompiled ? ResourceTypeNames.GetAll(compilation) : [],
             files,
             unreadFileNames,
             source,
             localesDir,
             packLocalizations,
-            IsApplication(compilation),
-            GetMark(compilation) is { ConstructorArguments: [{ Value: string markedRootNamespace }] } ? markedRootNamespace : null,
+            isCompiled && IsApplication(compilation),
+            isCompiled && GetMark(compilation) is { ConstructorArguments: [{ Value: string markedRootNamespace }] } ? markedRootNamespace : null,
             [.. compilation.ReferencedAssemblyNames.Select(identity => identity.Name)],
             builtAssemblies ?? [],
             formats);
@@ -128,7 +132,7 @@ public static class ProjectLocaleFiles
         if (project.EmbeddedResourceNames is null)
         {
             var rootConfig = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(project.Path))!, LocaleConfig.FileName);
-            if ((project.RootNamespace ?? project.Compilation?.AssemblyName) is { Length: > 0 } root && File.Exists(rootConfig))
+            if ((project.RootNamespace ?? (project.Compilation ?? project.ReferenceCompilation)?.AssemblyName) is { Length: > 0 } root && File.Exists(rootConfig))
             {
                 configPaths[$"{root}/{LocaleConfig.FileName}"] = rootConfig;
             }

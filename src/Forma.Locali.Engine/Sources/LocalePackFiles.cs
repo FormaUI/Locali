@@ -71,7 +71,7 @@ public static class LocalePackFiles
                 .OrderBy(assembly => assembly.Key, StringComparer.Ordinal)
                 .Select(assembly => new LocalePackAssembly(assembly.Key, assembly.Value, built.GetValueOrDefault(assembly.Key)))],
             fileNames,
-            projects.IsWholeSolution && projects.All.All(candidate => candidate.Compilation is not null));
+            projects.IsWholeSolution && projects.All.All(candidate => candidate.AssemblyName is not null));
     }
 
     /// <summary>Every locale pack of the run, each resolved against the run's projects.</summary>
@@ -155,7 +155,8 @@ public static class LocalePackFiles
 
         foreach (var candidate in projects.All)
         {
-            if (candidate.Compilation is not { } compilation)
+            // A project whose code the run doesn't compile builds its assembly all the same, under the name its references' compilation carries.
+            if ((candidate.Compilation ?? candidate.ReferenceCompilation) is not { } compilation)
             {
                 continue;
             }

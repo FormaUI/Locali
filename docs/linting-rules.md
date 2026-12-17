@@ -50,7 +50,8 @@ project, for each format's extension and implementation type. A format declares 
 or its project reference, and Forma's JSON backend, `Forma.Framework.Localization.Json`, declares
 the format for `.json`. The localization core's `LocaleFileFormat` attribute, read from the
 metadata of the assemblies the project references, says which of them holds each implementation.
-An F# project's build is asked too, so its locale files are read while its callsites go unread.
+An F# project's build is asked too, so its locale files are read while its callsites go unread,
+and a lookup in C# or Visual Basic on one of its types is checked against them.
 The run lists such a project as one whose code went unread, in the console after the summary and
 in the report, which never fails a run.
 An F# library is read in the reading of each application referencing it, and an F# project is no
@@ -378,7 +379,8 @@ folder, `he/Forma.Blazor.Composer.json`.
 
 **Silent where.** The run named a project or a directory rather than a solution, since only a
 solution lists every project a name could start with; a project of the solution did not compile,
-or is written in a language the linter does not read, so its assembly's name cannot be told; the
+or is one whose code the linter does not read and whose build never reached its compiler, so its
+assembly's name cannot be told; the
 name starts with an assembly a project references from a package, whose types are out of reach;
 or the pack's items could not be read.
 

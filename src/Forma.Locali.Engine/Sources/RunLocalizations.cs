@@ -53,7 +53,9 @@ public sealed class RunLocalizations
             var formats = formatsOf(project);
             var localization = ProjectLocaleFiles.Resolve(formats, project, localizationFilesOf(project.Path), packs, builtAssemblies);
             run._formats[project.Path] = formats;
-            run._byProject[project.Path] = localization;
+
+            // The project rules read a project's types, which the run knows only where it compiles the project's code.
+            run._byProject[project.Path] = project.Compilation is null ? null : localization;
 
             if (localization is not null)
             {
@@ -105,7 +107,7 @@ public sealed class RunLocalizations
             ?? _namesExtensions.Where(extension => name.Length > extension.Length && name.EndsWith(extension, StringComparison.Ordinal)).MaxBy(extension => extension.Length);
     }
 
-    /// <summary>The project's locale files resolved against its types, or null when the project did not compile or is a locale pack.</summary>
+    /// <summary>The project's locale files resolved against its types, or null when the run doesn't compile the project's code or the project is a locale pack.</summary>
     /// <param name="project">The project, one of the run's.</param>
     public ProjectLocalization? ForProject(LoadedProject project)
     {
