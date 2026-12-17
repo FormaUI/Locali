@@ -3,8 +3,10 @@ namespace Forma.Locali.Tests.Rules.Projects;
 using Forma.Locali.Projects;
 using Forma.Locali.Rules.Projects;
 
-public sealed class JsonFileWithoutFormatCheckerTests
+public sealed class LocaleFileWithoutFormatCheckerTests
 {
+    private const string YamlFile = "$localization: \"SchemaVersion: 1.0.0; Culture: fr;\"\nProductCard:\n  Buy: Acheter\n";
+
     private static readonly ProjectFormats NoFormats = new([], IsKnown: true);
 
     [Fact]
@@ -19,7 +21,7 @@ public sealed class JsonFileWithoutFormatCheckerTests
 
         // Assert
         Assert.Multiple(
-            () => Assert.Equal(LintingCodes.JsonFileWithoutFormat, diagnostic.Code),
+            () => Assert.Equal(LintingCodes.LocaleFileWithoutFormat, diagnostic.Code),
             () => Assert.Equal(file, diagnostic.Path),
             () => Assert.Contains("'Contoso.Widgets.csproj' gives no format for '.json' files", diagnostic.Message, StringComparison.Ordinal));
     }
@@ -35,7 +37,7 @@ public sealed class JsonFileWithoutFormatCheckerTests
         var diagnostics = Check(Project(directory), NoFormats, file);
 
         // Assert
-        Assert.Equal([LintingCodes.JsonFileWithoutFormat], diagnostics.Codes());
+        Assert.Equal([LintingCodes.LocaleFileWithoutFormat], diagnostics.Codes());
     }
 
     [Fact]
@@ -50,7 +52,7 @@ public sealed class JsonFileWithoutFormatCheckerTests
         var diagnostics = Check(Project(directory), NoFormats, file);
 
         // Assert
-        Assert.Equal([LintingCodes.JsonFileWithoutFormat], diagnostics.Codes());
+        Assert.Equal([LintingCodes.LocaleFileWithoutFormat], diagnostics.Codes());
     }
 
     [Fact]
@@ -236,7 +238,7 @@ public sealed class JsonFileWithoutFormatCheckerTests
         var diagnostics = Check(Project(directory), NoFormats, file);
 
         // Assert
-        Assert.Equal([LintingCodes.JsonFileWithoutFormat], diagnostics.Codes());
+        Assert.Equal([LintingCodes.LocaleFileWithoutFormat], diagnostics.Codes());
     }
 
     [Fact]
@@ -251,7 +253,7 @@ public sealed class JsonFileWithoutFormatCheckerTests
         var diagnostics = Check(Project(directory), NoFormats, file);
 
         // Assert
-        Assert.Equal([LintingCodes.JsonFileWithoutFormat], diagnostics.Codes());
+        Assert.Equal([LintingCodes.LocaleFileWithoutFormat], diagnostics.Codes());
     }
 
     [Fact]
@@ -266,7 +268,7 @@ public sealed class JsonFileWithoutFormatCheckerTests
         var diagnostics = Check(Project(directory) with { IsLocalePack = true }, NoFormats, file);
 
         // Assert
-        Assert.Equal([LintingCodes.JsonFileWithoutFormat], diagnostics.Codes());
+        Assert.Equal([LintingCodes.LocaleFileWithoutFormat], diagnostics.Codes());
     }
 
     [Fact]
@@ -281,7 +283,7 @@ public sealed class JsonFileWithoutFormatCheckerTests
         var diagnostics = Check(project, NoFormats, file);
 
         // Assert
-        Assert.Equal([LintingCodes.JsonFileWithoutFormat], diagnostics.Codes());
+        Assert.Equal([LintingCodes.LocaleFileWithoutFormat], diagnostics.Codes());
     }
 
     [Fact]
@@ -376,8 +378,87 @@ public sealed class JsonFileWithoutFormatCheckerTests
         Assert.Empty(diagnostics);
     }
 
+    [Fact]
+    public void Should_report_a_file_of_a_format_another_build_of_the_run_gives_where_the_project_gives_none()
+    {
+        // Arrange — the catalog's build gives the YAML format; the pack's gives none, so its YAML file ships nowhere.
+        using var directory = new TempDirectory();
+        var file = directory.Write(Path.Combine("Pack", "Contoso.Catalog", "fr.yaml"), YamlFile);
+        var pack = Project(directory, "Pack");
+
+        // Act
+        var diagnostic = Assert.Single(Check(pack, NoFormats, file, [pack, YamlCatalog(directory)]));
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal(LintingCodes.LocaleFileWithoutFormat, diagnostic.Code),
+            () => Assert.Equal(file, diagnostic.Path),
+            () => Assert.Contains("gives no format for '.yaml' files", diagnostic.Message, StringComparison.Ordinal),
+            () => Assert.Contains("the format 'Contoso.Localization.Yaml.YamlLocaleFileFormat', from Contoso.Localization.Yaml, reads it", diagnostic.Message, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Should_leave_a_file_of_a_format_the_project_gives_alone()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var file = directory.Write(Path.Combine("Pack", "Contoso.Catalog", "fr.yaml"), YamlFile);
+        var pack = Project(directory, "Pack");
+        var formats = new ProjectFormats([new ProjectFormat(new LocaleFormatIdentity("Contoso.Localization.Yaml.YamlLocaleFileFormat", "Contoso.Localization.Yaml"), ".yaml", null, ProjectFormatStatus.Unavailable, IsBuiltIn: false)], IsKnown: true);
+
+        // Act
+        var diagnostics = Check(pack, formats, file, [pack, YamlCatalog(directory)]);
+
+        // Assert
+        Assert.Empty(diagnostics);
+    }
+
+    [Fact]
+    public void Should_leave_a_file_of_a_format_no_build_of_the_run_gives_alone()
+    {
+        // Arrange — nothing in the run says what a YAML file's metadata entry looks like.
+        using var directory = new TempDirectory();
+        var file = directory.Write(Path.Combine("Pack", "Contoso.Catalog", "fr.yaml"), YamlFile);
+        var pack = Project(directory, "Pack");
+
+        // Act
+        var diagnostics = Check(pack, NoFormats, file, [pack]);
+
+        // Assert
+        Assert.Empty(diagnostics);
+    }
+
+    [Fact]
+    public void Should_leave_a_file_the_formats_marker_finds_no_metadata_entry_in_alone()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var file = directory.Write(Path.Combine("Pack", "Contoso.Catalog", "fr.yaml"), "ProductCard:\n  Buy: Acheter\n");
+        var pack = Project(directory, "Pack");
+
+        // Act
+        var diagnostics = Check(pack, NoFormats, file, [pack, YamlCatalog(directory)]);
+
+        // Assert
+        Assert.Empty(diagnostics);
+    }
+
+    // A library whose build gives the YAML format, with the marker and the assembly the format's item writes.
+    private static LoadedProject YamlCatalog(TempDirectory directory)
+        => Project(directory, "Catalog") with
+        {
+            LocaleFileFormats =
+            [
+                new(".yaml", "Contoso.Localization.Yaml.YamlLocaleFileFormat", IsOwn: false)
+                {
+                    Marker = "(?m)^['\"]?\\$localization['\"]?[ \\t]*:",
+                    AssemblyFileName = "Contoso.Localization.Yaml.dll",
+                },
+            ],
+        };
+
     private static IReadOnlyList<LintingDiagnostic> Check(LoadedProject project, ProjectFormats formats, string file, IReadOnlyList<LoadedProject>? projects = null)
-        => ProjectLinterTestFactory.Check(new JsonFileWithoutFormatChecker(), project, [], formats: formats, projectFiles: [file], projects: projects);
+        => ProjectLinterTestFactory.Check(new LocaleFileWithoutFormatChecker(), project, [], formats: formats, projectFiles: [file], projects: projects);
 
     // A project as the SDK builds it, with its output in bin and obj, taking the runtime that reads the formats its build records.
     private static LoadedProject Project(TempDirectory directory, string folder = "")

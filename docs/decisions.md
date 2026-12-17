@@ -427,10 +427,12 @@ name.*
   - **What retires.** The `formats` entry of `.locali.json`, LOC0032 and LOC0034 retire, and a configuration naming
     one is an obsolete notice, as [D13](#d13-only-a-diagnostic-fails-a-run) sets out. Two formats claiming the same
     files fail the project's build.
-  - **A JSON file no format reads.** A `.json` file carrying `$localization`, which the project's build would embed
-    were JSON one of its formats, in a project on a later runtime than `1.0.0-preview.31` whose build gives no JSON
-    format, is LOC0127, a warning: the build embeds no file of a format the project lacks, so no runtime reads it. A
-    file the project copies beside the application is left alone, since a host reading JSON reads it there.
+  - **A JSON file no format reads,** widened to every format the run knows by
+    [D23](#d23-a-file-no-format-reads-of-every-format-the-run-knows). A `.json` file carrying `$localization`, which
+    the project's build would embed were JSON one of its formats, in a project on a later runtime than
+    `1.0.0-preview.31` whose build gives no JSON format, is LOC0127, a warning: the build embeds no file of a format
+    the project lacks, so no runtime reads it. A file the project copies beside the application is left alone, since a
+    host reading JSON reads it there.
 - **Why:** Forma's runtime reads every format an application's build records, each file through the format its
   extension names, and Forma's design names `GetLocaleFileFormats` the one place to read a project's formats, never
   what its references happen to hold. Reading them from the build reads what the runtime reads, with no
@@ -532,6 +534,26 @@ MessageFormat rendered as written in every culture, and no rule reported it.*
   the plural syntax many hosts' existing resources are written in. A space inside a brace kept both rules silent on
   it, though no prose writes an argument, its kind and a category opening its text in braces.
 - **Turned down:** leaving both rules silent, as their silence on a brace holding a space left them.
+
+### D23. A file no format reads, of every format the run knows
+
+*Implemented. December 17, 2026. Decided by the maintainer, on what D19's YAML example found: a locale pack taking its
+format's package without the package's build assets built no pack and embedded none of its YAML files, and the run
+reported only LOC0128, at the application that references the pack, rather than the reference that dropped the
+format.*
+
+- **Decided:** LOC0127, renamed "A locale file no format reads", reports a file of any format the run knows, in a
+  project on a later runtime than `1.0.0-preview.31` whose build gives no format for the file's extension, where the
+  build would embed the file were the format one of its own. The run knows Forma's JSON format, and each format a
+  build of the run gives, by the extension and the marker its `LocaleFileFormat` item writes, as Forma's build
+  matches a file to a format. The report names the format and the assembly implementing it. The rule stays silent
+  where D18 sets out for a JSON file, and on a format no build of the run gives.
+- **Why:** a format reaches a project only through its package's build files or a referenced project's answer, so a
+  reference that excludes the build assets drops the format, and with it every file the format would have embedded.
+  The run knew the format from the other projects it read, and reported only what followed at the application.
+- **Turned down:** a rule at a project declaring `IsLocalePack` whose build lacks Forma's build files, which covers a
+  pack alone and not a library whose reference drops a format's build files; keeping LOC0128 alone, which names the
+  application rather than the reference to fix.
 
 ## Open
 

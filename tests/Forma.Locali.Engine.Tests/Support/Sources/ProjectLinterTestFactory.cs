@@ -33,7 +33,7 @@ public static class ProjectLinterTestFactory
             new LocaleSourceChecker(lintingConfiguration ?? new LintingConfiguration(Path.GetTempPath()), LocaleFormatTestFactory.Json),
             new CultureInRootNamespaceChecker(),
             new RuntimeVersionChecker(LocaliReleases.ReadShipped(), Options.Create(new LinterOptions())),
-            new JsonFileWithoutFormatChecker(),
+            new LocaleFileWithoutFormatChecker(),
             new UnrecordedLocalePackChecker(),
         ];
 

@@ -621,7 +621,11 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
     // The formats a project's build gave, or null where it ran no such target or the target didn't succeed.
     private static List<LocaleFileFormatItem>? GetLocaleFileFormats(BuildResult result)
         => result.ResultsByTarget is { } results && results.TryGetValue(LocaleFileFormatsTarget, out var formats) && formats.ResultCode == TargetResultCode.Success
-            ? [.. formats.Items.Select(item => new LocaleFileFormatItem(item.ItemSpec, item.GetMetadata("ImplementationType"), item.GetMetadata("IsOwn").Equals("true", StringComparison.OrdinalIgnoreCase)))]
+            ? [.. formats.Items.Select(item => new LocaleFileFormatItem(item.ItemSpec, item.GetMetadata("ImplementationType"), item.GetMetadata("IsOwn").Equals("true", StringComparison.OrdinalIgnoreCase))
+            {
+                Marker = item.GetMetadata("Marker") is { Length: > 0 } marker ? marker : null,
+                AssemblyFileName = item.GetMetadata("AssemblyFileName") is { Length: > 0 } assembly ? assembly : null,
+            })]
             : null;
 
     // Restore writes the assets file the build reads a project's packages from, so a project referencing packages without it reads none.

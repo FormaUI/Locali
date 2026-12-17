@@ -601,7 +601,7 @@ public sealed class MSBuildProjectLoaderTests
         var (_, output) = await LocaliToolRunner.RunAsync(token, "--path", project, "--severity", "warning");
 
         // Assert
-        var warning = Assert.Single(output.Split('\n'), line => line.Contains(LintingCodes.JsonFileWithoutFormat.Id, StringComparison.Ordinal));
+        var warning = Assert.Single(output.Split('\n'), line => line.Contains(LintingCodes.LocaleFileWithoutFormat.Id, StringComparison.Ordinal));
         Assert.Multiple(
             () => Assert.Contains(unread, warning, StringComparison.OrdinalIgnoreCase),
             () => Assert.DoesNotContain(copied, output, StringComparison.OrdinalIgnoreCase));

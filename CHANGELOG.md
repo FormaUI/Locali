@@ -74,10 +74,12 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   Locali targets, and one loaded without its restore output is
   [LOC0216](docs/linting-rules.md#loc0216--a-project-was-not-restored), as a C# or Visual Basic project is. `--path`
   accepts a `.fsproj`.
-- [LOC0127](docs/linting-rules.md#loc0127--a-json-file-no-format-reads), a warning, reports a `.json` file carrying
-  `$localization` in a project whose runtime reads only the formats its build records, as one later than
-  `1.0.0-preview.31` does, and whose build gives no format for `.json` files, which the build embeds nowhere and no
-  runtime reads; reference `Forma.Framework.Localization.Json` to read it.
+- [LOC0127](docs/linting-rules.md#loc0127--a-locale-file-no-format-reads), a warning, reports a file of a format the
+  run knows carrying `$localization` in a project whose runtime reads only the formats its build records, as one later
+  than `1.0.0-preview.31` does, and whose build gives no format for its extension, which the build embeds nowhere and
+  no runtime reads, as [D23](docs/decisions.md#d23-a-file-no-format-reads-of-every-format-the-run-knows) decides. The
+  run knows Forma's JSON format and each format a build of the run gives, by the extension and the marker its
+  declaration writes. Reference the format's package with its build assets to read it.
 - A format the tool doesn't carry is loaded from the runtime assembly the project's build copies, in a load context of
   its own, and the project's files are read through it, as
   [D14](docs/decisions.md#d14-each-file-read-through-the-formats-of-the-build-that-reads-it) decides: the run finds

@@ -463,7 +463,7 @@ under 100, a file rule in the 100s, and a callsite rule in the 200s.
 | LOC0124 | Error | A satellite assembly holds a locale file under a name whose culture is not the satellite's |
 | LOC0125 | Error | An entry is given a value that is neither text nor null |
 | LOC0126 | Error | The file's format finds something wrong with it that no rule of this release names |
-| LOC0127 | Warning | A JSON file carries `$localization` in a project whose build gives no format for `.json` files, so the build embeds it nowhere |
+| LOC0127 | Warning | A file of a format the run knows carries `$localization` in a project whose build gives no format for its extension, so the build embeds it nowhere |
 | LOC0128 | Error | An application references a locale pack its build doesn't record, so its runtime never reads the pack |
 | LOC0200 | Error | A plural expression reads a name nothing supplies |
 | LOC0201 | Error | The value count does not match the key's distinct holes and expression arguments |

@@ -7,19 +7,17 @@ using Forma.Locali.Configuration;
 using Forma.Locali.Diagnostics;
 using Forma.Locali.Projects;
 
-/// <summary>Checks that a JSON file carrying <c>$localization</c>, which the project's build would embed were JSON one of its formats, is read through one.</summary>
-public sealed class JsonFileWithoutFormatChecker : IProjectRuleChecker
+/// <summary>Checks that a file of a format the run knows, carrying <c>$localization</c>, which the project's build would embed were the format one of its own, is read through one.</summary>
+public sealed class LocaleFileWithoutFormatChecker : IProjectRuleChecker
 {
-    private const string JsonExtension = ".json";
-
-    // The marker Forma's JSON format declares, which its build finds a JSON locale file's metadata entry by.
-    private static readonly Regex JsonMarker = new("\"\\$localization\"\\s*:", RegexOptions.CultureInvariant);
+    // Forma's JSON format, which the run knows whether or not a build of the run gives it, with the marker it declares.
+    private static readonly KnownFormat Json = new(".json", new Regex("\"\\$localization\"\\s*:", RegexOptions.CultureInvariant), "Forma's JSON format", "Forma.Framework.Localization.Json");
 
     private static readonly string[] ProjectExtensions = [".csproj", ".vbproj", ".fsproj"];
 
     /// <inheritdoc />
     public LintingCode Code
-        => LintingCodes.JsonFileWithoutFormat;
+        => LintingCodes.LocaleFileWithoutFormat;
 
     /// <inheritdoc />
     public bool HoldsAcrossVersions
@@ -36,7 +34,6 @@ public sealed class JsonFileWithoutFormatChecker : IProjectRuleChecker
         var project = context.Project;
         if (project.IsTestProject
             || context.Formats is not { IsKnown: true } formats
-            || formats.Formats.Any(format => format.Extension.Equals(JsonExtension, StringComparison.OrdinalIgnoreCase))
             || project.LocalizationRuntime is not { } runtime
             || LocalizationRuntime.ReadsJsonAlone(runtime.Version) == true
             || project.EmbeddedResourceNames is not { } embedded
@@ -49,17 +46,31 @@ public sealed class JsonFileWithoutFormatChecker : IProjectRuleChecker
             return;
         }
 
+        var missing = KnownFormats(context)
+            .Where(known => !formats.Formats.Any(format => format.Extension.Equals(known.Extension, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+        if (missing.Count == 0)
+        {
+            return;
+        }
+
         var projectFolder = Path.GetDirectoryName(Path.GetFullPath(project.Path))!;
         foreach (var file in context.ProjectFiles)
         {
             var fullPath = Path.GetFullPath(file);
-            if (!fullPath.EndsWith(JsonExtension, StringComparison.Ordinal)
+            var candidates = missing.Where(known => fullPath.EndsWith(known.Extension, StringComparison.Ordinal)).ToList();
+            if (candidates.Count == 0
                 || Path.GetFileName(fullPath).Equals(LocaleConfig.FileName, StringComparison.OrdinalIgnoreCase)
                 || embedded.ContainsKey(fullPath)
                 || copied.Contains(fullPath)
                 || !IsGlobbed(fullPath, projectFolder, localesDir, itemExcludes, folderExcludes)
-                || MayBeTakenElsewhere(context, projectFolder, fullPath)
-                || !JsonMarker.IsMatch(File.ReadAllText(fullPath)))
+                || MayBeTakenElsewhere(context, projectFolder, fullPath))
+            {
+                continue;
+            }
+
+            var text = File.ReadAllText(fullPath);
+            if (candidates.FirstOrDefault(known => known.Marker.IsMatch(text)) is not { } format)
             {
                 continue;
             }
@@ -67,8 +78,25 @@ public sealed class JsonFileWithoutFormatChecker : IProjectRuleChecker
             context.Report(
                 Code,
                 fullPath,
-                $"This file carries $localization, and '{Path.GetFileName(project.Path)}' gives no format for '.json' files, so its build embeds the file nowhere and no runtime reads it; Forma's JSON format, from Forma.Framework.Localization.Json, reads it.");
+                $"This file carries $localization, and '{Path.GetFileName(project.Path)}' gives no format for '{format.Extension}' files, so its build embeds the file nowhere and no runtime reads it; {format.Name}, from {format.AssemblyName}, reads it.");
         }
+    }
+
+    // Forma's JSON format, then each format a build of the run gives with the marker and the assembly its item writes, in the order the
+    // run loaded the projects giving them, each declaration once.
+    private static List<KnownFormat> KnownFormats(ProjectContext context)
+    {
+        List<KnownFormat> known = [Json];
+        foreach (var item in context.Projects.Prepend(context.Project).SelectMany(project => project.LocaleFileFormats ?? []))
+        {
+            if (item is { Marker: { } marker, AssemblyFileName: { } assemblyFileName }
+                && !known.Any(format => format.Extension.Equals(item.Extension, StringComparison.Ordinal) && format.Marker.ToString().Equals(marker, StringComparison.Ordinal)))
+            {
+                known.Add(new(item.Extension, new Regex(marker, RegexOptions.CultureInvariant), $"the format '{item.ImplementationType}'", Path.GetFileNameWithoutExtension(assemblyFileName)));
+            }
+        }
+
+        return known;
     }
 
     // A pack's build reads no config, and takes its files from .locales; a config that won't read leaves the folder the build reads unknown.
@@ -140,4 +168,8 @@ public sealed class JsonFileWithoutFormatChecker : IProjectRuleChecker
 
         return false;
     }
+
+    // A format the run knows: the extension its files end with, the marker its build finds their metadata entry by, how a message names
+    // it, and the assembly implementing it.
+    private sealed record KnownFormat(string Extension, Regex Marker, string Name, string AssemblyName);
 }

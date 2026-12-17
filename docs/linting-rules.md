@@ -994,21 +994,27 @@ on a construct the runtime doesn't define, or supports at another value, is inco
 [Projects on another version of the runtime](#projects-on-another-version-of-the-runtime) sets
 out.
 
-### LOC0127 — A JSON file no format reads
+### LOC0127 — A locale file no format reads
 
-**Reports.** A `.json` file carrying `$localization` in a project whose runtime reads only the
-formats its build records and whose build gives no format for `.json` files, where the build
-would embed the file were Forma's JSON one of its formats. Such a runtime is one later than
+**Reports.** A file of a format the run knows, carrying `$localization`, in a project whose
+runtime reads only the formats its build records and whose build gives no format for the file's
+extension, where the build would embed the file were the format one of its own. The run knows
+Forma's JSON format, and each format a build of the run gives, by the extension and the marker its
+`LocaleFileFormat` item writes. A file is the format's where its name ends with the format's
+extension and the format's marker finds the metadata entry in it. Such a runtime is one later than
 `1.0.0-preview.31`, or one whose version can't be read where the build answers Forma's
-`GetLocaleFileFormats`. Once per file, at the file, naming the project.
+`GetLocaleFileFormats`. Once per file, at the file, naming the project, the format and the
+assembly implementing it.
 
 **Why it matters.** The build embeds only the files of the project's own formats, and an
 application's runtime reads only the formats its build records, so nothing ships the file and no
-runtime reads it. A project taking the runtime without Forma's JSON format leaves every JSON
-file out, and its lookups render the source text with nothing pointing at why.
+runtime reads it. A project taking the runtime without a format's package, or taking the package
+without the build assets that carry the format, leaves every file of the format out, and its
+lookups render the source text with nothing pointing at why.
 
-**What fixes it.** Reference `Forma.Framework.Localization.Json`, whose format reads `.json`
-files, or a format of your own for them.
+**What fixes it.** Reference the format's package with its build assets:
+`Forma.Framework.Localization.Json` for a `.json` file, or the package of the format the message
+names.
 
 **Silent where.**
 
@@ -1016,21 +1022,22 @@ files, or a format of your own for them.
   sets out; the run didn't read its items or the patterns its SDK leaves out of them; or its
   `.locale.json` won't read, so the folder of locale files its build reads can't be told.
 - The project compiles against no runtime, or against one that reads JSON alone, or is a test
-  project, whose JSON files its tests may read themselves.
-- The file is the project's `.locale.json`, or carries no match for the marker Forma's JSON
-  format declares, `"$localization"` followed by a colon.
+  project, whose files its tests may read themselves.
+- The file is the project's `.locale.json`, or no marker of a format the run knows for its
+  extension finds the metadata entry in it. Forma's JSON format declares `"$localization"`
+  followed by a colon. A format no build of the run gives is one the run doesn't know.
 - A build hands the file over all the same: the project, or another project of the run, embeds
   it by name or copies it beside its output or its published output, where an application or a
-  host's folder may read it through a JSON format of its own. A project of the run whose items
-  the run didn't read, and whose folder holds the file, may too, and so may a project file the
-  run didn't load in the project's folder or one above it.
+  host's folder may read it through a format of its own. A project of the run whose items the run
+  didn't read, and whose folder holds the file, may too, and so may a project file the run didn't
+  load in the project's folder or one above it.
 - The build's globs don't take the file. They take a file beneath the folder of locale files at
   any depth, the `.locale.json` naming it, `.locales` by default and always for a locale pack,
   and any other file among the project's default items. They leave out a file beneath
   `node_modules`, one any pattern of the project's `DefaultItemExcludes` matches, as its build
   output, and, outside the folder of locale files, one a pattern of its
   `DefaultExcludesInProjectFolder` matches, as a dot folder. An extension written in another case
-  than `.json` is no JSON format's either.
+  than the format's is no file of the format.
 
 ### LOC0128 — A locale pack the application's build doesn't record
 
