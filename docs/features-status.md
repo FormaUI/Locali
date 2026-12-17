@@ -76,9 +76,9 @@ YAML found that an application never reads a locale pack it references as a proj
 records only a pack referenced by its package. A run reads an application without the packs its build doesn't
 record, and reports each under LOC0128, as [D21](decisions.md#d21-an-application-reads-the-locale-packs-its-build-records)
 decided. Forma's `dev` answers [L4](requests.md#l4-an-application-reads-a-locale-pack-it-references-as-a-project)
-from `8efb6c5b`, which the gate packs Forma from on the machine. CI packs it at the commit `forma-commit.txt` pins,
-which records no such pack until it moves to Forma's `1.0.0-preview.32`, before Locali's next release and its full
-gate in CI.
+from `8efb6c5b`, which the gate packs Forma from on the machine. CI packs Forma at the commit `forma-commit.txt` pins,
+whose build records no such pack and names no format's assembly, which LOC0127 needs to know a format. The examples
+pass in CI's full gate once the pin moves to Forma's `1.0.0-preview.32`, before Locali's next release.
 
 ### Each localization package's version
 

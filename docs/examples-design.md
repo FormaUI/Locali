@@ -80,8 +80,8 @@ ProductCard:
 
 - An entry removed from the library's Hebrew file.
 - A malformed YAML file.
-- The library and the locale pack referencing the YAML package with `PrivateAssets="all"`, so the format reaches the
-  application through neither. Removing a reference the application never had changes nothing, so the misstep is
+- The library and the locale pack referencing the YAML package with `PrivateAssets="all"`, so the format's build
+  files reach the application through neither. Removing a reference the application never had changes nothing, so the misstep is
   built where a host would make it, on every path the format takes.
 - The locale pack taking the YAML package without its build assets.
 

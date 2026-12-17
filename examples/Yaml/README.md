@@ -151,7 +151,7 @@ shows it in English under `he`. Locali reports LOC0207 at the lookup, naming the
 ### A file that isn't YAML
 
 [`malformed-yaml`](locali/missteps/malformed-yaml) leaves a quote unclosed in the catalog's Hebrew file, so the
-runtime refuses the file. Locali reports LOC0126 at the line and column where YamlDotNet's parser stopped.
+runtime refuses the file. Locali reports LOC0126 at the quote left unclosed, where YamlDotNet places the error.
 
 ### The format kept private
 
@@ -167,5 +167,5 @@ error.
 with `ExcludeAssets="build;buildTransitive"`. The exclusion reaches the packages the YAML package depends on, Forma's
 among them, so the pack's build gets neither the format nor Forma's build files: it embeds no `fr.yaml` and builds no
 pack. The store shows the catalog in English under `fr`. Locali reports LOC0127 at `fr.yaml`, which the pack's build
-gives no format for, naming the format's package, and LOC0128 at the store, which references the pack and never reads
-it.
+gives no format for, naming the format and its assembly, and LOC0128 at the store, which references the pack and never
+reads it.
