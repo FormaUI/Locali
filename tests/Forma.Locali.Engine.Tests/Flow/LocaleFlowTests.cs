@@ -2102,13 +2102,15 @@ public sealed class LocaleFlowTests
             }
             """);
 
+        var project = new LoadedProject("Scratch.csproj", compilation, false, false);
+
         // Act
-        var flow = new LocaleFlow([new LoadedProject("Scratch.csproj", compilation, false, false)], [], []);
+        var flow = new LocaleFlow([project], [], []);
 
         // Assert
         Assert.Multiple(
-            () => Assert.Null(flow.AdapterAnswersStringLocalizer),
-            () => Assert.Contains("registered before the call to 'AddLocalization'", flow.AdapterAnswerUnknown, StringComparison.Ordinal));
+            () => Assert.Null(flow.AdapterAnswersStringLocalizer(project)),
+            () => Assert.Contains("registered before the call to 'AddLocalization'", flow.AdapterAnswerUnknown(project), StringComparison.Ordinal));
     }
 
     [Fact]
@@ -2132,13 +2134,15 @@ public sealed class LocaleFlowTests
             }
             """);
 
+        var project = new LoadedProject("Scratch.csproj", compilation, false, false);
+
         // Act
-        var flow = new LocaleFlow([new LoadedProject("Scratch.csproj", compilation, false, false)], [], []);
+        var flow = new LocaleFlow([project], [], []);
 
         // Assert
         Assert.Multiple(
-            () => Assert.Null(flow.AdapterAnswersStringLocalizer),
-            () => Assert.Contains("registered before the call to 'AddLocalization'", flow.AdapterAnswerUnknown, StringComparison.Ordinal));
+            () => Assert.Null(flow.AdapterAnswersStringLocalizer(project)),
+            () => Assert.Contains("registered before the call to 'AddLocalization'", flow.AdapterAnswerUnknown(project), StringComparison.Ordinal));
     }
 
     [Fact]
@@ -2155,13 +2159,77 @@ public sealed class LocaleFlowTests
             }
             """);
 
+        var project = new LoadedProject("Scratch.csproj", compilation, false, false);
+
         // Act
-        var flow = new LocaleFlow([new LoadedProject("Scratch.csproj", compilation, false, false)], [], []);
+        var flow = new LocaleFlow([project], [], []);
 
         // Assert
         Assert.Multiple(
-            () => Assert.Null(flow.AdapterAnswersStringLocalizer),
-            () => Assert.Contains("doesn't compile", flow.AdapterAnswerUnknown, StringComparison.Ordinal));
+            () => Assert.Null(flow.AdapterAnswersStringLocalizer(project)),
+            () => Assert.Contains("doesn't compile", flow.AdapterAnswerUnknown(project), StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Should_have_Formas_adapter_answer_a_librarys_lookups_where_one_application_running_them_registers_it()
+    {
+        // Arrange — the library runs in both applications, and the adapter answers it in the one registering the adapter.
+        var library = new LoadedProject("Contoso.Checkout.csproj", CompilationTestFactory.Referencing("Contoso.Checkout", [], Usings + StringLocalizerFakeData.Declarations + """
+            namespace Contoso.Checkout
+            {
+                public sealed class Checkout(Microsoft.Extensions.Localization.IStringLocalizer<Checkout> localizer)
+                {
+                    public string Title => localizer["Checkout"].Value;
+                }
+            }
+            """), false, false);
+        var withAdapter = Application("Contoso.Checkout.Web", library, "Forma.Framework.Localization.StringLocalizerAdapter.ServiceCollectionExtensions.AddFormaStringLocalizerAdapter(services);");
+        var withMicrosofts = Application("Contoso.Checkout.Admin", library, "services.AddLocalization();");
+
+        // Act
+        var flow = new LocaleFlow([library, withAdapter, withMicrosofts], [], []);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.True(flow.AdapterAnswersStringLocalizer(library)),
+            () => Assert.True(flow.AdapterAnswersStringLocalizer(withAdapter)),
+            () => Assert.False(flow.AdapterAnswersStringLocalizer(withMicrosofts)));
+    }
+
+    [Fact]
+    public void Should_tell_whether_Formas_adapter_answers_each_applications_lookups_apart()
+    {
+        // Arrange — the order of the first application's registrations turns on code the run doesn't follow, and the second never
+        // registers the adapter.
+        var unordered = new LoadedProject("Contoso.Checkout.csproj", CompilationTestFactory.Referencing("Contoso.Checkout", [], Usings + StringLocalizerFakeData.Declarations + """
+            namespace Contoso.Checkout
+            {
+                public static class Host
+                {
+                    public static void RegisterForma(IServiceCollection services) => Forma.Framework.Localization.StringLocalizerAdapter.ServiceCollectionExtensions.AddFormaStringLocalizerAdapter(services);
+
+                    public static void RegisterMicrosoft(IServiceCollection services) => services.AddLocalization();
+                }
+            }
+            """), false, false);
+        var microsofts = new LoadedProject("Contoso.Billing.csproj", CompilationTestFactory.Referencing("Contoso.Billing", [], Usings + StringLocalizerFakeData.Declarations + """
+            namespace Contoso.Billing
+            {
+                public static class Host
+                {
+                    public static void Register(IServiceCollection services) => services.AddLocalization();
+                }
+            }
+            """), false, false);
+
+        // Act
+        var flow = new LocaleFlow([unordered, microsofts], [], []);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Null(flow.AdapterAnswersStringLocalizer(unordered)),
+            () => Assert.False(flow.AdapterAnswersStringLocalizer(microsofts)),
+            () => Assert.Null(flow.AdapterAnswerUnknown(microsofts)));
     }
 
     [Fact]
@@ -2175,7 +2243,7 @@ public sealed class LocaleFlowTests
                 {
                     public static void Register(IServiceCollection services)
                     {
-                        services.AddViewLocalization();
+                        services.AddControllersWithViews().AddViewLocalization();
                         Forma.Framework.Localization.StringLocalizerAdapter.ServiceCollectionExtensions.AddFormaStringLocalizerAdapter(services);
                     }
                 }
@@ -2202,7 +2270,7 @@ public sealed class LocaleFlowTests
                     public static void Register(IServiceCollection services)
                     {
                         Forma.Framework.Localization.StringLocalizerAdapter.ServiceCollectionExtensions.AddFormaStringLocalizerAdapter(services);
-                        services.AddViewLocalization();
+                        services.AddControllersWithViews().AddViewLocalization();
                     }
                 }
 
@@ -3192,6 +3260,21 @@ public sealed class LocaleFlowTests
 
         return (new LoadedProject("Product.csproj", product, false, false), new LoadedProject("Tests.csproj", tests, false, false) { IsTestProject = true });
     }
+
+    // An application referencing the library, whose host registers its services with the statement given.
+    private static LoadedProject Application(string assemblyName, LoadedProject library, string registration)
+        => new($"{assemblyName}.csproj", CompilationTestFactory.Referencing(assemblyName, [CompilationTestFactory.MetadataOf(library.Compilation!)], Usings + $$"""
+            namespace {{assemblyName}}
+            {
+                public static class Host
+                {
+                    public static void Register(IServiceCollection services)
+                    {
+                        {{registration}}
+                    }
+                }
+            }
+            """), false, false);
 
     private static IReadOnlyList<LocalizerLookup> Resolve(string declarations)
     {

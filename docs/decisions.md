@@ -643,6 +643,27 @@ no rule reported it.*
   does nothing at all, so every lookup renders in the source language.
 - **Turned down:** reporting an order the run can't establish, which would be a false positive.
 
+### D29. Forma's adapter answers each application apart
+
+*Implemented. December 17, 2026. Decided by the session building D28, on the independent review of it: one run lints
+several applications, and a run-wide answer let one application's registrations decide another's lookups, while a
+pattern on the name took a call registering nothing, `AddRequestLocalization`, for Microsoft's localization.*
+
+- **Decided:** whether Forma's adapter answers a lookup through `IStringLocalizer` is answered for each application
+  running it, and the lookup is checked where the adapter answers in any of them. An application is a project of
+  product code that no other such project references, with every project it references.
+  - **Microsoft's calls** registering its localizer factory are named by the type declaring each and its name:
+    `AddLocalization`, and `AddViewLocalization`, `AddMvcLocalization` and `AddDataAnnotationsLocalization` on an MVC
+    builder.
+  - **A call settles the order** only where it's chained before the other, or its statement comes first in the same
+    block and always makes it. A call between the two removing or replacing a registration leaves the order unknown.
+  - **LOC0220** reports the adapter's call only where Microsoft's call registers before every call registering the
+    adapter in each application running the project.
+- **Why:** a lookup reads Forma's entries in the application that runs it, so only that application's registrations
+  say who answers it. A name the run doesn't know for certain as Microsoft's leaves the order to D28's silence.
+- **Turned down:** one answer for the whole run; taking any call in Microsoft's namespace whose name ends in
+  `Localization`.
+
 ## Open
 
 No decision is open.

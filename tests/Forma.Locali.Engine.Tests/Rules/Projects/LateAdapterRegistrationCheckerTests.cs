@@ -36,7 +36,26 @@ public sealed class LateAdapterRegistrationCheckerTests
     {
         // Arrange
         var project = Project($$"""
-                public static void Register(IServiceCollection services) => {{Adapter}}(services.AddViewLocalization());
+                public static void Register(IServiceCollection services) => {{Adapter}}(services.AddLocalization());
+            """);
+
+        // Act
+        var diagnostic = Assert.Single(Check(project));
+
+        // Assert
+        Assert.Contains("registered after 'AddLocalization'", diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Should_report_the_adapter_registered_after_view_localization_on_an_MVC_builder_of_the_same_collection()
+    {
+        // Arrange
+        var project = Project($$"""
+                public static void Register(IServiceCollection services)
+                {
+                    services.AddControllersWithViews().AddViewLocalization();
+                    {{Adapter}}(services);
+                }
             """);
 
         // Act
@@ -44,6 +63,35 @@ public sealed class LateAdapterRegistrationCheckerTests
 
         // Assert
         Assert.Contains("registered after 'AddViewLocalization'", diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Should_report_the_adapter_registered_after_Microsofts_localization_in_Visual_Basic()
+    {
+        // Arrange — the library declares Microsoft's localization and Forma's adapter for the project to call.
+        var library = Library("""=> services;""");
+        var compilation = CompilationTestFactory.ReferencedVisualBasic("""
+            Imports Microsoft.Extensions.DependencyInjection
+            Imports Forma.Framework.Localization.StringLocalizerAdapter
+
+            Namespace Scratch
+                Public Module Host
+                    Public Sub Register(services As IServiceCollection)
+                        services.AddLocalization()
+                        services.AddFormaStringLocalizerAdapter()
+                    End Sub
+                End Module
+            End Namespace
+            """).AddReferences(CompilationTestFactory.MetadataOf(library.Compilation!));
+        var project = new LoadedProject("Scratch.vbproj", compilation, false, false);
+
+        // Act
+        var diagnostic = Assert.Single(Check(project, [project, library]));
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal(LintingCodes.LateAdapterRegistration, diagnostic.Code),
+            () => Assert.Equal(Line(project, "AddFormaStringLocalizerAdapter"), diagnostic.Line));
     }
 
     [Fact]
@@ -170,6 +218,131 @@ public sealed class LateAdapterRegistrationCheckerTests
     }
 
     [Fact]
+    public void Should_leave_alone_the_adapter_a_library_registers_after_Microsofts_localization_where_an_application_running_it_registers_it_first()
+    {
+        // Arrange — the application's call registers the adapter before the library's helper runs.
+        var library = Library("""
+                    {
+                        services.AddLocalization();
+                        return {{Adapter}}(services);
+                    }
+            """);
+        var application = Project(
+            "Contoso.Billing.Web",
+            [CompilationTestFactory.MetadataOf(library.Compilation!)],
+            string.Empty,
+            $$"""
+                public static void Register(IServiceCollection services)
+                {
+                    {{Adapter}}(services);
+                    Contoso.Billing.Registration.AddBilling(services);
+                }
+            """);
+
+        // Act
+        var diagnostics = Check(library, [application, library]);
+
+        // Assert
+        Assert.Empty(diagnostics);
+    }
+
+    [Fact]
+    public void Should_leave_alone_the_adapter_registered_after_a_call_of_Microsofts_that_may_not_run()
+    {
+        // Arrange
+        var project = Project($$"""
+                public static void Register(IServiceCollection services, bool localizesViews)
+                {
+                    if (localizesViews)
+                        services.AddLocalization();
+                    {{Adapter}}(services);
+                }
+            """);
+
+        // Act
+        var diagnostics = Check(project);
+
+        // Assert
+        Assert.Empty(diagnostics);
+    }
+
+    [Fact]
+    public void Should_leave_alone_the_adapter_registered_after_a_call_removing_what_Microsofts_localization_registered()
+    {
+        // Arrange
+        var project = Project($$"""
+                public static void Register(IServiceCollection services)
+                {
+                    services.AddLocalization();
+                    Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.RemoveAll<Microsoft.Extensions.Localization.IStringLocalizerFactory>(services);
+                    {{Adapter}}(services);
+                }
+            """);
+
+        // Act
+        var diagnostics = Check(project);
+
+        // Assert
+        Assert.Empty(diagnostics);
+    }
+
+    [Fact]
+    public void Should_leave_alone_the_adapter_registered_after_a_call_of_Microsofts_that_registers_no_localizer()
+    {
+        // Arrange — configuring request localization registers its options alone.
+        var project = Project("Scratch", [], StringLocalizerFakeData.Declarations + """
+            namespace Microsoft.Extensions.DependencyInjection
+            {
+                public static class RequestLocalizationServiceCollectionExtensions
+                {
+                    public static IServiceCollection AddRequestLocalization(this IServiceCollection services) => services;
+                }
+            }
+
+            """, $$"""
+                public static void Register(IServiceCollection services)
+                {
+                    services.AddRequestLocalization();
+                    {{Adapter}}(services);
+                }
+            """);
+
+        // Act
+        var diagnostics = Check(project);
+
+        // Assert
+        Assert.Empty(diagnostics);
+    }
+
+    [Fact]
+    public void Should_leave_alone_the_adapter_registered_after_a_call_of_the_applications_own_named_like_Microsofts_localization()
+    {
+        // Arrange — the application's extension sits in Microsoft's namespace, and which of its calls runs first is the helper's own.
+        var project = Project("Scratch", [], StringLocalizerFakeData.Declarations + """
+            namespace Microsoft.Extensions.DependencyInjection
+            {
+                public static class ContosoServiceCollectionExtensions
+                {
+                    public static IServiceCollection AddContosoLocalization(this IServiceCollection services) => services.AddLocalization();
+                }
+            }
+
+            """, $$"""
+                public static void Register(IServiceCollection services)
+                {
+                    services.AddContosoLocalization();
+                    {{Adapter}}(services);
+                }
+            """);
+
+        // Act
+        var diagnostics = Check(project);
+
+        // Assert
+        Assert.Empty(diagnostics);
+    }
+
+    [Fact]
     public void Should_leave_alone_the_adapter_registered_on_another_collection()
     {
         // Arrange
@@ -258,6 +431,11 @@ public sealed class LateAdapterRegistrationCheckerTests
 
     // A library declaring Microsoft's localization and Forma's adapter, whose helper registers the adapter.
     private static LoadedProject Library()
+        => Library("""=> {{Adapter}}(services);""");
+
+    // A library declaring Microsoft's localization and Forma's adapter, whose helper has the body given, where {{Adapter}} names the
+    // adapter's registration.
+    private static LoadedProject Library(string body)
         => new("Contoso.Billing.csproj", CompilationTestFactory.Referencing("Contoso.Billing", [], $$"""
             using Microsoft.Extensions.DependencyInjection;
 
@@ -266,7 +444,8 @@ public sealed class LateAdapterRegistrationCheckerTests
             {
                 public static class Registration
                 {
-                    public static IServiceCollection AddBilling(IServiceCollection services) => {{Adapter}}(services);
+                    public static IServiceCollection AddBilling(IServiceCollection services)
+                    {{body.Replace("{{Adapter}}", Adapter, StringComparison.Ordinal)}}
                 }
             }
             """), false, false);

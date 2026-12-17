@@ -18,8 +18,8 @@ public sealed class LateAdapterRegistrationChecker : IProjectRuleChecker
         => true;
 
     // Both register the factory only where nothing is registered yet, so the first call on a collection answers for it, and an order
-    // the run can't establish on the same collection, or against an adapter call the application can run elsewhere, in the project or
-    // a project it references, is left alone.
+    // the run can't establish on the same collection, or against an adapter call an application running the project can make
+    // elsewhere, in itself or a project it references, is left alone.
     /// <inheritdoc />
     public void Check(ProjectContext context)
     {
@@ -36,26 +36,23 @@ public sealed class LateAdapterRegistrationChecker : IProjectRuleChecker
             return;
         }
 
-        HashSet<string> referenced = [with(StringComparer.OrdinalIgnoreCase), .. compilation.ReferencedAssemblyNames.Select(name => name.Name)];
-        IInvocationOperation[] adapters =
+        Compilation[] products = [.. context.Projects.Where(other => !other.IsTestProject && other.Compilation is not null).Select(other => other.Compilation!)];
+        IReadOnlyList<IInvocationOperation>[] applications =
         [
-            .. registrations.Adapters,
-            .. context.Projects
-                .Where(other => !other.IsTestProject && other.Compilation is { AssemblyName: { } name } && referenced.Contains(name) && !ReferenceEquals(other.Compilation, compilation))
-                .SelectMany(other => Read(other.Compilation!).Adapters),
+            .. StringLocalizerRegistrations.ApplicationsOf(compilation, products.Contains(compilation) ? products : [.. products, compilation])
+                .Select(application => application.Compilations.SelectMany(member => ReferenceEquals(member, compilation) ? registrations.Adapters : Read(member).Adapters).ToList()),
         ];
         foreach (var adapter in registrations.Adapters)
         {
-            if (registrations.Microsofts.FirstOrDefault(microsoft => StringLocalizerRegistrations.RunsBefore(microsoft, adapter)
-                    && StringLocalizerRegistrations.OnSameCollection(microsoft, adapter)
-                    && StringLocalizerRegistrations.RunsBeforeEveryAdapter(microsoft, adapters)) is not { } microsoft)
+            if (registrations.Microsofts.FirstOrDefault(microsoft => StringLocalizerRegistrations.RegistersBefore(microsoft, adapter)
+                    && applications.All(adapters => adapters.All(other => StringLocalizerRegistrations.RegistersBefore(microsoft, other)))) is not { } microsoft)
             {
                 continue;
             }
 
             context.Report(
                 Code,
-                adapter.Syntax.GetLocation().GetLineSpan(),
+                adapter.Syntax.GetLocation().GetMappedLineSpan(),
                 $"Forma's adapter is registered after '{microsoft.TargetMethod.Name}' on the same service collection, and each registers only where nothing is registered yet, so the adapter registers nothing and Microsoft's localizer answers every lookup through IStringLocalizer; register the adapter first.");
         }
     }

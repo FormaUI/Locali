@@ -30,8 +30,11 @@ internal sealed class FlowRun
     private static readonly string[] RegistrationNames = ["Add", "TryAdd", "Replace", "Decorate", "Scoped", "Singleton", "Transient", "Describe"];
 
     private readonly ConcurrentDictionary<SymbolKey, Lazy<IReadOnlyList<INamedTypeSymbol?>>> _registrations = new();
-    private readonly ConcurrentDictionary<(Compilation Test, SymbolKey Service), Lazy<IReadOnlyList<INamedTypeSymbol?>>> _testRegistrations = new();
-    private readonly Lazy<(bool? Answers, string? Unknown)> _usesStringLocalizer;
+    private readonly ConcurrentDictionary<(Compilation Compilation, SymbolKey Service), Lazy<IReadOnlyList<INamedTypeSymbol?>>> _compilationRegistrations = new();
+    private readonly ConcurrentDictionary<Compilation, Lazy<StringLocalizerRegistrations>> _stringLocalizerRegistrations = new(ReferenceEqualityComparer.Instance);
+    private readonly ConcurrentDictionary<Compilation, Lazy<(bool? Answers, string? Unknown)>> _applicationAnswers = new(ReferenceEqualityComparer.Instance);
+    private readonly ConcurrentDictionary<Compilation, Lazy<(bool? Answers, string? Unknown)>> _stringLocalizerAnswers = new(ReferenceEqualityComparer.Instance);
+    private readonly IReadOnlyList<Compilation> _products;
 
     /// <summary>Reads the run's projects.</summary>
     /// <param name="projects">Every project the run loaded.</param>
@@ -53,7 +56,7 @@ internal sealed class FlowRun
 
         Compilations = [.. _projects.Keys];
         Hints = new LocaleMemberHints(Compilations, hints);
-        _usesStringLocalizer = new(ReadUsesStringLocalizer);
+        _products = [.. Compilations.Where(compilation => !IsTest(compilation))];
         KeyHints = new LocaleKeyHints(this, keyHints);
     }
 
@@ -66,13 +69,14 @@ internal sealed class FlowRun
     /// <summary>The key hints the run applies.</summary>
     public LocaleKeyHints KeyHints { get; }
 
-    /// <summary>Whether the run uses Microsoft's string localizer through Forma's adapter: its product code registers the adapter, ahead of any of Microsoft's localization, and registers neither contract in the adapter's place; or null where the run can't tell.</summary>
-    public bool? UsesStringLocalizer
-        => _usesStringLocalizer.Value.Answers;
+    /// <summary>Whether Forma's adapter answers a compilation's lookups through Microsoft's string localizer, with why the run can't tell where it can't: true where an application running the code registers the adapter ahead of Microsoft's localization and neither contract in the adapter's place, false where none does, and null otherwise.</summary>
+    /// <param name="compilation">The compilation the lookups are in.</param>
+    public (bool? Answers, string? Unknown) StringLocalizerAnswer(Compilation compilation)
+    {
+        ArgumentNullException.ThrowIfNull(compilation);
 
-    /// <summary>Why the run can't tell whether it uses Microsoft's string localizer through Forma's adapter, in a clause, or null where it can.</summary>
-    public string? StringLocalizerUnknown
-        => _usesStringLocalizer.Value.Unknown;
+        return _stringLocalizerAnswers.GetOrAdd(compilation, static (key, run) => new(() => run.ReadStringLocalizerAnswer(key)), this).Value;
+    }
 
     /// <summary>The semantic model of a tree, made once and shared, so a member bound for one lookup is bound for every other.</summary>
     /// <param name="compilation">The compilation holding the tree.</param>
@@ -206,7 +210,7 @@ internal sealed class FlowRun
         }
 
         var product = _registrations.GetOrAdd(SymbolKey.Of(service.OriginalDefinition), static (_, entry) => new(() => entry.Run.ReadRegistrations(entry.Service, entry.Run.Compilations.Where(compilation => !entry.Run.IsTest(compilation)))), (Run: this, Service: service.OriginalDefinition)).Value;
-        IReadOnlyList<INamedTypeSymbol?> registered = test is null ? product : [.. product, .. TestRegistrations(test, service)];
+        IReadOnlyList<INamedTypeSymbol?> registered = test is null ? product : [.. product, .. RegistrationsIn(test, service)];
         if (registered.Count == 0 || registered.Any(candidate => candidate is null))
         {
             return false;
@@ -230,11 +234,11 @@ internal sealed class FlowRun
         ArgumentNullException.ThrowIfNull(test);
         ArgumentNullException.ThrowIfNull(service);
 
-        return TestRegistrations(test, service).Count > 0;
+        return RegistrationsIn(test, service).Count > 0;
     }
 
-    private IReadOnlyList<INamedTypeSymbol?> TestRegistrations(Compilation test, INamedTypeSymbol service)
-        => _testRegistrations.GetOrAdd((test, SymbolKey.Of(service.OriginalDefinition)), static (key, entry) => new(() => entry.Run.ReadRegistrations(entry.Service, [key.Test])), (Run: this, Service: service.OriginalDefinition)).Value;
+    private IReadOnlyList<INamedTypeSymbol?> RegistrationsIn(Compilation compilation, INamedTypeSymbol service)
+        => _compilationRegistrations.GetOrAdd((compilation, SymbolKey.Of(service.OriginalDefinition)), static (key, entry) => new(() => entry.Run.ReadRegistrations(entry.Service, [key.Compilation])), (Run: this, Service: service.OriginalDefinition)).Value;
 
     /// <summary>Whether a class of the run derives from a type.</summary>
     /// <param name="type">The type.</param>
@@ -396,15 +400,35 @@ internal sealed class FlowRun
         return registrations;
     }
 
-    // The adapter and Microsoft's localization, AddLocalization and AddViewLocalization among its calls, each register the factory only
-    // where nothing is registered yet, so a Microsoft call answers in the adapter's place unless an adapter call runs before it, and
-    // certainly where an adapter call runs after it on the same collection and every adapter call its application can run runs after
-    // it; and the application registering either contract itself answers in place of both.
-    private (bool? Answers, string? Unknown) ReadUsesStringLocalizer()
+    // An application answers for a compilation's lookups where it runs them, so the adapter answers them where it answers in any of
+    // the applications running the code.
+    private (bool? Answers, string? Unknown) ReadStringLocalizerAnswer(Compilation compilation)
     {
-        var registrations = Compilations
-            .Where(compilation => !IsTest(compilation))
-            .Select(compilation => StringLocalizerRegistrations.Read(compilation, compilation.SyntaxTrees, tree => ModelOf(compilation, tree)))
+        (bool? Answers, string? Unknown) answer = (false, null);
+        foreach (var application in StringLocalizerRegistrations.ApplicationsOf(compilation, _products))
+        {
+            var found = _applicationAnswers.GetOrAdd(application.Root, static (_, entry) => new(() => entry.Run.ReadApplicationAnswer(entry.Application)), (Run: this, Application: application)).Value;
+            if (found.Answers == true)
+            {
+                return found;
+            }
+
+            if (found.Answers is null && answer.Answers == false)
+            {
+                answer = found;
+            }
+        }
+
+        return answer;
+    }
+
+    // The adapter and Microsoft's localization each register the factory only where nothing is registered yet, so a Microsoft call
+    // answers in the adapter's place unless an adapter call runs before it on the same collection, and certainly where it registers
+    // before every adapter call the application makes; and the application registering either contract itself answers in place of both.
+    private (bool? Answers, string? Unknown) ReadApplicationAnswer(StringLocalizerApplication application)
+    {
+        var registrations = application.Compilations
+            .Select(compilation => _stringLocalizerRegistrations.GetOrAdd(compilation, static (key, run) => new(() => StringLocalizerRegistrations.Read(key, key.SyntaxTrees, tree => run.ModelOf(key, tree))), this).Value)
             .ToList();
         IInvocationOperation[] adapters = [.. registrations.SelectMany(found => found.Adapters)];
         if (adapters.Length == 0)
@@ -413,10 +437,10 @@ internal sealed class FlowRun
         }
 
         IInvocationOperation? unordered = null;
-        foreach (var microsoft in registrations.SelectMany(found => found.Microsofts).Where(microsoft => !adapters.Any(adapter => StringLocalizerRegistrations.RunsBefore(adapter, microsoft))))
+        foreach (var microsoft in registrations.SelectMany(found => found.Microsofts)
+            .Where(microsoft => !adapters.Any(adapter => StringLocalizerRegistrations.RunsBefore(adapter, microsoft) && StringLocalizerRegistrations.OnSameCollection(adapter, microsoft))))
         {
-            if (adapters.Any(adapter => StringLocalizerRegistrations.RunsBefore(microsoft, adapter) && StringLocalizerRegistrations.OnSameCollection(microsoft, adapter))
-                && StringLocalizerRegistrations.RunsBeforeEveryAdapter(microsoft, adapters))
+            if (adapters.All(adapter => StringLocalizerRegistrations.RegistersBefore(microsoft, adapter)))
             {
                 return (false, null);
             }
@@ -424,8 +448,8 @@ internal sealed class FlowRun
             unordered ??= microsoft;
         }
 
-        if (!Answers("Microsoft.Extensions.Localization.IStringLocalizerFactory", implementation => implementation.ContainingAssembly?.Name == AdapterNamespace)
-            || !Answers("Microsoft.Extensions.Localization.IStringLocalizer`1", implementation => implementation.MetadataName == "StringLocalizer`1" && implementation.ContainingNamespace?.ToDisplayString() == "Microsoft.Extensions.Localization"))
+        if (!Answers("Microsoft.Extensions.Localization.IStringLocalizerFactory", application.Compilations, implementation => implementation.ContainingAssembly?.Name == AdapterNamespace)
+            || !Answers("Microsoft.Extensions.Localization.IStringLocalizer`1", application.Compilations, implementation => implementation.MetadataName == "StringLocalizer`1" && implementation.ContainingNamespace?.ToDisplayString() == "Microsoft.Extensions.Localization"))
         {
             return (false, null);
         }
@@ -435,14 +459,14 @@ internal sealed class FlowRun
             return (true, null);
         }
 
-        var place = unordered.Syntax.GetLocation().GetLineSpan();
+        var place = unordered.Syntax.GetLocation().GetMappedLineSpan();
         return (null, $"the run can't tell whether Forma's adapter is registered before the call to '{unordered.TargetMethod.Name}' at {Path.GetFileName(place.Path)}({place.StartLinePosition.Line + 1})");
     }
 
-    // Whether every registration the run's product code writes for a contract is one the adapter makes.
-    private bool Answers(string contractMetadataName, Func<INamedTypeSymbol, bool> isAdapters)
+    // Whether every registration an application's compilations write for a contract is one the adapter makes.
+    private bool Answers(string contractMetadataName, IReadOnlyList<Compilation> compilations, Func<INamedTypeSymbol, bool> isAdapters)
         => Compilations.Select(compilation => compilation.GetTypeByMetadataName(contractMetadataName)).FirstOrDefault(found => found is not null) is not { } contract
-            || ReadRegistrations(contract, Compilations.Where(compilation => !IsTest(compilation))).All(implementation => implementation is not null && isAdapters(implementation));
+            || compilations.SelectMany(compilation => RegistrationsIn(compilation, contract)).All(implementation => implementation is not null && isAdapters(implementation));
 
     // The call the service's name is written in: the nearest creation or invocation above it.
     private static IOperation? RegistrationAbove(SemanticModel model, SyntaxToken token)

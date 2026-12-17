@@ -3,7 +3,7 @@ namespace Forma.Locali.Tests.Support.Sources;
 /// <summary>Microsoft's string localizer and Forma's adapter in small, as source, so a compilation binds lookups through them without either package.</summary>
 public static class StringLocalizerFakeData
 {
-    /// <summary>The localizer and its factory, the adapter's registration, and Microsoft's own two, each in its namespace's block, to lead a file whose own declarations sit in blocks too.</summary>
+    /// <summary>The localizer and its factory, the adapter's registration, and Microsoft's own on the service collection and on an MVC builder, each in its namespace's block, to lead a file whose own declarations sit in blocks too.</summary>
     public const string Declarations = """
         namespace Microsoft.Extensions.Localization
         {
@@ -39,11 +39,24 @@ public static class StringLocalizerFakeData
 
         namespace Microsoft.Extensions.DependencyInjection
         {
+            public interface IMvcBuilder
+            {
+                IServiceCollection Services { get; }
+            }
+
             public static class LocalizationServiceCollectionExtensions
             {
                 public static IServiceCollection AddLocalization(this IServiceCollection services) => services;
+            }
 
-                public static IServiceCollection AddViewLocalization(this IServiceCollection services) => services;
+            public static class MvcServiceCollectionExtensions
+            {
+                public static IMvcBuilder AddControllersWithViews(this IServiceCollection services) => null!;
+            }
+
+            public static class MvcLocalizationMvcBuilderExtensions
+            {
+                public static IMvcBuilder AddViewLocalization(this IMvcBuilder builder) => builder;
             }
         }
 

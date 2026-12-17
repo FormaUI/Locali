@@ -2859,6 +2859,33 @@ public sealed class LintingServiceTests
     }
 
     [Fact]
+    public async Task Should_count_a_lookup_through_Microsofts_localizer_as_unchecked_only_in_the_project_whose_adapter_answer_the_run_cannot_tell()
+    {
+        // Arrange — the checkout's registrations turn on code the run doesn't follow, and billing never registers the adapter.
+        using var directory = new TempDirectory();
+        var checkout = Localized(directory, "Checkout", """
+                public static void RegisterForma(IServiceCollection services) => Forma.Framework.Localization.StringLocalizerAdapter.ServiceCollectionExtensions.AddFormaStringLocalizerAdapter(services);
+
+                public static void RegisterMicrosoft(IServiceCollection services) => services.AddLocalization();
+            """, """localizer["Checkout"]""");
+        var billing = Localized(directory, "Billing", """
+                public static void Register(IServiceCollection services) => services.AddLocalization();
+            """, """localizer["Billing"]""");
+        var loader = new StubProjectLoader(checkout, billing);
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        var coverage = result.Coverage;
+        var entry = Assert.Single(coverage.UncheckedLookups);
+        Assert.Multiple(
+            () => Assert.Equal((1, 1), (coverage.Lookups, coverage.Unchecked)),
+            () => Assert.Equal(new Dictionary<string, int> { ["adapterUnknown"] = 1 }, coverage.Reasons),
+            () => Assert.Contains("Checkout", entry.Path, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Should_tell_how_a_hint_lets_consumers_check_a_public_library_methods_key()
     {
         // Arrange — the library's own run makes no call writing the key, which its consumers write outside the run.
@@ -3235,4 +3262,34 @@ public sealed class LintingServiceTests
     // A project on the version of the runtime given, whose build gives Forma's JSON.
     private static LoadedProject OnRuntime(string path, string version)
         => new(path, CompilationTestFactory.Referenced().WithAssemblyName("Scratch"), false, false) { LocalizationRuntime = new(LocalizationRuntimeSource.Package, version) };
+
+    // A project of its own folder, whose host registers its services with the members given and whose page reads its title through
+    // Microsoft's localizer with the lookup given.
+    private static LoadedProject Localized(TempDirectory directory, string name, string registrations, string lookup)
+    {
+        var project = directory.Write(Path.Combine(name, $"{name}.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var source = directory.Write(Path.Combine(name, "Page.cs"), $$"""
+            using Microsoft.Extensions.DependencyInjection;
+
+            {{StringLocalizerFakeData.Declarations}}
+            namespace {{name}}
+            {
+                public static class Host
+                {
+            {{registrations}}
+                }
+
+                public sealed class Page(Microsoft.Extensions.Localization.IStringLocalizer<Page> localizer)
+                {
+                    private string Column { get; } = "Name";
+
+                    public string Title => {{lookup}}.Value;
+                }
+            }
+            """);
+        directory.Write(Path.Combine(name, ".locales", "Page.he.json"), LocalizationFileFakeData.Valid);
+
+        return new LoadedProject(project, CompilationTestFactory.ReferencedFiles(name, source), false, false);
+    }
+
 }

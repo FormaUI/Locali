@@ -19,15 +19,13 @@ internal static class LookupCoverages
     /// <param name="unreadKeys">Where a lookup writes its key as an expression.</param>
     /// <param name="unforwarded">The keys taken from a parameter that some call writes otherwise, or that no call of the run writes at all.</param>
     /// <param name="uncompiled">The lookups the compilation can't bind.</param>
-    /// <param name="unanswered">The keys of the lookups through Microsoft's <c>IStringLocalizer</c> where the run can't tell whether Forma's adapter answers them.</param>
-    /// <param name="unansweredWhy">Why the run can't tell whether Forma's adapter answers those lookups, in a clause.</param>
+    /// <param name="unanswered">The keys of the lookups through Microsoft's <c>IStringLocalizer</c> where the run can't tell whether Forma's adapter answers them, each with why, in a clause.</param>
     public static LookupCoverage Of(
         IReadOnlyList<(LocalizerLookup Lookup, IReadOnlyList<RunLocalizations> Readings, string? ReaderAssembly)> lookups,
         IReadOnlyList<FileLinePositionSpan> unreadKeys,
         IReadOnlyList<ForwardedKey> unforwarded,
         IReadOnlyList<UncompiledLookup> uncompiled,
-        IReadOnlyList<FileLinePositionSpan> unanswered,
-        string? unansweredWhy)
+        IReadOnlyList<(FileLinePositionSpan Key, string Why)> unanswered)
     {
         int fullyChecked = 0, partiallyChecked = 0, notChecked = 0, byAnalysis = 0, byVerifiedHint = 0, byHint = 0;
         var reasons = new SortedDictionary<string, int>(StringComparer.Ordinal);
@@ -127,9 +125,9 @@ internal static class LookupCoverages
                     : "The lookup doesn't compile in the run, so no rule could check what it reads."));
         }
 
-        foreach (var key in unanswered)
+        foreach (var (key, why) in unanswered)
         {
-            uncheckedLookups.Add(Unread(key, [AdapterUnknown], $"The run can't tell whether Forma's adapter answers the lookup through Microsoft's IStringLocalizer, since {unansweredWhy}, so no rule could check what it reads."));
+            uncheckedLookups.Add(Unread(key, [AdapterUnknown], $"The run can't tell whether Forma's adapter answers the lookup through Microsoft's IStringLocalizer, since {why}, so no rule could check what it reads."));
         }
 
         var unread = unreadKeys.Count + unforwarded.Count + uncompiled.Count + unanswered.Count;

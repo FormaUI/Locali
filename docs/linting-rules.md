@@ -1313,11 +1313,14 @@ the lookup reads when that call reaches it. The message names the path the type 
 through, and the hint where a hint alone supplied it.
 
 A lookup through Microsoft's `IStringLocalizer<T>` with a literal key is held to `T`'s entries
-where the run has Forma's adapter answer it: its product code calls
-`AddFormaStringLocalizerAdapter` ahead of any call registering Microsoft's localization on a
-service collection, `AddLocalization` or `AddViewLocalization` among them, chained before it or
-in an earlier statement of the same block, and registers neither localizer contract itself. No
-other rule reads such a lookup, since the localizer fills a composite key with `string.Format`.
+where Forma's adapter answers it in an application running it, a project of product code no
+other references, with every project it references. The adapter answers there where the
+application calls `AddFormaStringLocalizerAdapter` ahead of every call of Microsoft's
+registering its localizer factory on the same service collection, `AddLocalization`, and
+`AddViewLocalization`, `AddMvcLocalization` or `AddDataAnnotationsLocalization` on an MVC
+builder, chained before it or in an earlier statement of the same block that always makes the
+call, and registers neither localizer contract itself. No other rule reads such a lookup, since
+the localizer fills a composite key with `string.Format`.
 
 **Why it matters.** Falling back to the key is exactly what the runtime is defined to do, so the
 string renders in the source language and every other rule stays green; adding
@@ -1343,9 +1346,9 @@ reaches are alternatives it cannot pair with the lookup, as both sides of a cond
 returns, or a value a constructor or a later write may replace; the type member a hint names
 returns nothing the walk can read; a type derived from the lookup's own overrides the member
 holding the lookup, so its instances never run it; the lookup goes through Microsoft's
-`IStringLocalizer` where the run does not have Forma's adapter answer it, so it reads the
-localizer's own resources, or can't tell whether it does; a parent culture answers, since
-`es-419` reads `es` for what it does not declare; or the run did not name the project's
+`IStringLocalizer` where Forma's adapter answers it in no application running it, so it reads
+the localizer's own resources, or the run can't tell whether it does; a parent culture answers,
+since `es-419` reads `es` for what it does not declare; or the run did not name the project's
 files. Where a file the run left unread may hold the entry, in the culture or one it reads,
 the finding is inconclusive, as [Each project's formats](#each-projects-formats) sets out.
 
@@ -1470,15 +1473,22 @@ never written.
 
 ### LOC0220 — Forma's adapter registered after Microsoft's localization
 
-**Reports.** A call to `AddFormaStringLocalizerAdapter` that runs after a call registering
-Microsoft's localization on the same service collection, `AddLocalization` or
-`AddViewLocalization` among them, where every call registering the adapter that can run in the
-same application, in the project or a project it references, runs after that one, at the
-adapter's call, naming Microsoft's. A call runs after another where it is chained on it, or
-where its statement follows the other's in the same block. Two calls register on the same
-collection where each is chained from a collection written alike that names the same member,
-local or parameter. A call configuring the request's culture, `UseRequestLocalization`,
-registers nothing.
+**Reports.** A call to `AddFormaStringLocalizerAdapter` that runs after a call of Microsoft's
+registering its localizer factory on the same service collection, with no call between them
+removing or replacing a registration, at the adapter's call, naming Microsoft's. The call of
+Microsoft's runs before every call registering the adapter in each application running the
+project, an application being a project of product code no other references, with every project
+it references.
+
+- Microsoft's calls registering the factory are `AddLocalization`, and `AddViewLocalization`,
+  `AddMvcLocalization` and `AddDataAnnotationsLocalization` on an MVC builder.
+  `AddRequestLocalization` and `UseRequestLocalization`, which configure the request's culture,
+  register none, and neither does an application's own call, whatever its name or namespace.
+- A call runs after another where it is chained on it, or where its statement follows the
+  other's in the same block and the other's statement always makes the other call, with no
+  condition, conditional access or lambda deciding whether it runs.
+- Two calls register on the same collection where each is chained from a collection written
+  alike that names the same member, local or parameter.
 
 **Why it matters.** Both register Microsoft's localizer factory only where nothing is registered
 yet, so the adapter registers nothing. Microsoft's localizer then answers every lookup through
@@ -1488,7 +1498,9 @@ yet, so the adapter registers nothing. Microsoft's localizer then answers every 
 
 **Silent where.** The project is a test project, or the run can't establish the order on the
 same collection: the calls sit in different methods or blocks, or on collections written
-differently, or another call registering the adapter, in the project or a project it references,
-may run first, as one in a helper method. Where that leaves the run unable to tell whether the
-adapter answers, each lookup through `IStringLocalizer` counts as unchecked under
-`adapterUnknown`, naming Microsoft's call.
+differently; Microsoft's call may not run, as under an `if`; a call between them, as `RemoveAll`
+or `Replace`, removes or replaces a registration; or another call registering the adapter in an
+application running the project may run first, as one in a helper method, or one the application
+referencing the project makes before calling into it. Where that leaves the run unable to tell
+whether the adapter answers, each lookup through `IStringLocalizer` the application runs counts
+as unchecked under `adapterUnknown`, naming Microsoft's call.

@@ -272,8 +272,9 @@ rather than the severity — `inconclusiveCount`, how many findings the run held
 each counted once, a `diagnostics` array of `path`, `line`, `column`, `severity`,
 `code`, `message`, an `obsolete` array of `path`, `line`, `column` and `message` for each
 obsolete notice, and a `coverage` object for the lookups the run found in the files it linted:
-`lookups`, among them those writing their key as an expression and those taking it from a
-parameter some call writes otherwise; `fullyChecked`, `partiallyChecked` and `unchecked`, as
+`lookups`, among them those writing their key as an expression, those taking it from a
+parameter some call writes otherwise, those the compilation can't bind, and those the run can't
+tell Forma's adapter answers; `fullyChecked`, `partiallyChecked` and `unchecked`, as
 each was held to every type it reads with entries the run could read, to some, or to none;
 `evidence`, how many checked lookups rest on the flow alone (`analysis`), on a hint the flow
 confirmed (`verifiedHint`), or on a hint alone (`hint`); `reasons`, how many lookups each reason
@@ -380,16 +381,25 @@ cannot settle, such as `key.StartsWith("raw:")`, stands between the call and the
 method writes the parameter first, or reads it in a lambda, a local function or a handler.
 
 A lookup through Microsoft's `IStringLocalizer`, written as `localizer["Checkout"]` with a
-literal key, is a lookup of Forma's where the run has Forma's adapter answer it: its product
-code calls `AddFormaStringLocalizerAdapter` ahead of any call registering Microsoft's
-localization on a service collection, `AddLocalization` or `AddViewLocalization` among them,
-since whichever registers first answers, and registers neither localizer contract itself. A
-call runs ahead of another where the other is chained on it, or where its statement comes first
-in the same block. Its key is held to the entries of the type `IStringLocalizer<T>` names, and
-to nothing else, since the localizer fills a composite key, `Total: {0:C}`, with
-`string.Format`, which no rule of Forma's reads; elsewhere the localizer reads its own resources
-and the lookup is left alone. Where the run can't tell which registers first, as where the two
-calls sit in different methods, the lookup counts as unchecked under `adapterUnknown`.
+literal key, is a lookup of Forma's where Forma's adapter answers it in an application running
+it. An application is a project of product code that no other such project references, with
+every project it references; a test project's lookups are answered in the projects it
+references. The adapter answers in an application that calls `AddFormaStringLocalizerAdapter`
+ahead of every call of Microsoft's registering its localizer factory on the same service
+collection, since whichever registers first answers, and registers neither localizer contract
+itself. Microsoft's calls registering the factory are `AddLocalization`, and
+`AddViewLocalization`, `AddMvcLocalization` and `AddDataAnnotationsLocalization` on an MVC
+builder. A call runs ahead of another where the other is chained on it, or where its statement
+comes first in the same block and always makes the call, with no condition, conditional access
+or lambda deciding whether it runs.
+
+Such a lookup's key is held to the entries of the type `IStringLocalizer<T>` names, and to
+nothing else, since the localizer fills a composite key, `Total: {0:C}`, with `string.Format`,
+which no rule of Forma's reads; elsewhere the localizer reads its own resources and the lookup
+is left alone. Where the run can't tell whether the adapter answers, the lookup counts as
+unchecked under `adapterUnknown`, naming why: the two calls sit in different methods, one may
+not run, a call between them removes or replaces a registration, or the call registering the
+adapter doesn't compile in the run.
 
 A lookup's type is found on the semantic path by following its receiver back to where the
 localization runtime decided it: a locale the factory the host registers creates for a type,

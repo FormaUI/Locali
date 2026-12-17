@@ -92,13 +92,17 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   [D27](docs/decisions.md#d27-a-locale-file-the-build-compiles-is-reported) decides. Remove the file from the
   project's `EmbeddedResource` items, and Forma's build embeds it as written.
 - [LOC0220](docs/linting-rules.md#loc0220--formas-adapter-registered-after-microsofts-localization), a warning,
-  reports a call to `AddFormaStringLocalizerAdapter` that runs after a call registering Microsoft's localization on
-  the same service collection, which registers nothing, as
-  [D28](docs/decisions.md#d28-formas-adapter-registered-after-microsofts-localization-is-reported) decides. Where the
-  run can't tell which runs first, a lookup through `IStringLocalizer` counts as unchecked under `adapterUnknown`,
-  naming Microsoft's call, where it went uncounted. A call chained on the adapter's runs after it, and
-  `UseRequestLocalization`, which configures the request's culture, no longer counts as registering Microsoft's
-  localization.
+  reports a call to `AddFormaStringLocalizerAdapter` that runs after a call of Microsoft's registering its localizer
+  factory on the same service collection, which registers nothing, as
+  [D28](docs/decisions.md#d28-formas-adapter-registered-after-microsofts-localization-is-reported) decides.
+- Forma's adapter answers a lookup through `IStringLocalizer` where it answers in an application running the lookup,
+  a project no other references with every project it references, rather than wherever the run registers it, as
+  [D29](docs/decisions.md#d29-formas-adapter-answers-each-application-apart) decides. Where the run can't tell which
+  call registers first, the lookup counts as unchecked under `adapterUnknown`, naming Microsoft's call, where it went
+  uncounted. Microsoft's calls registering its localizer factory are `AddLocalization`, and `AddViewLocalization`,
+  `AddMvcLocalization` and `AddDataAnnotationsLocalization` on an MVC builder, so `UseRequestLocalization`,
+  `AddRequestLocalization` and an application's own call no longer count. A call chained on the adapter's runs after
+  it, and a call that may not run, or one followed by a call removing or replacing a registration, settles no order.
 - An F# project's build is asked for its formats too, so its locale files are read through them, and through the
   formats of each application referencing it, while its callsites go unread. An F# project is held to the runtime
   Locali targets, and one loaded without its restore output is

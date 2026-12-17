@@ -36,13 +36,23 @@ public sealed class LocaleFlow
     /// <summary>The methods a key hint binds that no project of the run builds, each call to which is a lookup of its key.</summary>
     public KeyedMethods KeyedMethods { get; }
 
-    /// <summary>Whether the run has Forma's adapter answer lookups through Microsoft's <c>IStringLocalizer</c>, or null where it can't tell.</summary>
-    public bool? AdapterAnswersStringLocalizer
-        => _run.UsesStringLocalizer;
+    /// <summary>Whether Forma's adapter answers a project's lookups through Microsoft's <c>IStringLocalizer</c> in an application running them, or null where the run can't tell.</summary>
+    /// <param name="project">The project, one of the run's.</param>
+    public bool? AdapterAnswersStringLocalizer(LoadedProject project)
+    {
+        ArgumentNullException.ThrowIfNull(project);
 
-    /// <summary>Why the run can't tell whether Forma's adapter answers lookups through Microsoft's <c>IStringLocalizer</c>, in a clause, or null where it can.</summary>
-    public string? AdapterAnswerUnknown
-        => _run.StringLocalizerUnknown;
+        return project.Compilation is { } compilation ? _run.StringLocalizerAnswer(compilation).Answers : false;
+    }
+
+    /// <summary>Why the run can't tell whether Forma's adapter answers a project's lookups through Microsoft's <c>IStringLocalizer</c>, in a clause, or null where it can.</summary>
+    /// <param name="project">The project, one of the run's.</param>
+    public string? AdapterAnswerUnknown(LoadedProject project)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+
+        return project.Compilation is { } compilation ? _run.StringLocalizerAnswer(compilation).Unknown : null;
+    }
 
     /// <summary>What is wrong in the hints, and where the flow or a method's body contradicts one, as far as the lookups resolved so far tell.</summary>
     public IReadOnlyList<LintingDiagnostic> GetDiagnostics()
@@ -61,8 +71,8 @@ public sealed class LocaleFlow
             return lookups;
         }
 
-        // A lookup through Microsoft's localizer reads Forma's entries only where the run has Forma's adapter answer it.
-        var usesStringLocalizer = lookups.Any(lookup => lookup.UsesStringLocalizer) && _run.UsesStringLocalizer == true;
+        // A lookup through Microsoft's localizer reads Forma's entries only where an application running it has Forma's adapter answer it.
+        var usesStringLocalizer = lookups.Any(lookup => lookup.UsesStringLocalizer) && _run.StringLocalizerAnswer(compilation).Answers == true;
 
         return [.. lookups
             .Where(lookup => !lookup.UsesStringLocalizer || usesStringLocalizer)
