@@ -113,6 +113,42 @@ public sealed class ConsoleDiagnosticReporterTests
     }
 
     [Fact]
+    public async Task Should_count_the_projects_whose_loading_build_reported_an_error_after_the_summary()
+    {
+        // Arrange
+        await using var writer = new StringWriter();
+        var reporter = new ConsoleDiagnosticReporter(writer);
+        var result = new LintingResult([], 2, [], 0) { LoadingBuildErrors = [new LoadingBuildError("App.csproj", "The reference couldn't be resolved.")] };
+
+        // Act
+        await reporter.ReportAsync(result, TestContext.Current.CancellationToken);
+
+        // Assert
+        var lines = writer.ToString().TrimEnd().Split(Environment.NewLine);
+        Assert.Equal(
+            [
+                "Linted 2 file(s); no diagnostics.",
+                "The build loading 1 project(s) reported an error, so the run read each only as far as its build got; pass --verbose or --report to list each and why.",
+            ],
+            lines);
+    }
+
+    [Fact]
+    public async Task Should_list_each_project_whose_loading_build_reported_an_error_with_the_error_when_verbose()
+    {
+        // Arrange
+        await using var writer = new StringWriter();
+        var reporter = new ConsoleDiagnosticReporter(writer, verbose: true);
+        var result = new LintingResult([], 2, [], 0) { LoadingBuildErrors = [new LoadingBuildError("App.csproj", "The reference couldn't be resolved.")] };
+
+        // Act
+        await reporter.ReportAsync(result, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Contains("App.csproj: the build loading it reported 'The reference couldn't be resolved.', so the run read it only as far as its build got.", writer.ToString().Split(Environment.NewLine));
+    }
+
+    [Fact]
     public async Task Should_count_the_projects_whose_runtime_Locali_cannot_verify_after_the_summary()
     {
         // Arrange — a package Locali reads the version of is held to the one it targets, so only the others are counted.

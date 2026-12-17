@@ -24,6 +24,43 @@ public sealed class SourceLinterTests
     }
 
     [Fact]
+    public void Should_list_a_lookup_its_compilation_cannot_bind_with_the_compilers_error()
+    {
+        // Act
+        var result = Result(Compile("""public void Show() => _ = L["Questions? Write to {Address}.", Missing.Address];"""));
+
+        // Assert
+        var uncompiled = Assert.Single(result.UncompiledLookups);
+
+        Assert.Multiple(
+            () => Assert.Empty(result.Callsites),
+            () => Assert.Contains("Missing", uncompiled.Error, StringComparison.Ordinal),
+            () => Assert.False(uncompiled.UsesStringLocalizer));
+    }
+
+    [Fact]
+    public void Should_list_a_resolve_its_compilation_cannot_bind()
+    {
+        // Act
+        var result = Result(Compile("""public void Show() => _ = L.Resolve("Questions? Write to {Address}.", Missing.Address);"""));
+
+        // Assert
+        Assert.Single(result.UncompiledLookups);
+    }
+
+    [Fact]
+    public void Should_read_a_lookup_inside_a_call_its_compilation_cannot_bind_as_a_lookup()
+    {
+        // Act
+        var result = Result(Compile("""public void Show() => Missing.Show(L["Today"]);"""));
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Single(result.Callsites),
+            () => Assert.Empty(result.UncompiledLookups));
+    }
+
+    [Fact]
     public void Should_count_a_key_written_as_a_call_as_unread()
     {
         // Act

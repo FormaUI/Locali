@@ -88,7 +88,12 @@ public sealed class SourceLinter(
 
         diagnostics.AddRange(lookups.InterpolatedKeys.Select(Interpolated));
 
-        return new SourceLintResult(diagnostics, lookups.Lookups) { ForwardedKeys = lookups.ForwardedKeys, UnreadKeys = lookups.UnreadableKeys };
+        return new SourceLintResult(diagnostics, lookups.Lookups)
+        {
+            ForwardedKeys = lookups.ForwardedKeys,
+            UnreadKeys = lookups.UnreadableKeys,
+            UncompiledLookups = lookups.UncompiledLookups,
+        };
     }
 
     /// <inheritdoc />
@@ -130,6 +135,7 @@ public sealed class SourceLinter(
             [.. found.SelectMany(lookups => lookups.InterpolatedKeys).Where(location => Wanted(location, files))])
         {
             ForwardedKeys = [.. found.SelectMany(lookups => lookups.ForwardedKeys)],
+            UncompiledLookups = [.. found.SelectMany(lookups => lookups.UncompiledLookups).Where(lookup => Wanted(lookup.Location, files))],
         };
     }
 

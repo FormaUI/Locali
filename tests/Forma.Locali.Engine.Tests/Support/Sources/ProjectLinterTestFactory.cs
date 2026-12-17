@@ -35,6 +35,7 @@ public static class ProjectLinterTestFactory
             new RuntimeVersionChecker(LocaliReleases.ReadShipped(), Options.Create(new LinterOptions())),
             new LocaleFileWithoutFormatChecker(),
             new UnrecordedLocalePackChecker(),
+            new LoadingBuildErrorChecker(),
         ];
 
     /// <summary>What one project rule reports over a project's files, resolved as the linter resolves them.</summary>

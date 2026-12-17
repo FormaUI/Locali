@@ -573,6 +573,25 @@ the format's extension, so the run doesn't load it. Forma's JSON declared for an
 reported whatever the core's version and whether or not a file needs it, since the tool carries
 its own copy.
 
+### LOC0035 — A project whose loading build reported an error
+
+**Reports.** A project whose loading build, the build the run runs to load it, reported an
+error, once, at the project, naming the first error. The build resolves the project's references
+as a build does, so a reference it can't resolve is an error where the project treats MSBuild's
+warnings as errors, where a design-time build would leave the reference out without a word. The
+summary counts the project, and the JSON report lists it under `loadingBuildErrors`,
+whatever `--severity` filters.
+
+**Why it matters.** The run reads a project only as far as its build got. A build that stops
+before the compiler leaves all of the project's code unread, and a reference left out leaves the
+types it declares unknown, so the lookups reading them go unchecked while the run reads clean.
+
+**What fixes it.** Fix what the error names, which `dotnet build` reports too. A path past the
+259 characters Windows reads without long paths, as a deep package folder, takes a shorter path
+or long paths enabled.
+
+**Silent where.** The project was loaded without its restore output, which LOC0216 reports alone.
+
 ## Locale files (LOC0100–LOC0199)
 
 A JSON file is read as a locale file when it carries `$localization`, or is named as one: it

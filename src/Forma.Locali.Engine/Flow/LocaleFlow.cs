@@ -36,6 +36,10 @@ public sealed class LocaleFlow
     /// <summary>The methods a key hint binds that no project of the run builds, each call to which is a lookup of its key.</summary>
     public KeyedMethods KeyedMethods { get; }
 
+    /// <summary>Whether the run has Forma's adapter answer lookups through Microsoft's <c>IStringLocalizer</c>.</summary>
+    public bool AdapterAnswersStringLocalizer
+        => _run.UsesStringLocalizer;
+
     /// <summary>What is wrong in the hints, and where the flow or a method's body contradicts one, as far as the lookups resolved so far tell.</summary>
     public IReadOnlyList<LintingDiagnostic> GetDiagnostics()
         => [.. _run.Hints.GetDiagnostics(), .. _run.KeyHints.GetDiagnostics()];

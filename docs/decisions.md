@@ -593,7 +593,7 @@ load a project stopped before the SDK generates the class, and the run never saw
 
 ### D26. A run never narrows its analysis silently
 
-*Accepted. December 17, 2026. Decided by the maintainer, on what D19's RESX example found: a lookup the compilation
+*Implemented. December 17, 2026. Decided by the maintainer, on what D19's RESX example found: a lookup the compilation
 couldn't bind went uncounted, and a build error loading the application, a package path past the 259 characters
 Windows reads without long paths, left a reference out without a word, so five lookups went unseen while the run
 reported every lookup it found checked.*

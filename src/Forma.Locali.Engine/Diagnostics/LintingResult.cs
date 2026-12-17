@@ -23,6 +23,9 @@ public sealed record LintingResult(
     /// <summary>Each project of the run, by path, whose code the run doesn't read, since Locali reads no code of its language or its build never reached its compiler, so none of its lookups is found or checked.</summary>
     public IReadOnlyList<string> ProjectsWithUnreadCode { get; init; } = [];
 
+    /// <summary>Each project of the run whose loading build reported an error, with the first error, ordered by project, a project loaded without its restore output left to LOC0216.</summary>
+    public IReadOnlyList<LoadingBuildError> LoadingBuildErrors { get; init; } = [];
+
     /// <summary>The runtime's localization core each project of the run compiles against and how it stands to the one Locali targets, ordered by project, a project compiling against none left out.</summary>
     public IReadOnlyList<RuntimeCompatibility> RuntimeCompatibility { get; init; } = [];
 

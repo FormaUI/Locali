@@ -142,6 +142,24 @@ public sealed class JsonDiagnosticReporterTests
     }
 
     [Fact]
+    public async Task Should_write_each_project_whose_loading_build_reported_an_error_with_the_error()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var report = Path.Combine(directory.Root, "report.json");
+        var error = new LoadingBuildError("App.csproj", "The reference couldn't be resolved.");
+
+        // Act
+        await new JsonDiagnosticReporter(report).ReportAsync(
+            new LintingResult([], 2, [], 0) { LoadingBuildErrors = [error] },
+            TestContext.Current.CancellationToken);
+
+        // Assert
+        var written = LintReportTestReader.Read(await File.ReadAllTextAsync(report, TestContext.Current.CancellationToken));
+        Assert.Equal([error], written.LoadingBuildErrors);
+    }
+
+    [Fact]
     public async Task Should_write_the_runtime_Locali_targets_and_how_each_project_stands_to_it()
     {
         // Arrange

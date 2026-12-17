@@ -181,6 +181,11 @@ Console output is MSBuild-formatted, so an editor can navigate it:
 path(line,col): severity CODE: message
 ```
 
+A run never narrows what it checks without saying so. Where it can't analyze something it would
+ordinarily check, a lookup, a locale file, a project's code or a reference, the summary and the
+JSON report say what it left unchecked and why, as far as the run can tell, whatever
+`--severity` filters.
+
 Only a diagnostic fails a run. After the diagnostics, the console writes an obsolete notice
 wherever the linting configuration names a rule or an entry Locali has retired, under no code,
 which never fails a run, as [Rules](docs/linting-rules.md#linting-configuration-loc0020loc0099) sets out:
@@ -232,17 +237,18 @@ unread, whatever left it so, as [Rules](docs/linting-rules.md#each-projects-form
 ```
 
 A line after the summary counting lookups, referenced projects, projects whose code went unread,
-unverified projects, findings, projects reading through formats the run can't use or tell, or
-unread files says where each is listed. `--verbose` lists them before the summary, with each
-project on another version of the runtime, in the order the summary counts them: an unchecked
-lookup or an inconclusive finding at its position, and a project or an unread file by its path,
-in the words of its count:
+projects whose loading build reported an error, unverified projects, findings, projects reading
+through formats the run can't use or tell, or unread files says where each is listed.
+`--verbose` lists them before the summary, with each project on another version of the runtime,
+in the order the summary counts them: an unchecked lookup or an inconclusive finding at its
+position, and a project or an unread file by its path, in the words of its count:
 
 ```text
 path(line,col): unchecked lookup: explanation
 project: read from the assembly its build wrote, its reference assembly missing.
 project: compiled from source, no assembly of its build on disk.
 project: its code went unread, so none of its lookups was found or checked.
+project: the build loading it reported 'error', so the run read it only as far as its build got.
 project: takes 1.0.0-preview.33 of Forma's localization runtime while Locali targets 1.0.0-preview.31.
 project: compiles against a build of Forma's localization runtime Locali cannot hold to the 1.0.0-preview.31 it targets.
 path(line,col): inconclusive CODE: message
@@ -275,7 +281,8 @@ left short of fully checked: the kind of place a path ended, as `customFactory` 
 `externalCallers`, `approximate` alternatives, `unavailableEntries` for a type whose assembly no
 project of the run builds, `unavailableFormat` for a type whose locale files the run left some or
 all of unread, as through a format it can't use, `notFollowed` for a lookup found without a bound compilation, or in
-code no instance runs, `keyNotWritten` for a key written as an expression, or `keyFromParameter`
+code no instance runs, `notCompiled` for a lookup the compilation can't bind, naming the
+compiler's error, `keyNotWritten` for a key written as an expression, or `keyFromParameter`
 for a key a parameter takes that some call writes otherwise; and `uncheckedLookups`, each lookup
 counted unchecked with its `path`, `line`, `column`, `reasons` and an `explanation` of what kept
 it unchecked, which for a library's public method whose key its consumers write names the key
@@ -284,7 +291,10 @@ each referenced project the run read from the assembly its build wrote, its refe
 missing, and `referencesCompiledFromSource` each it compiled from source, no assembly of its
 build being on disk. `projectsWithUnreadCode` lists each project whose code the run doesn't
 read, an F# project or one whose build never reached its compiler, so none of its lookups is
-found or checked. A line after the summary counts each list that is not empty.
+found or checked. `loadingBuildErrors` lists each project whose loading build reported an error,
+with its `project` and the first `error`, as
+[LOC0035](docs/linting-rules.md#loc0035--a-project-whose-loading-build-reported-an-error) reports
+it. A line after the summary counts each list that is not empty.
 
 The report also names, as `localizationRuntime`, the version of Forma's localization runtime the
 release of Locali targets, and lists under `runtimeCompatibility` each project of the run that
@@ -437,6 +447,7 @@ under 100, a file rule in the 100s, and a callsite rule in the 200s.
 | LOC0030 | Error | Under `--strict-runtime`, a project takes a package of Forma's localization runtime at a version other than the one Locali targets |
 | LOC0031 | Error | A format a project reads through, one the tool doesn't carry, has no runtime assembly on disk |
 | LOC0033 | Error | A format a project reads through can't be used, as one whose type can't be created, whose extension isn't the one its build declares, whose assembly won't load, or that fails reading a file |
+| LOC0035 | Warning | The build loading a project reported an error, so the run read the project only as far as its build got |
 | LOC0100 | Error | The file is not one readable JSON object |
 | LOC0101 | Error | The file carries no `$localization` entry |
 | LOC0102 | Warning | The metadata entry is not the file's first property |

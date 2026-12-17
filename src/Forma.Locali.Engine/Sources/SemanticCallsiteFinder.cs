@@ -1,6 +1,7 @@
 namespace Forma.Locali.Sources;
 
 using System.Collections.Immutable;
+using System.Globalization;
 
 using Forma.Locali.Flow;
 
@@ -37,7 +38,7 @@ public sealed class SemanticCallsiteFinder : ILocalizerCallsiteFinder
         var generic = compilation.GetTypeByMetadataName(LocalizerContract.GenericMetadataName);
         var stringLocalizer = new StringLocalizerTypes(compilation.GetTypeByMetadataName(LocalizerContract.StringLocalizerMetadataName), compilation.GetTypeByMetadataName(LocalizerContract.StringLocalizerGenericMetadataName));
 
-        return Walk(compilation, tree, contract, Candidates(compilation, tree), operation => Lookup(operation, contract, generic, stringLocalizer));
+        return Walk(compilation, tree, contract, Candidates(compilation, tree), operation => Lookup(operation, contract, generic, stringLocalizer), member => LookupMember(member, contract, stringLocalizer));
     }
 
     /// <inheritdoc />
@@ -60,7 +61,8 @@ public sealed class SemanticCallsiteFinder : ILocalizerCallsiteFinder
             KeyedCandidates(compilation, tree, keyed.Names),
             operation => operation is IInvocationOperation invocation && keyed.KeyOrdinal(invocation.TargetMethod) is { } ordinal
                 ? new BoundLookup(invocation.Arguments, ordinal, ([], invocation.Syntax), KeyedMethod: invocation.TargetMethod, IsHinted: true)
-                : null);
+                : null,
+            member => member is IMethodSymbol method && keyed.KeyOrdinal(method) is not null ? false : null);
     }
 
     // The operation tree is what the compiler bound, in the same shape for every language it reads, so the
@@ -82,21 +84,44 @@ public sealed class SemanticCallsiteFinder : ILocalizerCallsiteFinder
             _ => null,
         };
 
-    private static LocalizerLookups Walk(Compilation compilation, SyntaxTree tree, INamedTypeSymbol contract, IEnumerable<SyntaxNode> candidates, Func<IOperation, BoundLookup?> bind)
+    // A member a lookup is written through, with whether it is Microsoft's localizer's, or null for any other member: what a lookup the
+    // compilation can't bind would have bound to.
+    private static bool? LookupMember(ISymbol member, INamedTypeSymbol contract, StringLocalizerTypes stringLocalizer)
+        => member switch
+        {
+            IPropertySymbol { Parameters.Length: > 0 } indexer when stringLocalizer.Contract is { } localizer && LocalizerContract.Implements(indexer.ContainingType, localizer) => true,
+            IPropertySymbol { Parameters.Length: > 0 } indexer when LocalizerContract.Implements(indexer.ContainingType, contract) => false,
+            IMethodSymbol { Name: LocalizerContract.ResolveMethod } method when LocalizerContract.Implements(method.ContainingType, contract) => false,
+            IMethodSymbol method when LocalizerContract.KeyOrdinal(method) is not null => false,
+            _ => null,
+        };
+
+    private static LocalizerLookups Walk(Compilation compilation, SyntaxTree tree, INamedTypeSymbol contract, IEnumerable<SyntaxNode> candidates, Func<IOperation, BoundLookup?> bind, Func<ISymbol, bool?> member)
     {
         var model = compilation.GetSemanticModel(tree);
         var lookups = new List<LocalizerLookup>();
         var unreadable = new List<FileLinePositionSpan>();
         var interpolated = new List<FileLinePositionSpan>();
         var forwarded = new List<ForwardedKey>();
+        var uncompiled = new List<UncompiledLookup>();
 
         foreach (var node in candidates)
         {
             // A lookup is read at the node its operation stands on, so a node inside it does not read it again.
-            if (model.GetOperation(node) is not { } operation
-                || operation.Syntax != node
-                || bind(operation) is not { } lookup)
+            if (model.GetOperation(node) is not { } operation || operation.Syntax != node)
             {
+                continue;
+            }
+
+            if (bind(operation) is not { } lookup)
+            {
+                // A lookup the compilation can't bind binds to no member, and the compiler names the ones it would have.
+                if (operation is IInvalidOperation
+                    && model.GetSymbolInfo(node).CandidateSymbols.Select(member).FirstOrDefault(found => found is not null) is { } usesStringLocalizer)
+                {
+                    uncompiled.Add(new UncompiledLookup(node.GetLocation().GetLineSpan(), FirstError(model, node), usesStringLocalizer));
+                }
+
                 continue;
             }
 
@@ -128,8 +153,11 @@ public sealed class SemanticCallsiteFinder : ILocalizerCallsiteFinder
             }
         }
 
-        return new LocalizerLookups(lookups, unreadable, interpolated) { ForwardedKeys = forwarded };
+        return new LocalizerLookups(lookups, unreadable, interpolated) { ForwardedKeys = forwarded, UncompiledLookups = uncompiled };
     }
+
+    private static string? FirstError(SemanticModel model, SyntaxNode node)
+        => model.GetDiagnostics(node.Span).FirstOrDefault(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)?.GetMessage(CultureInfo.InvariantCulture);
 
     // LocalizableText.For passes the values its params parameter gathers on as a lookup does, and what it returns is text carried as
     // data, never format text.

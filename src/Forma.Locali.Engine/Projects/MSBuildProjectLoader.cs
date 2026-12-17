@@ -47,7 +47,8 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
     private static readonly string[] Targets = [PrepareResourceNamesTarget, "ResGen", "Compile", "CoreCompile"];
 
     // A design-time build runs the project's own targets up to the compiler and stops short of it, handing back what it would have been given,
-    // and finds each reference's dependencies, as a build does, since a backend loads them from the files the build copies.
+    // and finds each reference's dependencies, as a build does, since a backend loads them from the files the build copies. Its reference
+    // resolution reports what it fails on, as a build's does, where a design-time build would leave the reference out silently.
     private static readonly Dictionary<string, string> DesignTimeProperties = new(StringComparer.OrdinalIgnoreCase)
     {
         ["DesignTimeBuild"] = "true",
@@ -56,6 +57,7 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
         ["SkipCompilerExecution"] = "true",
         ["ProvideCommandLineArgs"] = "true",
         ["_ResolveReferenceDependencies"] = "true",
+        ["ResolveAssemblyReferencesSilent"] = "false",
     };
 
     private readonly IReadOnlyDictionary<string, string> _properties = options?.Value.Properties ?? throw new ArgumentNullException(nameof(options));

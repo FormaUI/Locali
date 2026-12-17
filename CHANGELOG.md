@@ -78,6 +78,14 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   [D25](docs/decisions.md#d25-the-compilation-holds-the-sources-a-build-gives-the-compiler) decides. The step writes
   what a build writes under the project's intermediate folder, and a resource the SDK can't compile fails the
   project's load as it fails its build.
+- A run never narrows what it checks without saying so, as
+  [D26](docs/decisions.md#d26-a-run-never-narrows-its-analysis-silently) decides. A lookup the compilation can't bind,
+  which went uncounted, counts as unchecked under the reason `notCompiled`, naming the compiler's error. The build
+  loading a project reports a reference it can't resolve as a build does, where it left the reference out without a
+  word, so the reference is an error where the project treats MSBuild's warnings as errors. A project whose loading
+  build reports an error is
+  [LOC0035](docs/linting-rules.md#loc0035--a-project-whose-loading-build-reported-an-error), a warning, which the
+  summary counts and the JSON report lists under `loadingBuildErrors` whatever `--severity` filters.
 - An F# project's build is asked for its formats too, so its locale files are read through them, and through the
   formats of each application referencing it, while its callsites go unread. An F# project is held to the runtime
   Locali targets, and one loaded without its restore output is

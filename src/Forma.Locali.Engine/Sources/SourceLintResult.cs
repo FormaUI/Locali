@@ -14,4 +14,7 @@ public sealed record SourceLintResult(IReadOnlyList<LintingDiagnostic> Diagnosti
 
     /// <summary>Where a lookup in the files the run named writes its key as an expression, which no rule reads.</summary>
     public IReadOnlyList<FileLinePositionSpan> UnreadKeys { get; init; } = [];
+
+    /// <summary>The lookups in the files the run named that the compilation can't bind, which no rule reads.</summary>
+    public IReadOnlyList<UncompiledLookup> UncompiledLookups { get; init; } = [];
 }

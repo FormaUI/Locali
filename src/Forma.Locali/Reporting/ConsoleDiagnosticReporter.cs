@@ -64,6 +64,11 @@ public sealed class ConsoleDiagnosticReporter(TextWriter writer, bool verbose = 
                 await WriteAsync($"{project}: its code went unread, so none of its lookups was found or checked.", cancellationToken).ConfigureAwait(false);
             }
 
+            foreach (var error in result.LoadingBuildErrors)
+            {
+                await WriteAsync($"{error.Project}: the build loading it reported '{error.Error}', so the run read it only as far as its build got.", cancellationToken).ConfigureAwait(false);
+            }
+
             foreach (var project in versions.SelectMany(version => version))
             {
                 await WriteAsync($"{project.Project}: {DescribeProjectVersion(project.Version)}.", cancellationToken).ConfigureAwait(false);
@@ -117,6 +122,11 @@ public sealed class ConsoleDiagnosticReporter(TextWriter writer, bool verbose = 
         if (result.ProjectsWithUnreadCode.Count > 0)
         {
             await WriteAsync($"The code of {result.ProjectsWithUnreadCode.Count} project(s) went unread, so none of their lookups was found or checked; {where}.", cancellationToken).ConfigureAwait(false);
+        }
+
+        if (result.LoadingBuildErrors.Count > 0)
+        {
+            await WriteAsync($"The build loading {result.LoadingBuildErrors.Count} project(s) reported an error, so the run read each only as far as its build got; {whereWithWhy}.", cancellationToken).ConfigureAwait(false);
         }
 
         foreach (var version in versions)

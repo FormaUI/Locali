@@ -2271,6 +2271,55 @@ public sealed class LintingServiceTests
     }
 
     [Fact]
+    public async Task Should_list_a_project_whose_loading_build_reported_an_error_whatever_the_severity()
+    {
+        // Arrange — the run reports errors alone, and the rule reporting the project is a warning.
+        using var directory = new TempDirectory();
+        var solution = directory.Write("Scratch.slnx", "<Solution />");
+        var widgets = directory.Write(Path.Combine("Widgets", "Contoso.Widgets.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var loader = new StubProjectLoader(new LoadedProject(widgets, null, false, false) { BuildError = "The reference couldn't be resolved." });
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(solution, projectLoader: loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal([new LoadingBuildError(widgets, "The reference couldn't be resolved.")], result.LoadingBuildErrors);
+    }
+
+    [Fact]
+    public async Task Should_report_a_project_whose_loading_build_reported_an_error_at_a_warning()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var solution = directory.Write("Scratch.slnx", "<Solution />");
+        var widgets = directory.Write(Path.Combine("Widgets", "Contoso.Widgets.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var loader = new StubProjectLoader(new LoadedProject(widgets, null, false, false) { BuildError = "The reference couldn't be resolved." });
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(solution, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        var diagnostic = Assert.Single(result.Diagnostics, diagnostic => diagnostic.Code == LintingCodes.LoadingBuildError);
+        Assert.Equal(widgets, diagnostic.Path);
+    }
+
+    [Fact]
+    public async Task Should_leave_a_project_loaded_without_its_restore_output_out_of_those_whose_loading_build_reported_an_error()
+    {
+        // Arrange — LOC0216 reports the project, and its build failed for that.
+        using var directory = new TempDirectory();
+        var solution = directory.Write("Scratch.slnx", "<Solution />");
+        var widgets = directory.Write(Path.Combine("Widgets", "Contoso.Widgets.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var loader = new StubProjectLoader(new LoadedProject(widgets, null, false, false) { BuildError = "The assets file wasn't found.", IsRestored = false });
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(solution, projectLoader: loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Empty(result.LoadingBuildErrors);
+    }
+
+    [Fact]
     public async Task Should_list_the_runtime_each_project_compiles_against_by_project()
     {
         // Arrange — the core's own project compiles against no core, so it goes unlisted.
@@ -2735,6 +2784,38 @@ public sealed class LintingServiceTests
             () => Assert.Equal(new Dictionary<string, int> { ["keyNotWritten"] = 1 }, coverage.Reasons),
             () => Assert.Equal(7, entry.Line),
             () => Assert.Equal(["keyNotWritten"], entry.Reasons));
+    }
+
+    [Fact]
+    public async Task Should_count_and_list_a_lookup_its_compilation_cannot_bind_as_unchecked()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var project = directory.Write(Path.Combine("Widgets", "Scratch.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var source = directory.Write(Path.Combine("Widgets", "Widget.cs"), """
+            using Forma.Framework.Localization;
+
+            namespace Scratch;
+
+            public sealed class Widget(IStringLocale<Widget> locale)
+            {
+                public string Show() => locale["Write to {Address}.", Missing.Address].Value;
+            }
+            """);
+        directory.Write(Path.Combine("Widgets", ".locales", "Widget.he.json"), LocalizationFileFakeData.Valid);
+        var loader = new StubProjectLoader(new LoadedProject(project, CompilationTestFactory.ReferencedFiles("Scratch", source), false, false));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        var coverage = result.Coverage;
+        var entry = Assert.Single(coverage.UncheckedLookups);
+        Assert.Multiple(
+            () => Assert.Equal((1, 0, 1), (coverage.Lookups, coverage.FullyChecked, coverage.Unchecked)),
+            () => Assert.Equal(new Dictionary<string, int> { ["notCompiled"] = 1 }, coverage.Reasons),
+            () => Assert.Equal(7, entry.Line),
+            () => Assert.Contains("Missing", entry.Explanation, StringComparison.Ordinal));
     }
 
     [Fact]

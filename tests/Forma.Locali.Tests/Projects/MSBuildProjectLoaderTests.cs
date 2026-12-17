@@ -112,6 +112,36 @@ public sealed class MSBuildProjectLoaderTests
     }
 
     [Fact]
+    public async Task Should_report_a_reference_the_loading_build_cannot_resolve()
+    {
+        // Arrange — the project fails its build on MSBuild's warnings, among them a reference left unresolved, which a design-time
+        // build leaves out without a word.
+        using var directory = new TempDirectory();
+        var project = directory.Write("Contoso.Widgets.csproj", """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net11.0</TargetFramework>
+                <MSBuildTreatWarningsAsErrors>true</MSBuildTreatWarningsAsErrors>
+              </PropertyGroup>
+              <ItemGroup>
+                <Reference Include="Contoso.Gadgets" HintPath="missing/Contoso.Gadgets.dll" />
+              </ItemGroup>
+            </Project>
+            """);
+        directory.Write("Widget.cs", "namespace Contoso.Widgets; public sealed class Widget;");
+
+        // Act
+        var (exitCode, output) = await LocaliToolRunner.RunAsync(TestContext.Current.CancellationToken, "--path", project, "--severity", "warning");
+
+        // Assert
+        var reported = output.Split('\n').SingleOrDefault(line => line.Contains($"warning {LintingCodes.LoadingBuildError.Id}:", StringComparison.Ordinal));
+        Assert.Multiple(
+            () => Assert.Equal(1, exitCode),
+            () => Assert.NotNull(reported),
+            () => Assert.Contains("Contoso.Gadgets", reported, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Should_leave_a_file_a_satellite_holds_under_another_cultures_name_unread()
     {
         // Arrange — the SDK moves the file into the 'he' satellite for the culture its file name ends in, under a name whose culture is 'es'.
@@ -603,10 +633,11 @@ public sealed class MSBuildProjectLoaderTests
         // Act
         var (exitCode, output) = await LocaliToolRunner.RunAsync(token, "--path", project, "--severity", "warning", "--verbose");
 
-        // Assert
+        // Assert — the build's error is the one diagnostic.
+        var diagnostic = Assert.Single(output.Split('\n'), line => line.Contains(": warning ", StringComparison.Ordinal) || line.Contains(": error ", StringComparison.Ordinal));
         Assert.Multiple(
-            () => Assert.Equal(0, exitCode),
-            () => Assert.DoesNotContain(LintingCodes.InvalidJson.Id, output, StringComparison.Ordinal),
+            () => Assert.Equal(1, exitCode),
+            () => Assert.Contains($"warning {LintingCodes.LoadingBuildError.Id}: The build loading the project reported 'The formats can't be resolved.'", diagnostic, StringComparison.Ordinal),
             () => Assert.Contains("GetLocaleFileFormats target couldn't say its formats: The formats can't be resolved", output, StringComparison.Ordinal));
     }
 
@@ -780,10 +811,11 @@ public sealed class MSBuildProjectLoaderTests
         // Act
         var (exitCode, output) = await LocaliToolRunner.RunAsync(token, "--path", project, "--severity", "warning");
 
-        // Assert
+        // Assert — the build's error is the one diagnostic.
+        var diagnostic = Assert.Single(output.Split('\n'), line => line.Contains(": warning ", StringComparison.Ordinal) || line.Contains(": error ", StringComparison.Ordinal));
         Assert.Multiple(
-            () => Assert.Equal(0, exitCode),
-            () => Assert.DoesNotContain(LintingCodes.InvalidJson.Id, output, StringComparison.Ordinal));
+            () => Assert.Equal(1, exitCode),
+            () => Assert.Contains($"warning {LintingCodes.LoadingBuildError.Id}: The build loading the project reported 'The build fails before its compiler.'", diagnostic, StringComparison.Ordinal));
     }
 
     [Fact]

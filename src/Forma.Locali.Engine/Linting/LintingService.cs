@@ -314,6 +314,15 @@ public sealed class LintingService(
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .Order(StringComparer.Ordinal),
             ],
+            LoadingBuildErrors =
+            [
+                .. linted
+                    .Where(entry => entry.Project.IsRestored)
+                    .Select(entry => entry.Project.BuildError is { } error ? new LoadingBuildError(Path.GetFullPath(entry.Project.Path), error) : null)
+                    .OfType<LoadingBuildError>()
+                    .DistinctBy(error => error.Project, StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(error => error.Project, StringComparer.Ordinal),
+            ],
             RuntimeCompatibility = compatibility,
             Formats = [.. formatReports.OrderBy(report => report.Project, StringComparer.Ordinal).ThenBy(report => string.Join('|', report.Applications), StringComparer.Ordinal)],
             Obsolete = _lintingConfiguration.GetObsoleteNotices(),
@@ -469,6 +478,7 @@ public sealed class LintingService(
                 {
                     ForwardedKeys = [.. sources.ForwardedKeys, .. keyed.ForwardedKeys],
                     UnreadKeys = [.. sources.UnreadKeys, .. keyed.UnreadKeys],
+                    UncompiledLookups = [.. sources.UncompiledLookups, .. keyed.UncompiledLookups],
                 });
             }
         }
@@ -538,7 +548,8 @@ public sealed class LintingService(
         var coverage = LookupCoverages.Of(
             [.. checkedProjects.SelectMany((entry, index) => entry.Callsites.Select(lookup => (lookup, (IReadOnlyList<RunLocalizations>)checkedAgainst[index], entry.Project.Compilation?.AssemblyName)))],
             [.. linted.SelectMany(entry => entry.Sources.UnreadKeys)],
-            [.. forwarded.Unforwarded.Where(key => wanted.Contains(key.Key.Path))]);
+            [.. forwarded.Unforwarded.Where(key => wanted.Contains(key.Key.Path))],
+            [.. linted.SelectMany(entry => entry.Sources.UncompiledLookups).Where(lookup => !lookup.UsesStringLocalizer || flow.AdapterAnswersStringLocalizer)]);
 
         return (diagnostics, coverage, formatReports);
     }
