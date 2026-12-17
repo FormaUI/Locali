@@ -576,11 +576,12 @@ its own copy.
 ### LOC0035 — A project whose loading build reported an error
 
 **Reports.** A project whose loading build, the build the run runs to load it, reported an
-error, once, at the project, naming the first error. The build resolves the project's references
-as a build does, so a reference it can't resolve is an error where the project treats MSBuild's
-warnings as errors, where a design-time build would leave the reference out without a word. The
-summary counts the project, and the JSON report lists it under `loadingBuildErrors`,
-whatever `--severity` filters.
+error, or left out a reference it couldn't resolve, once, at the project, naming the first
+error, or else the warning with which the build first left out a reference. The build resolves
+the project's references as a build does: a reference it can't resolve is a warning, as MSB3245
+or MSB9008, and an error where the project treats MSBuild's warnings as errors. The summary
+counts the project, and the JSON report lists it under `loadingBuildErrors`, whatever
+`--severity` filters.
 
 **Why it matters.** The run reads a project only as far as its build got. A build that stops
 before the compiler leaves all of the project's code unread, and a reference left out leaves the

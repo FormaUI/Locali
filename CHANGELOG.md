@@ -83,8 +83,9 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   which went uncounted, counts as unchecked under the reason `notCompiled`, naming the compiler's error. A lookup
   through `IStringLocalizer` whose key is anything but text, which went uncounted, counts as unchecked under
   `keyNotWritten` where Forma's adapter answers it. The build loading a project reports a reference it can't resolve
-  as a build does, where it left the reference out without a word, so the reference is an error where the project
-  treats MSBuild's warnings as errors. A project whose loading build reports an error is
+  as a build does, where it left the reference out without a word. A project whose loading build reports an error,
+  or leaves out a reference it can't resolve, as
+  [D30](docs/decisions.md#d30-a-reference-the-loading-build-leaves-out-is-reported) decides, is
   [LOC0035](docs/linting-rules.md#loc0035--a-project-whose-loading-build-reported-an-error), a warning, which the
   summary counts and the JSON report lists under `loadingBuildErrors` whatever `--severity` filters.
 - [LOC0129](docs/linting-rules.md#loc0129--a-locale-file-the-build-compiles), a warning, reports a file carrying the

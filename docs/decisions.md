@@ -664,6 +664,21 @@ pattern on the name took a call registering nothing, `AddRequestLocalization`, f
 - **Turned down:** one answer for the whole run; taking any call in Microsoft's namespace whose name ends in
   `Localization`.
 
+### D30. A reference the loading build leaves out is reported
+
+*Implemented. December 17, 2026. Decided by the session building D26, on the independent review of it: a reference
+the loading build couldn't resolve was reported only where the project treats MSBuild's warnings as errors.*
+
+- **Decided:** LOC0035 also reports a project whose loading build left out a reference it couldn't resolve, as the
+  warnings MSB3245, MSB3246, MSB3106 and MSB9008 say, naming the warning where the build reported no error. The
+  loading build keeps running the resource step before the compiler in one request, as
+  [D25](#d25-the-compilation-holds-the-sources-a-build-gives-the-compiler) set out.
+- **Why:** a reference left out leaves the types it declares unknown, so the lookups reading them go unchecked, which
+  [D26](#d26-a-run-never-narrows-its-analysis-silently) says a run discloses. In either order a failing step stops
+  the other, LOC0035 discloses the failure, and `dotnet build` fails on it too.
+- **Turned down:** leaving a reference left out with a warning undisclosed; running the resource step after the
+  compiler.
+
 ## Open
 
 No decision is open.

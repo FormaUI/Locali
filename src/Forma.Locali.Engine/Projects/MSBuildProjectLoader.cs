@@ -805,27 +805,42 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
         }
     }
 
-    // The first error each project's build reports, by the project's full path. A build request completes only once its events are
-    // logged, so a project's errors are held by the time its build returns.
+    // The first error each project's build reports, or where it reports none, the first reference it leaves out, by the project's full
+    // path. A build request completes only once its events are logged, so a project's errors are held by the time its build returns.
     private sealed class BuildErrors : Microsoft.Build.Framework.ILogger
     {
-        private readonly ConcurrentDictionary<string, string> _first = new(StringComparer.OrdinalIgnoreCase);
+        // The warnings with which a build leaves out a reference it can't resolve and goes on without it.
+        private static readonly HashSet<string> DroppedReferenceCodes = new(["MSB3245", "MSB3246", "MSB3106", "MSB9008"], StringComparer.Ordinal);
+
+        private readonly ConcurrentDictionary<string, string> _firstError = new(StringComparer.OrdinalIgnoreCase);
+        private readonly ConcurrentDictionary<string, string> _firstDroppedReference = new(StringComparer.OrdinalIgnoreCase);
 
         public Microsoft.Build.Framework.LoggerVerbosity Verbosity { get; set; } = Microsoft.Build.Framework.LoggerVerbosity.Quiet;
 
         public string? Parameters { get; set; }
 
         public void Initialize(Microsoft.Build.Framework.IEventSource eventSource)
-            => eventSource.ErrorRaised += (_, error) =>
+        {
+            eventSource.ErrorRaised += (_, error) => Hold(_firstError, error.ProjectFile, error.Message);
+            eventSource.WarningRaised += (_, warning) =>
             {
-                if (error.ProjectFile is { Length: > 0 } project && error.Message is { Length: > 0 } message)
+                if (warning.Code is { } code && DroppedReferenceCodes.Contains(code))
                 {
-                    _first.TryAdd(Path.GetFullPath(project), message);
+                    Hold(_firstDroppedReference, warning.ProjectFile, warning.Message);
                 }
             };
+        }
 
         public string? FirstOf(string path)
-            => _first.GetValueOrDefault(Path.GetFullPath(path));
+            => _firstError.GetValueOrDefault(Path.GetFullPath(path)) ?? _firstDroppedReference.GetValueOrDefault(Path.GetFullPath(path));
+
+        private static void Hold(ConcurrentDictionary<string, string> first, string? project, string? message)
+        {
+            if (project is { Length: > 0 } && message is { Length: > 0 })
+            {
+                first.TryAdd(Path.GetFullPath(project), message);
+            }
+        }
 
         public void Shutdown()
         {

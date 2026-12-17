@@ -153,11 +153,11 @@ public static class LintingCodes
         LintingSeverity.Error,
         "A format a project reads locale files through cannot be used, as one whose type cannot be created, whose extension is not the one its build declares, whose assembly will not load, or that fails reading a file, so Locali leaves the files unread.");
 
-    /// <summary>The build loading a project reported an error.</summary>
+    /// <summary>The build loading a project reported an error, or left out a reference it couldn't resolve.</summary>
     public static LintingCode LoadingBuildError { get; } = new(
         "LOC0035",
         LintingSeverity.Warning,
-        "The build loading a project reported an error, so the run read the project only as far as its build got, and what the build left out went unchecked.");
+        "The build loading a project reported an error, or left out a reference it could not resolve, so the run read the project only as far as its build got, and what the build left out went unchecked.");
 
     /// <summary>The file is not one readable JSON object.</summary>
     public static LintingCode InvalidJson { get; } = new(

@@ -128,7 +128,7 @@ public sealed class ConsoleDiagnosticReporterTests
         Assert.Equal(
             [
                 "Linted 2 file(s); no diagnostics.",
-                "The build loading 1 project(s) reported an error, so the run read each only as far as its build got; pass --verbose or --report to list each and why.",
+                "The build loading 1 project(s) reported an error or left out a reference, so the run read each only as far as its build got; pass --verbose or --report to list each and why.",
             ],
             lines);
     }

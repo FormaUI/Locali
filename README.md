@@ -295,7 +295,8 @@ missing, and `referencesCompiledFromSource` each it compiled from source, no ass
 build being on disk. `projectsWithUnreadCode` lists each project whose code the run doesn't
 read, an F# project or one whose build never reached its compiler, so none of its lookups is
 found or checked. `loadingBuildErrors` lists each project whose loading build reported an error,
-with its `project` and the first `error`, as
+or left out a reference it couldn't resolve, with its `project` and, as `error`, the first error
+or else the warning naming the reference, as
 [LOC0035](docs/linting-rules.md#loc0035--a-project-whose-loading-build-reported-an-error) reports
 it. A line after the summary counts each list that is not empty.
 
@@ -463,7 +464,7 @@ under 100, a file rule in the 100s, and a callsite rule in the 200s.
 | LOC0030 | Error | Under `--strict-runtime`, a project takes a package of Forma's localization runtime at a version other than the one Locali targets |
 | LOC0031 | Error | A format a project reads through, one the tool doesn't carry, has no runtime assembly on disk |
 | LOC0033 | Error | A format a project reads through can't be used, as one whose type can't be created, whose extension isn't the one its build declares, whose assembly won't load, or that fails reading a file |
-| LOC0035 | Warning | The build loading a project reported an error, so the run read the project only as far as its build got |
+| LOC0035 | Warning | The build loading a project reported an error, or left out a reference it couldn't resolve, so the run read the project only as far as its build got |
 | LOC0100 | Error | The file is not one readable JSON object |
 | LOC0101 | Error | The file carries no `$localization` entry |
 | LOC0102 | Warning | The metadata entry is not the file's first property |

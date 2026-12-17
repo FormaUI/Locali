@@ -2,7 +2,7 @@ namespace Forma.Locali.Rules.Projects;
 
 using Forma.Locali.Diagnostics;
 
-/// <summary>Checks that the build loading a project reported no error, since the run reads the project only as far as its build got.</summary>
+/// <summary>Checks that the build loading a project reported no error and left out no reference, since the run reads the project only as far as its build got.</summary>
 public sealed class LoadingBuildErrorChecker : IProjectRuleChecker
 {
     /// <inheritdoc />

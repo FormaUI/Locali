@@ -126,7 +126,7 @@ public sealed class ConsoleDiagnosticReporter(TextWriter writer, bool verbose = 
 
         if (result.LoadingBuildErrors.Count > 0)
         {
-            await WriteAsync($"The build loading {result.LoadingBuildErrors.Count} project(s) reported an error, so the run read each only as far as its build got; {whereWithWhy}.", cancellationToken).ConfigureAwait(false);
+            await WriteAsync($"The build loading {result.LoadingBuildErrors.Count} project(s) reported an error or left out a reference, so the run read each only as far as its build got; {whereWithWhy}.", cancellationToken).ConfigureAwait(false);
         }
 
         foreach (var version in versions)
