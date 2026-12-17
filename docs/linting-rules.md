@@ -60,6 +60,11 @@ application of the run, since placing an application's own files takes its code.
   through that format, and a file ending with none is no locale file, as to its runtime. The
   extension is matched as written, as the build embedding the file matches it, so `he.JSON` is no
   file of the format for `.json`. No format takes precedence over another.
+- A file the project's build compiles into a binary resource is no locale file, whatever its
+  extension, since the build embeds the compiled stream in its place. The SDK compiles each `.resx`
+  and `.restext` resource that names no type, such as a designer's `Properties/Resources.he.resx`;
+  Forma's build from `1.0.0-preview.32` names a type that keeps each locale file it embeds as
+  written.
 - An application reads its own files and lookups, and those of each project it references,
   directly or through another, through the formats its build gives. A test project speaks for no
   application.
@@ -70,8 +75,8 @@ application of the run, since placing an application's own files takes its code.
   the run can't read that may, reads every pack it reaches. Applications share a reading only
   where they leave the same packs unread.
 - A library's build hands an application the files of its own formats and each file it embeds
-  by name, whatever its extension. In an application's reading, a library's locale files are
-  those of these the application's formats read.
+  by name, whatever its extension, but for one it compiles. In an application's reading, a
+  library's locale files are those of these the application's formats read.
 - A library's file of another format that its build copies beside its output, or its published
   output, reaches the application's folder, where the host's folder may read it as the host's
   own, so the run lists it unread in the application's reading. Any other file of another

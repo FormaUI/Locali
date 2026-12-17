@@ -325,6 +325,7 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
                 HasLocaleFileFormatsTarget = project.HasLocaleFileFormatsTarget,
                 BuildError = project.BuildError,
                 CopiedFiles = project.Resources?.CopiedFiles,
+                CompiledResources = project.Resources?.CompiledFiles,
                 ReferenceCompilation = project.ReferenceCompilation,
                 DefaultItemExcludes = project.DefaultItemExcludes,
                 DefaultExcludesInProjectFolder = project.DefaultExcludesInProjectFolder,
@@ -409,6 +410,7 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
     {
         var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var satelliteCultures = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var compiledFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var item in instance.GetItems("EmbeddedResource"))
         {
             var fullPath = Path.GetFullPath(item.GetMetadataValue("FullPath"));
@@ -416,6 +418,11 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
             if (satelliteCulture is not null)
             {
                 satelliteCultures[fullPath] = satelliteCulture;
+            }
+
+            if (IsCompiled(item))
+            {
+                compiledFiles.Add(fullPath);
             }
         }
 
@@ -429,8 +436,16 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
             }
         }
 
-        return new EmbeddedResources(names, satelliteCultures, copiedFiles);
+        return new EmbeddedResources(names, satelliteCultures, copiedFiles, compiledFiles);
     }
+
+    // The SDK compiles a resource typed Resx into a binary one, and types an untyped .resx or .restext resource Resx, as its
+    // SplitResourcesByCulture target does.
+    private static bool IsCompiled(ProjectItemInstance item)
+        => item.GetMetadataValue("Type") is var type && type.Length > 0
+            ? type.Equals("Resx", StringComparison.OrdinalIgnoreCase)
+            : item.GetMetadataValue("Extension") is var extension
+                && (extension.Equals(".resx", StringComparison.OrdinalIgnoreCase) || extension.Equals(".restext", StringComparison.OrdinalIgnoreCase));
 
     private static bool IsCopied(string copy)
         => copy.Length > 0 && !copy.Equals("Never", StringComparison.OrdinalIgnoreCase);
@@ -817,5 +832,5 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
     // compiles its code.
     private sealed record ProjectLanguage(string Name, string ArgumentsItem, bool IsCompiled = true);
 
-    private sealed record EmbeddedResources(IReadOnlyDictionary<string, string> Names, IReadOnlyDictionary<string, string> SatelliteCultures, IReadOnlySet<string> CopiedFiles);
+    private sealed record EmbeddedResources(IReadOnlyDictionary<string, string> Names, IReadOnlyDictionary<string, string> SatelliteCultures, IReadOnlySet<string> CopiedFiles, IReadOnlySet<string> CompiledFiles);
 }

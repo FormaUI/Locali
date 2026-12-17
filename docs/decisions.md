@@ -411,10 +411,11 @@ name.*
     with none is no locale file to the project, as to its runtime. No format takes precedence over another. An
     application's runtime reads every library and locale pack it references through the application's formats, and
     D14's application readings compare them with each library's own. A library's build hands an application the files
-    of its own formats and each file it embeds by name, so in an application's reading a library's locale files are
-    those of these the application's formats read. A file of another format it copies beside the application lands
-    where the host's folder may read it as the host's own, and is listed unread, as is each file where the run can't
-    tell what the library's build hands over.
+    of its own formats and each file it embeds by name, but for one it compiles, as
+    [D24](#d24-a-file-the-build-compiles-into-a-resource-is-no-locale-file) sets out, so in an application's reading a
+    library's locale files are those of these the application's formats read. A file of another format it copies
+    beside the application lands where the host's folder may read it as the host's own, and is listed unread, as is
+    each file where the run can't tell what the library's build hands over.
   - **An earlier runtime.** A project on Forma's runtime `1.0.0-preview.31` or earlier reads its `.json` files through
     the tool's built-in format, since its runtime reads JSON alone. A project on a later runtime whose build gives no
     format has no locale file, since its runtime reads none. A file no project owns is read through the built-in
@@ -555,6 +556,23 @@ format.*
 - **Turned down:** a rule at a project declaring `IsLocalePack` whose build lacks Forma's build files, which covers a
   pack alone and not a library whose reference drops a format's build files; keeping LOC0128 alone, which names the
   application rather than the reference to fix.
+
+### D24. A file the build compiles into a resource is no locale file
+
+*Implemented. December 17, 2026. Decided by Locali's session, on what D19's RESX example found: the run read the
+designer's `Properties/Resources.he.resx` as a RESX locale file of the application, and reported LOC0101 at it, though
+the build compiles it into a binary resource no format reads.*
+
+- **Decided:** a file a project's build compiles into a binary resource, rather than embedding it as written, is none
+  of the project's locale files and reaches no application's reading, whatever its extension. The build compiles each
+  embedded resource of the type `Resx`, and the SDK gives that type to each `.resx` and `.restext` resource that names
+  none. Forma's build names the type `Non-Resx` for each locale file it embeds, from `1.0.0-preview.32`, so a RESX
+  locale file stays as written.
+- **Why:** a runtime reads the resource the build embeds, and for a compiled file that is the binary stream the build
+  writes in its place. Reading the file as written reports what no runtime sees.
+- **Turned down:** telling a designer's files apart by their folder or by `StronglyTypedFileName`, which misses a
+  compiled resource with neither; excluding the designer's files in the RESX example, which hides the gap from every
+  host keeping RESX.
 
 ## Open
 

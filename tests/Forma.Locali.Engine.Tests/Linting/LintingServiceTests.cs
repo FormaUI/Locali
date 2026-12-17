@@ -1167,6 +1167,58 @@ public sealed class LintingServiceTests
     }
 
     [Fact]
+    public async Task Should_leave_a_library_file_its_build_compiles_into_a_resource_out_of_the_applications_reading()
+    {
+        // Arrange — the library's build names the '.loc' file as a resource and compiles it first, as the SDK compiles a RESX file, so no
+        // format reads it as written.
+        using var directory = new TempDirectory();
+        var (library, libraryProject, _) = LibraryProject(directory);
+        var file = directory.Write(Path.Combine("Widgets", "Resources", "Widget.he.loc"), "not a line");
+        var compiling = libraryProject with
+        {
+            EmbeddedResourceNames = new Dictionary<string, string> { [file] = "Contoso.Widgets.Resources.Widget.he.resources" },
+            CompiledResources = new HashSet<string> { file },
+            CopiedFiles = new HashSet<string>(),
+            LocaleFileFormats = [LibraryFormats[0]],
+        };
+        var loader = new StubProjectLoader(compiling, LineApplication(directory, "Contoso.App", library));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.DoesNotContain(result.Diagnostics, diagnostic => diagnostic.Path == file),
+            () => Assert.DoesNotContain(file, result.Formats.SelectMany(report => report.ReadFiles.Concat(report.UnreadFiles.Select(unread => unread.Path)))));
+    }
+
+    [Fact]
+    public async Task Should_leave_a_file_of_the_applications_own_format_its_build_compiles_into_a_resource_unread()
+    {
+        // Arrange — the application reads '.loc' files, and its build compiles this one into a resource, as the SDK compiles a designer's
+        // RESX file beside RESX locale files.
+        using var directory = new TempDirectory();
+        var (library, _, _) = LibraryProject(directory);
+        var file = directory.Write(Path.Combine("Contoso.App", "Properties", "Resources.he.loc"), "not a line");
+        var application = LineApplication(directory, "Contoso.App", library) with
+        {
+            EmbeddedResourceNames = new Dictionary<string, string> { [file] = "Contoso.App.Properties.Resources.he.resources" },
+            CompiledResources = new HashSet<string> { file },
+            CopiedFiles = new HashSet<string>(),
+            LocaleFileFormats = [LineFormatItem with { IsOwn = true }],
+        };
+        var loader = new StubProjectLoader(application);
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.DoesNotContain(result.Diagnostics, diagnostic => diagnostic.Path == file),
+            () => Assert.DoesNotContain(file, result.Formats.SelectMany(report => report.ReadFiles.Concat(report.UnreadFiles.Select(unread => unread.Path)))));
+    }
+
+    [Fact]
     public async Task Should_list_a_library_file_its_build_copies_beside_the_application_unread_in_the_applications_reading()
     {
         // Arrange — the library's build gives Forma's JSON alone and copies the '.loc' file beside the application, where the host's folder

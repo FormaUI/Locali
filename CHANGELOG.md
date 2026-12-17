@@ -69,6 +69,10 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   left unread, with the first error its build reported, where it reported one, named as the reason. A file whose name
   ends with no extension of the project's formats, matched as written, as the build matches it, is not one of its
   locale files.
+- A file the project's build compiles into a binary resource, as the SDK compiles a designer's
+  `Properties/Resources.he.resx`, is not one of its locale files and reaches no application's reading, as
+  [D24](docs/decisions.md#d24-a-file-the-build-compiles-into-a-resource-is-no-locale-file) decides, since the build
+  embeds the compiled stream in its place.
 - An F# project's build is asked for its formats too, so its locale files are read through them, and through the
   formats of each application referencing it, while its callsites go unread. An F# project is held to the runtime
   Locali targets, and one loaded without its restore output is

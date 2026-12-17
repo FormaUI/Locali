@@ -5,7 +5,8 @@ using Forma.Locali.Projects;
 
 /// <summary>Which files each project's build hands an application reading the project through the application's formats.</summary>
 /// <remarks>
-/// A project's build embeds the files of its own formats, and each file it names as an embedded resource whatever its extension. A file
+/// A project's build embeds the files of its own formats, and each file it names as an embedded resource whatever its extension, as
+/// written. A file it compiles into a binary resource, as the SDK compiles a RESX file, reaches no format, in the project or elsewhere. A file
 /// it copies beside its output reaches the application's output, where the host's folder may read it as the host's own rather than the
 /// project's, so the run can't tell how it is read; any other file of another format reaches no application. Where the project's build
 /// can't say its formats, or the run didn't read its items, the run can't tell whether a file of another format reaches the application.
@@ -25,6 +26,13 @@ internal sealed class LocaleFileDelivery(IReadOnlyDictionary<string, ProjectForm
     public bool? Delivers(string projectPath, string file)
     {
         var path = Path.GetFullPath(projectPath);
+        var fullPath = Path.GetFullPath(file);
+        _projects.TryGetValue(path, out var project);
+        if (project?.CompiledResources?.Contains(fullPath) == true)
+        {
+            return false;
+        }
+
         if (!_formats.TryGetValue(path, out var own))
         {
             return true;
@@ -40,12 +48,10 @@ internal sealed class LocaleFileDelivery(IReadOnlyDictionary<string, ProjectForm
             return true;
         }
 
-        if (!_projects.TryGetValue(path, out var project) || project.EmbeddedResourceNames is not { } names || project.CopiedFiles is not { } copied)
+        if (project is null || project.EmbeddedResourceNames is not { } names || project.CopiedFiles is not { } copied)
         {
             return null;
         }
-
-        var fullPath = Path.GetFullPath(file);
 
         return names.ContainsKey(fullPath) ? true : copied.Contains(fullPath) ? null : false;
     }

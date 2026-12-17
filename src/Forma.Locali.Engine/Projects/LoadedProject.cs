@@ -53,6 +53,9 @@ public sealed record LoadedProject(
     /// <summary>Each file the project's build copies beside its output or its published output, by its full path, or null when its items were not read.</summary>
     public IReadOnlySet<string>? CopiedFiles { get; init; }
 
+    /// <summary>Each file the project's build compiles into a binary resource rather than embedding as written, as the SDK compiles a RESX file, by its full path, or null when its items were not read.</summary>
+    public IReadOnlySet<string>? CompiledResources { get; init; }
+
     /// <summary>The patterns the SDK leaves out of every default item of the project, from its <c>DefaultItemExcludes</c>, or null where the load didn't read them.</summary>
     public IReadOnlyList<string>? DefaultItemExcludes { get; init; }
 
