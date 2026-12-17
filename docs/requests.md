@@ -24,7 +24,8 @@ names that release. The next is L7.
   example, which ships with Locali's `1.0.0-preview.30`, proves a format whose extension the SDK claims. Forma's
   build is the one place that says how its items are embedded, and a format's package could reach them only through
   the private item `_LocaleFile`, which an example, using public API alone, never names.
-- **Meanwhile:** the RESX example waits for packages built from a Forma commit that answers it.
+- **Meanwhile:** Forma's `dev` embeds each locale file as written from `438da69c`, which the examples gate packs Forma
+  from on the machine, and the RESX example's application answers in each culture there.
 - **Done when:** a Forma release embeds a `.resx` locale file as written, and the RESX example's application answers
   in each culture its README shows.
 

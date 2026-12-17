@@ -574,6 +574,73 @@ the build compiles it into a binary resource no format reads.*
   compiled resource with neither; excluding the designer's files in the RESX example, which hides the gap from every
   host keeping RESX.
 
+### D25. The compilation holds the sources a build gives the compiler
+
+*Accepted. December 17, 2026. Decided by the maintainer, on what D19's RESX example found: a lookup passing a value of
+the class the SDK generates for a designer's `.resx` file didn't compile in the run, since the build Locali runs to load
+a project stopped before the SDK generates the class, and the run never saw the lookup.*
+
+- **Decided:** the build Locali runs to load a project runs the SDK's `PrepareResources` ahead of the compiler, so the
+  compilation holds each strongly typed resource class the SDK generates, as a build's does. The step writes what a
+  build writes under the project's intermediate folder, and a resource the SDK can't compile fails the project's load,
+  as it fails its build.
+- **Why:** Locali analyzes the sources the compiler receives. MSBuild generates the class and adds it to the
+  compilation in that step, and running it keeps a freshly restored repository's run whole.
+- **Turned down:** adding the files a previous build left under the intermediate folder, which ties a run to the
+  build's history and reads stale classes; leaving the gap stated in the RESX example.
+
+### D26. A run never narrows its analysis silently
+
+*Accepted. December 17, 2026. Decided by the maintainer, on what D19's RESX example found: a lookup the compilation
+couldn't bind went uncounted, and a build error loading the application, a package path past the 259 characters
+Windows reads without long paths, left a reference out without a word, so five lookups went unseen while the run
+reported every lookup it found checked.*
+
+- **Decided:** where a run can't analyze something it would ordinarily check, it discloses what it left unchecked and
+  why, as far as it can tell, in every language, format and project type it reads. The disclosure stands in the
+  console's summary and the JSON report whatever `--severity` filters, and a failure a rule already explains, as
+  LOC0216 explains a project loaded without its restore output, isn't reported twice.
+  - **A lookup the compilation can't bind,** written as a lookup is written on a receiver the run reads as a
+    localizer, counts as unchecked, naming why.
+  - **A project whose loading build reports an error** is a warning under a rule of its own, at the project file,
+    naming the first error, and the summary counts such projects.
+  - **A project the run can't analyze at all** is listed as one whose coverage is unavailable, as
+    [D20](#d20-a-project-whose-code-the-run-doesnt-read-is-disclosed) lists a project whose code the run doesn't read.
+- **Why:** Locali reports errors alone by default, so a warning by itself could leave a user trusting coverage the run
+  never had. A run that says nothing of what it skipped reads as one that checked it.
+- **Turned down:** disclosing an unbound lookup alone; keeping a run silent about either.
+
+### D27. A locale file the build compiles is reported
+
+*Accepted. December 17, 2026. Decided by the maintainer, on what D19's RESX example found: a `.resx` locale file
+outside `.locales`, which the SDK's default items take, is compiled into a resource no format reads, and once
+[D24](#d24-a-file-the-build-compiles-into-a-resource-is-no-locale-file) leaves it out of every reading nothing names the
+cause.*
+
+- **Decided:** a warning rule reports a file carrying the marker of a format the run knows that its project's build
+  compiles into a binary resource, since no format reads it. The rule reads what the build does with the file and the
+  marker, whatever the format, and leaves alone a file carrying no marker, such as a designer's resources.
+- **Why:** the file was written as a locale file, and the runtime never reads it, so each lookup it answers renders
+  in the source language with nothing saying why.
+- **Turned down:** leaving the cause to the findings at the file's lookups.
+
+### D28. Forma's adapter registered after Microsoft's localization is reported
+
+*Accepted. December 17, 2026. Decided by the maintainer, on what D19's RESX example found: an application registering
+Forma's adapter for `IStringLocalizer` after Microsoft's localization has Microsoft's localizer answer every lookup, and
+no rule reported it.*
+
+- **Decided:** a warning rule reports a call to `AddFormaStringLocalizerAdapter` that runs after a call registering
+  Microsoft's localization, `AddLocalization` or `AddViewLocalization` among them, on the same service collection:
+  both register through `TryAdd`, so the adapter registers nothing. It reports only where the run establishes the
+  order on the same collection; where the order turns on control flow it can't tell, the rule is silent and the
+  lookups through `IStringLocalizer` count as unchecked, naming why, as
+  [D26](#d26-a-run-never-narrows-its-analysis-silently) sets out. `UseRequestLocalization`, which configures the
+  request's culture, is no registration.
+- **Why:** the adapter is how code written for Microsoft's localization reads Forma's files, and registered late it
+  does nothing at all, so every lookup renders in the source language.
+- **Turned down:** reporting an order the run can't establish, which would be a false positive.
+
 ## Open
 
 No decision is open.

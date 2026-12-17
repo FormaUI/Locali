@@ -22,7 +22,7 @@ each CI run.
 | Loading projects on the installed SDK's MSBuild and compiler | [Roslyn Is The SDK's Compiler](../README.md#roslyn-is-the-sdks-compiler) | Implemented | None |
 | The console's output, the JSON report and its coverage | [Output](../README.md#output) | Implemented | None |
 | The package and its release | [Releasing](../README.md#releasing) | Implemented | None |
-| Examples of each extension point, held to Locali's report | [Examples design](examples-design.md) | YAML built | RESX and F#, as [below](#examples) |
+| Examples of each extension point, held to Locali's report | [Examples design](examples-design.md) | YAML built | RESX, after D25 to D28, and F#, as [below](#examples) |
 
 ## Work that remains
 
@@ -68,9 +68,21 @@ The three examples [D19](decisions.md#d19-examples-that-prove-the-extension-poin
 decided are designed, and YAML is built: its store answers in each culture as its README shows, and the examples gate,
 `./build.ps1 -Part Examples`, part of the full gate, holds Locali's reports over it and its four missteps to the
 expected ones. RESX and F# remain, each in a commit of its own, once its applications answer as its README shows and
-Locali's reports over it and its missteps match the expected ones. RESX waits for
-[L6](requests.md#l6-a-locale-file-is-embedded-as-written-whatever-its-extension): Forma's build embeds a `.resx` locale
-file as a compiled resource, which no format reads.
+Locali's reports over it and its missteps match the expected ones. RESX's application answers in each culture on
+Forma's `dev` from `438da69c`, which embeds a `.resx` locale file as written, as
+[L6](requests.md#l6-a-locale-file-is-embedded-as-written-whatever-its-extension) asked.
+
+RESX found what a run left unseen without a word, and lands once each of these is built, with a misstep for each new
+rule:
+
+- [D25](decisions.md#d25-the-compilation-holds-the-sources-a-build-gives-the-compiler): the build loading a project
+  runs the SDK's `PrepareResources`, so a lookup passing a value of a designer's generated class compiles.
+- [D26](decisions.md#d26-a-run-never-narrows-its-analysis-silently): a lookup the compilation can't bind counts as
+  unchecked, and a project whose loading build reports an error is a warning the summary counts.
+- [D27](decisions.md#d27-a-locale-file-the-build-compiles-is-reported): a file carrying a format's marker that its
+  build compiles is reported.
+- [D28](decisions.md#d28-formas-adapter-registered-after-microsofts-localization-is-reported): Forma's adapter
+  registered after Microsoft's localization is reported, which is RESX's third misstep.
 
 YAML found that an application never reads a locale pack it references as a project, since Forma's packaged build
 records only a pack referenced by its package. A run reads an application without the packs its build doesn't
