@@ -51,6 +51,7 @@ public static class LintingCodes
             UnknownFormatFinding,
             LocaleFileWithoutFormat,
             UnrecordedLocalePack,
+            CompiledLocaleFile,
             UnsuppliedPluralArgument,
             ValueCountMismatch,
             SoleArgumentExpected,
@@ -324,6 +325,12 @@ public static class LintingCodes
         "LOC0128",
         LintingSeverity.Error,
         "An application references a locale pack its build doesn't record, so its runtime never reads the pack.");
+
+    /// <summary>A file carrying a format's marker is compiled by its project's build into a binary resource.</summary>
+    public static LintingCode CompiledLocaleFile { get; } = new(
+        "LOC0129",
+        LintingSeverity.Warning,
+        "A file carrying the marker of a format the run knows is compiled by its project's build into a binary resource, which no format reads, so no runtime reads the file.");
 
     /// <summary>A plural expression names an argument the lookup never supplies.</summary>
     public static LintingCode UnsuppliedPluralArgument { get; } = new(

@@ -73,6 +73,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IProjectRuleChecker, RuntimeVersionChecker>();
         services.AddSingleton<IProjectRuleChecker, LocaleFileWithoutFormatChecker>();
         services.AddSingleton<IProjectRuleChecker, UnrecordedLocalePackChecker>();
+        services.AddSingleton<IProjectRuleChecker, CompiledLocaleFileChecker>();
         services.AddSingleton<IProjectRuleChecker, LoadingBuildErrorChecker>();
 
         services.AddSingleton<ISchemaLinter, SchemaLinter>();

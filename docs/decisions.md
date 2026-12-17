@@ -614,7 +614,7 @@ reported every lookup it found checked.*
 
 ### D27. A locale file the build compiles is reported
 
-*Accepted. December 17, 2026. Decided by the maintainer, on what D19's RESX example found: a `.resx` locale file
+*Implemented. December 17, 2026. Decided by the maintainer, on what D19's RESX example found: a `.resx` locale file
 outside `.locales`, which the SDK's default items take, is compiled into a resource no format reads, and once
 [D24](#d24-a-file-the-build-compiles-into-a-resource-is-no-locale-file) leaves it out of every reading nothing names the
 cause.*

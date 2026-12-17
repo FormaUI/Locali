@@ -1,7 +1,5 @@
 namespace Forma.Locali.Rules.Projects;
 
-using System.Text.RegularExpressions;
-
 using Forma.Framework.Localization.Files;
 using Forma.Locali.Configuration;
 using Forma.Locali.Diagnostics;
@@ -10,11 +8,6 @@ using Forma.Locali.Projects;
 /// <summary>Checks that a file of a format the run knows, carrying <c>$localization</c>, which the project's build would embed were the format one of its own, is read through one.</summary>
 public sealed class LocaleFileWithoutFormatChecker : IProjectRuleChecker
 {
-    // Forma's JSON format, which the run knows whether or not a build of the run gives it, with the marker it declares.
-    private static readonly KnownFormat Json = new(".json", new Regex("\"\\$localization\"\\s*:", RegexOptions.CultureInvariant), "Forma's JSON format", "Forma.Framework.Localization.Json");
-
-    private static readonly string[] ProjectExtensions = [".csproj", ".vbproj", ".fsproj"];
-
     /// <inheritdoc />
     public LintingCode Code
         => LintingCodes.LocaleFileWithoutFormat;
@@ -46,7 +39,7 @@ public sealed class LocaleFileWithoutFormatChecker : IProjectRuleChecker
             return;
         }
 
-        var missing = KnownFormats(context)
+        var missing = KnownLocaleFormat.Of(context)
             .Where(known => !formats.Formats.Any(format => format.Extension.Equals(known.Extension, StringComparison.OrdinalIgnoreCase)))
             .ToList();
         if (missing.Count == 0)
@@ -64,7 +57,7 @@ public sealed class LocaleFileWithoutFormatChecker : IProjectRuleChecker
                 || embedded.ContainsKey(fullPath)
                 || copied.Contains(fullPath)
                 || !IsGlobbed(fullPath, projectFolder, localesDir, itemExcludes, folderExcludes)
-                || MayBeTakenElsewhere(context, projectFolder, fullPath))
+                || LocaleFileHandover.MayBeTakenElsewhere(context, fullPath, HandsOver))
             {
                 continue;
             }
@@ -80,24 +73,6 @@ public sealed class LocaleFileWithoutFormatChecker : IProjectRuleChecker
                 fullPath,
                 $"This file carries $localization, and '{Path.GetFileName(project.Path)}' gives no format for '{format.Extension}' files, so its build embeds the file nowhere and no runtime reads it; {format.Name}, from {format.AssemblyName}, reads it.");
         }
-    }
-
-    // Forma's JSON format, then each format a build of the run gives with the marker and the assembly its item writes, the project's
-    // own first and then in the ordinal order of the paths of the projects giving them, so a run names the same format however its loads
-    // finished, each declaration once.
-    private static List<KnownFormat> KnownFormats(ProjectContext context)
-    {
-        List<KnownFormat> known = [Json];
-        foreach (var item in context.Projects.OrderBy(project => project.Path, StringComparer.Ordinal).Prepend(context.Project).SelectMany(project => project.LocaleFileFormats ?? []))
-        {
-            if (item is { Marker: { } marker, AssemblyFileName: { } assemblyFileName }
-                && !known.Any(format => format.Extension.Equals(item.Extension, StringComparison.Ordinal) && format.Marker.ToString().Equals(marker, StringComparison.Ordinal)))
-            {
-                known.Add(new(item.Extension, new Regex(marker, RegexOptions.CultureInvariant), $"the format '{item.ImplementationType}'", Path.GetFileNameWithoutExtension(assemblyFileName)));
-            }
-        }
-
-        return known;
     }
 
     // A pack's build reads no config, and takes its files from .locales; a config that won't read leaves the folder the build reads unknown.
@@ -136,41 +111,7 @@ public sealed class LocaleFileWithoutFormatChecker : IProjectRuleChecker
             && Enumerable.Range(0, Math.Max(0, folders.Length - localesDir.Length + 1))
                 .Any(start => folders.AsSpan(start, localesDir.Length).SequenceEqual(localesDir));
 
-    // Another project of the run hands the file to an application where it embeds or copies it, and one whose items the run didn't read
-    // may where its folder holds the file, as may a project the run didn't load in the project's folder or one above it.
-    private static bool MayBeTakenElsewhere(ProjectContext context, string projectFolder, string fullPath)
-    {
-        var projectPath = Path.GetFullPath(context.Project.Path);
-        HashSet<string> loaded = [with(StringComparer.OrdinalIgnoreCase), projectPath, .. context.Projects.Select(other => Path.GetFullPath(other.Path))];
-
-        foreach (var other in context.Projects.Where(other => !Path.GetFullPath(other.Path).Equals(projectPath, StringComparison.OrdinalIgnoreCase)))
-        {
-            if (other.EmbeddedResourceNames?.ContainsKey(fullPath) == true || other.CopiedFiles?.Contains(fullPath) == true)
-            {
-                return true;
-            }
-
-            var otherFolder = Path.GetDirectoryName(Path.GetFullPath(other.Path))! + Path.DirectorySeparatorChar;
-            if ((other.EmbeddedResourceNames is null || other.CopiedFiles is null) && fullPath.StartsWith(otherFolder, StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-        }
-
-        var options = new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = FileAttributes.None };
-        for (var folder = projectFolder; folder is not null; folder = Path.GetDirectoryName(folder))
-        {
-            if (Directory.EnumerateFiles(folder, "*proj", options)
-                .Any(file => ProjectExtensions.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase) && !loaded.Contains(Path.GetFullPath(file))))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    // A format the run knows: the extension its files end with, the marker its build finds their metadata entry by, how a message names
-    // it, and the assembly implementing it.
-    private sealed record KnownFormat(string Extension, Regex Marker, string Name, string AssemblyName);
+    // Another project of the run hands the file to an application where it embeds or copies it.
+    private static bool HandsOver(LoadedProject other, string fullPath)
+        => other.EmbeddedResourceNames?.ContainsKey(fullPath) == true || other.CopiedFiles?.Contains(fullPath) == true;
 }

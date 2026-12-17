@@ -476,6 +476,7 @@ under 100, a file rule in the 100s, and a callsite rule in the 200s.
 | LOC0126 | Error | The file's format finds something wrong with it that no rule of this release names |
 | LOC0127 | Warning | A file of a format the run knows carries `$localization` in a project whose build gives no format for its extension, so the build embeds it nowhere |
 | LOC0128 | Error | An application references a locale pack its build doesn't record, so its runtime never reads the pack |
+| LOC0129 | Warning | A file carrying the marker of a format the run knows is compiled by its project's build into a binary resource, so no runtime reads it |
 | LOC0200 | Error | A plural expression reads a name nothing supplies |
 | LOC0201 | Error | The value count does not match the key's distinct holes and expression arguments |
 | LOC0202 | Error | An expression naming no argument is given no value |

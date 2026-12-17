@@ -35,6 +35,7 @@ public static class ProjectLinterTestFactory
             new RuntimeVersionChecker(LocaliReleases.ReadShipped(), Options.Create(new LinterOptions())),
             new LocaleFileWithoutFormatChecker(),
             new UnrecordedLocalePackChecker(),
+            new CompiledLocaleFileChecker(),
             new LoadingBuildErrorChecker(),
         ];
 

@@ -1100,6 +1100,35 @@ the pack in the application. Forma's build records a pack referenced as a projec
   unread, and an assembly the run holds as a reference assembly, which keeps no code. So does an
   assembly missing from the application's compilation.
 
+### LOC0129 — A locale file the build compiles
+
+**Reports.** A file carrying the marker of a format the run knows that its project's build
+compiles into a binary resource, once, at the file, naming the project. The run knows a format as
+[LOC0127](#loc0127--a-locale-file-no-format-reads) knows it, and the file is the format's where its
+name ends with the format's extension and the format's marker finds the metadata entry in it. The
+SDK compiles an embedded resource typed `Resx`, and types one with no type `Resx` where its name
+ends in `.resx` or `.restext`, as its default items do for each `.resx` file of the project's
+folder outside a dot folder.
+
+**Why it matters.** The build embeds the compiled stream in the file's place, which no format
+reads, so the file was written as a locale file and no runtime reads it. Each lookup it answers
+renders the source text, with nothing pointing at why.
+
+**What fixes it.** Remove the file from the project's `EmbeddedResource` items, as
+`<EmbeddedResource Remove="Strings\InvoicePage.he.resx" />`, so Forma's build embeds it as
+written through the project's format, or move it beneath `.locales`, which the SDK's default
+items leave out.
+
+**Silent where.**
+
+- The project is a test project, whose files its tests may read themselves, or compiles against
+  no runtime and is no locale pack.
+- No marker of a format the run knows for its extension finds the metadata entry in the file, as
+  in a designer's resources, which carry none.
+- A build hands the file over as written all the same, as
+  [LOC0127](#loc0127--a-locale-file-no-format-reads) sets out, or the project copies it beside its
+  output or its published output.
+
 ## Callsites (LOC0200–LOC0299)
 
 Callsites are found semantically where the compilation binds `IStringLocale`, and syntactically

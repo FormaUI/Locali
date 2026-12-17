@@ -86,6 +86,11 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   build reports an error is
   [LOC0035](docs/linting-rules.md#loc0035--a-project-whose-loading-build-reported-an-error), a warning, which the
   summary counts and the JSON report lists under `loadingBuildErrors` whatever `--severity` filters.
+- [LOC0129](docs/linting-rules.md#loc0129--a-locale-file-the-build-compiles), a warning, reports a file carrying the
+  marker of a format the run knows that its project's build compiles into a binary resource, as the SDK compiles a
+  `.resx` file outside `.locales`, so no runtime reads it, as
+  [D27](docs/decisions.md#d27-a-locale-file-the-build-compiles-is-reported) decides. Remove the file from the
+  project's `EmbeddedResource` items, and Forma's build embeds it as written.
 - An F# project's build is asked for its formats too, so its locale files are read through them, and through the
   formats of each application referencing it, while its callsites go unread. An F# project is held to the runtime
   Locali targets, and one loaded without its restore output is
