@@ -81,10 +81,11 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
 - A run never narrows what it checks without saying so, as
   [D26](docs/decisions.md#d26-a-run-never-narrows-its-analysis-silently) decides. A lookup the compilation can't bind,
   which went uncounted, counts as unchecked under the reason `notCompiled`, naming the compiler's error. A lookup
-  through `IStringLocalizer` whose key is anything but text, which went uncounted, counts as unchecked under
-  `keyNotWritten` where Forma's adapter answers it. The build loading a project reports a reference it can't resolve
-  as a build does, where it left the reference out without a word. A project whose loading build reports an error,
-  or leaves out a reference it can't resolve, as
+  reading a type the compilation can't bind counts under `notCompiled` too, naming the type, where it counted as one
+  whose path ended in code the flow doesn't read. A lookup through `IStringLocalizer` whose key is anything but text,
+  which went uncounted, counts as unchecked under `keyNotWritten` where Forma's adapter answers it. The build loading a
+  project reports a reference it can't resolve as a build does, where it left the reference out without a word. A
+  project whose loading build reports an error, or leaves out a reference it can't resolve, as
   [D30](docs/decisions.md#d30-a-reference-the-loading-build-leaves-out-is-reported) decides, is
   [LOC0035](docs/linting-rules.md#loc0035--a-project-whose-loading-build-reported-an-error), a warning, which the
   summary counts and the JSON report lists under `loadingBuildErrors` whatever `--severity` filters.

@@ -616,6 +616,42 @@ public sealed class LocaleFlowTests
     }
 
     [Fact]
+    public void Should_name_no_type_for_a_locale_whose_type_the_compilation_cannot_bind()
+    {
+        // Act — the type sits in an assembly the compilation doesn't reference, as one no build has written yet.
+        var site = Single(Resolve("""
+            public sealed class Page(IStringLocale<ShippingPolicy> shipping)
+            {
+                public string Show() => shipping["Free shipping"].Value;
+            }
+            """), "Free shipping");
+
+        // Assert
+        var gap = Assert.Single(site.Gaps);
+        Assert.Multiple(
+            () => Assert.Empty(site.Origins),
+            () => Assert.Equal((LocaleGapKind.NotCompiled, "the type ShippingPolicy"), (gap.Kind, gap.Detail)));
+    }
+
+    [Fact]
+    public void Should_name_no_type_for_a_locale_the_container_gives_for_a_type_the_compilation_cannot_bind()
+    {
+        // Act — the type sits in an assembly the compilation doesn't reference, as one no build has written yet.
+        var site = Single(Resolve("""
+            public sealed class Page(IServiceProvider services)
+            {
+                public string Show() => ((IStringLocale)services.GetService(typeof(IStringLocale<ShippingPolicy>))!)["Free shipping"].Value;
+            }
+            """), "Free shipping");
+
+        // Assert
+        var gap = Assert.Single(site.Gaps);
+        Assert.Multiple(
+            () => Assert.Empty(site.Origins),
+            () => Assert.Equal((LocaleGapKind.NotCompiled, "IStringLocale<ShippingPolicy>"), (gap.Kind, gap.Detail)));
+    }
+
+    [Fact]
     public void Should_name_no_type_through_a_factory_the_code_builds_itself()
     {
         // Act — a factory other than the registered one may read other files.

@@ -420,6 +420,7 @@ internal sealed class FlowEvaluator(
         {
             ITypeParameterSymbol parameter when frame.TypeArguments.TryGetValue(SymbolKey.Of(parameter), out var bound) => Named(bound, frame, root),
             INamedTypeSymbol { TypeKind: not TypeKind.Error } named => [new FlowValue.Named(named.OriginalDefinition, root)],
+            { TypeKind: TypeKind.Error } => [new FlowValue.Gap(LocaleGapKind.NotCompiled, $"the type {type.Name}")],
             _ => [new FlowValue.Gap(LocaleGapKind.Unsupported, $"the type {type.Name}")],
         };
     }
@@ -1345,9 +1346,12 @@ internal sealed class FlowEvaluator(
 
         if (Generic(type) is { } generic)
         {
-            return generic is INamedTypeSymbol { TypeKind: not TypeKind.Error } named
-                ? [new FlowValue.Locale(named.OriginalDefinition, $"IStringLocale<{named.Name}>")]
-                : [new FlowValue.Gap(LocaleGapKind.Unsupported, $"IStringLocale<{generic.Name}>")];
+            return generic switch
+            {
+                INamedTypeSymbol { TypeKind: not TypeKind.Error } named => [new FlowValue.Locale(named.OriginalDefinition, $"IStringLocale<{named.Name}>")],
+                { TypeKind: TypeKind.Error } => [new FlowValue.Gap(LocaleGapKind.NotCompiled, $"IStringLocale<{generic.Name}>")],
+                _ => [new FlowValue.Gap(LocaleGapKind.Unsupported, $"IStringLocale<{generic.Name}>")],
+            };
         }
 
         if (type.ToDisplayString() == LocaleFactoryMetadataName)

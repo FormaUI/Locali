@@ -191,6 +191,7 @@ internal static class LookupCoverages
             LocaleGapKind.Write => "a member written where the flow cannot pair the write with the object read",
             LocaleGapKind.Cycle => "a path returning to itself",
             LocaleGapKind.Depth => "the depth the flow follows a path to",
+            LocaleGapKind.NotCompiled => "a type the compilation can't bind",
             _ => "code the flow does not read",
         };
 

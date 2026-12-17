@@ -283,8 +283,9 @@ left short of fully checked: the kind of place a path ended, as `customFactory` 
 project of the run builds, `unavailableFormat` for a type whose locale files the run left some or
 all of unread, as through a format it can't use, `notFollowed` for a lookup found without a bound compilation, or in
 code no instance runs, `notCompiled` for a lookup the compilation can't bind, naming the
-compiler's error, `adapterUnknown` for a lookup through Microsoft's `IStringLocalizer` where the
-run can't tell whether Forma's adapter answers it, `keyNotWritten` for a key written as an
+compiler's error, or for one reading a type it can't bind, naming the type, `adapterUnknown`
+for a lookup through Microsoft's `IStringLocalizer` where the run can't tell whether Forma's
+adapter answers it, `keyNotWritten` for a key written as an
 expression, or `keyFromParameter` for a key a parameter takes that some call writes otherwise;
 and `uncheckedLookups`, each lookup counted unchecked with its `path`, `line`, `column`,
 `reasons` and an `explanation` of what kept it unchecked, which for a library's public method

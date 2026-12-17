@@ -38,4 +38,7 @@ public enum LocaleGapKind
 
     /// <summary>The path runs deeper than the analysis follows.</summary>
     Depth,
+
+    /// <summary>The value names a type the compilation can't bind.</summary>
+    NotCompiled,
 }
