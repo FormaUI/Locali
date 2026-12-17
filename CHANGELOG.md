@@ -66,8 +66,9 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   `1.0.0-preview.31` or earlier, or compiling against none, reads its `.json` files as before. A project on a later
   runtime whose build gives no format has no locale file, and one whose build can't say its formats, as one loaded
   without its restore output, one whose `GetLocaleFileFormats` didn't succeed or one that would not load, has its files
-  left unread. A file whose name ends with no extension of the project's formats, matched as written, as the build
-  matches it, is not one of its locale files.
+  left unread, with the first error its build reported, where it reported one, named as the reason. A file whose name
+  ends with no extension of the project's formats, matched as written, as the build matches it, is not one of its
+  locale files.
 - An F# project's build is asked for its formats too, so its locale files are read through them, and through the
   formats of each application referencing it, while its callsites go unread. An F# project is held to the runtime
   Locali targets, and one loaded without its restore output is

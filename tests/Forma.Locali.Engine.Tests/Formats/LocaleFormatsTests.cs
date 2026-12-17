@@ -134,6 +134,24 @@ public sealed class LocaleFormatsTests
     }
 
     [Fact]
+    public void Should_name_the_error_of_a_build_whose_formats_target_gave_no_answer()
+    {
+        // Arrange — the build failed, so the target never said the formats.
+        var project = Project(CompilationTestFactory.Building("Contoso.App")) with
+        {
+            LocalizationRuntime = Runtime("1.0.0-preview.32"),
+            HasLocaleFileFormatsTarget = true,
+            BuildError = "The format's assembly is missing.",
+        };
+
+        // Act
+        var formats = Resolve(project);
+
+        // Assert
+        Assert.Contains("couldn't say its formats: The format's assembly is missing", formats.Problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Should_leave_a_project_that_would_not_load_unseen()
     {
         // Arrange

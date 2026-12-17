@@ -536,7 +536,7 @@ public sealed class MSBuildProjectLoaderTests
     }
 
     [Fact]
-    public async Task Should_leave_the_files_of_a_project_whose_formats_target_fails_unread()
+    public async Task Should_leave_the_files_of_a_project_whose_formats_target_fails_unread_naming_its_error()
     {
         // Arrange — the project's build has Forma's GetLocaleFileFormats target, which fails, so it says none of its formats.
         using var directory = new TempDirectory();
@@ -568,7 +568,7 @@ public sealed class MSBuildProjectLoaderTests
         Assert.Multiple(
             () => Assert.Equal(0, exitCode),
             () => Assert.DoesNotContain(LintingCodes.InvalidJson.Id, output, StringComparison.Ordinal),
-            () => Assert.Contains("GetLocaleFileFormats target, which didn't succeed", output, StringComparison.Ordinal));
+            () => Assert.Contains("GetLocaleFileFormats target couldn't say its formats: The formats can't be resolved", output, StringComparison.Ordinal));
     }
 
     [Fact]

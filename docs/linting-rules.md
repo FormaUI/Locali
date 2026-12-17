@@ -109,7 +109,8 @@ application of the run, since placing an application's own files takes its code.
   assembly the project references holds a format's implementation, its files go unread as well.
 - The run can't ask a project's build for its formats where:
   - the project was loaded without its restore output, which LOC0216 reports alone;
-  - its build has `GetLocaleFileFormats` and the target didn't succeed;
+  - its build has `GetLocaleFileFormats` and the target didn't succeed, where the reason names the
+    first error the build reported;
   - it would not load;
   - its build has no `GetLocaleFileFormats` and the version of the runtime it takes can't be
     read.

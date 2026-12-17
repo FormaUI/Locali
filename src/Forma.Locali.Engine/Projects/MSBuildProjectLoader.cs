@@ -1,5 +1,6 @@
 namespace Forma.Locali.Projects;
 
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -88,12 +89,13 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
     {
         // One collection serves the whole load, so the SDK's targets are parsed once rather than once per project.
         using var collection = new ProjectCollection(GetBaseProperties());
-        var run = new LoadRun(collection, built);
+        var errors = new BuildErrors();
+        var run = new LoadRun(collection, built, errors);
 
         // One build session serves the whole load too, so what MSBuild resolves for one project, its SDKs and
         // assembly references among it, is kept for the next rather than discarded with a session of its own.
         var manager = BuildManager.DefaultBuildManager;
-        manager.BeginBuild(new BuildParameters(collection) { MaxNodeCount = 1, EnableNodeReuse = false });
+        manager.BeginBuild(new BuildParameters(collection) { MaxNodeCount = 1, EnableNodeReuse = false, Loggers = [errors] });
 
         try
         {
@@ -208,6 +210,7 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
             ReferenceCompilation = language.IsCompiled ? null : GetReferenceCompilation(instance, language),
             LocaleFileFormats = GetLocaleFileFormats(result),
             HasLocaleFileFormatsTarget = hasLocaleFileFormatsTarget,
+            BuildError = run.Errors.FirstOf(path),
             DefaultItemExcludes = Patterns(instance, "DefaultItemExcludes"),
             DefaultExcludesInProjectFolder = Patterns(instance, "DefaultExcludesInProjectFolder"),
             RuntimeAssets = GetRuntimeAssets(instance),
@@ -320,6 +323,7 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
                 LocalizationRuntime = project.LocalizationRuntime,
                 LocaleFileFormats = project.LocaleFileFormats,
                 HasLocaleFileFormatsTarget = project.HasLocaleFileFormatsTarget,
+                BuildError = project.BuildError,
                 CopiedFiles = project.Resources?.CopiedFiles,
                 ReferenceCompilation = project.ReferenceCompilation,
                 DefaultItemExcludes = project.DefaultItemExcludes,
@@ -742,6 +746,9 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
         // Whether the project's build has the target giving its formats, whether or not it ran to the end.
         public bool HasLocaleFileFormatsTarget { get; init; }
 
+        // The first error the project's build reported, or null where it reported none.
+        public string? BuildError { get; init; }
+
         // The project's references alone, under the name of the assembly its build writes, where the run compiles none of its code.
         public Compilation? ReferenceCompilation { get; init; }
 
@@ -761,7 +768,7 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
     private sealed record BuiltAssembly(string ProjectPath, string AssemblyPath);
 
     // The collection every project of one load is evaluated in, what the load has evaluated so far, and where a built project goes.
-    private sealed record LoadRun(ProjectCollection Collection, ChannelWriter<BuiltProject> Built)
+    private sealed record LoadRun(ProjectCollection Collection, ChannelWriter<BuiltProject> Built, BuildErrors Errors)
     {
         public Dictionary<string, BuiltProject?> Evaluated { get; } = [with(StringComparer.OrdinalIgnoreCase)];
 
@@ -772,6 +779,33 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
             Built.TryWrite(project);
 
             return project;
+        }
+    }
+
+    // The first error each project's build reports, by the project's full path. A build request completes only once its events are
+    // logged, so a project's errors are held by the time its build returns.
+    private sealed class BuildErrors : Microsoft.Build.Framework.ILogger
+    {
+        private readonly ConcurrentDictionary<string, string> _first = new(StringComparer.OrdinalIgnoreCase);
+
+        public Microsoft.Build.Framework.LoggerVerbosity Verbosity { get; set; } = Microsoft.Build.Framework.LoggerVerbosity.Quiet;
+
+        public string? Parameters { get; set; }
+
+        public void Initialize(Microsoft.Build.Framework.IEventSource eventSource)
+            => eventSource.ErrorRaised += (_, error) =>
+            {
+                if (error.ProjectFile is { Length: > 0 } project && error.Message is { Length: > 0 } message)
+                {
+                    _first.TryAdd(Path.GetFullPath(project), message);
+                }
+            };
+
+        public string? FirstOf(string path)
+            => _first.GetValueOrDefault(Path.GetFullPath(path));
+
+        public void Shutdown()
+        {
         }
     }
 

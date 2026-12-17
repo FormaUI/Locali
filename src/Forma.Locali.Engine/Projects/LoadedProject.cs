@@ -62,6 +62,9 @@ public sealed record LoadedProject(
     /// <summary>The assembly the project's build writes, or null where the load didn't say it.</summary>
     public string? TargetPath { get; init; }
 
+    /// <summary>The first error the project's build reported, or null where it reported none.</summary>
+    public string? BuildError { get; init; }
+
     /// <summary>Each package the project compiles against, with the folder it was restored into and the assemblies it ships.</summary>
     public IReadOnlyList<RestoredPackage> Packages { get; init; } = [];
 

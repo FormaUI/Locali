@@ -33,7 +33,9 @@ public sealed class LocaleFormats(ILocaleFormat builtIn) : ILocaleFormats
 
         if (project.HasLocaleFileFormatsTarget)
         {
-            return Unknown("the project's build has Forma's GetLocaleFileFormats target, which didn't succeed, so it couldn't say its formats");
+            return Unknown(project.BuildError is { } error
+                ? $"the project's build failed, so Forma's GetLocaleFileFormats target couldn't say its formats: {error.TrimEnd('.')}"
+                : "the project's build has Forma's GetLocaleFileFormats target, which didn't succeed, so it couldn't say its formats");
         }
 
         if (project.Compilation is null && project.ReferenceCompilation is null)
