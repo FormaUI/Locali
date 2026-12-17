@@ -503,7 +503,7 @@ for adoption, as a format a host builds and Locali diagnoses, never one Forma sh
 
 ### D21. An application reads the locale packs its build records
 
-*Accepted. December 17, 2026. Decided by the maintainer, on what D19's YAML example found: a pack its store references
+*Implemented. December 17, 2026. Decided by the maintainer, on what D19's YAML example found: a pack its store references
 as a project, which the store's build doesn't record, is never read at run time, while a run read it.*
 
 - **Decided:** an application's reading takes a locale pack only where the application's build records it, with the

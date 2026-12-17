@@ -460,6 +460,7 @@ under 100, a file rule in the 100s, and a callsite rule in the 200s.
 | LOC0125 | Error | An entry is given a value that is neither text nor null |
 | LOC0126 | Error | The file's format finds something wrong with it that no rule of this release names |
 | LOC0127 | Warning | A JSON file carries `$localization` in a project whose build gives no format for `.json` files, so the build embeds it nowhere |
+| LOC0128 | Error | An application references a locale pack its build doesn't record, so its runtime never reads the pack |
 | LOC0200 | Error | A plural expression reads a name nothing supplies |
 | LOC0201 | Error | The value count does not match the key's distinct holes and expression arguments |
 | LOC0202 | Error | An expression naming no argument is given no value |
@@ -496,11 +497,11 @@ either project.
 | Engine | `Documents/` | The locale format, `ILocaleFormat`, and `LocaleFormat`, which inspects a locale file through the runtime's own format into its ordered entries and sections with their places |
 | Engine | `Formats/` | Resolving the formats a project's build gives to the implementations its references declare, and loading a backend the tool doesn't carry |
 | Engine | `Linting/` | The services that drive file and schema linting, and the rule each of a format's findings is reported under |
-| Engine | `Projects/` | MSBuild loading, the formats each project's build gives, the runtime's localization core each project compiles against, and the record of which release of Locali targets which version of it |
+| Engine | `Projects/` | MSBuild loading, the formats each project's build gives, the runtime's localization core each project compiles against, the locale packs each application's build leaves unrecorded, and the record of which release of Locali targets which version of it |
 | Engine | `Rules/` | Rule contracts, rule contexts, shared hole-name reading |
 | Engine | `Rules/Files/` | Rules over a locale file |
 | Engine | `Rules/Sources/` | Rules over a callsite |
-| Engine | `Rules/Projects/` | Rules over a project: its locale files read whole, its files no format reads, and the runtime it compiles against |
+| Engine | `Rules/Projects/` | Rules over a project: its locale files read whole, its files no format reads, the runtime it compiles against, and the packs it references |
 | Engine | `Flow/` | Following a lookup's locale back to where the runtime decided its type, and a key passed through parameters to the calls writing it, through each method's paths, across the projects of a run, and holding hints to it |
 | Engine | `Sources/` | Finding callsites, and resolving a project's locale files, the locale packs carrying files for it, and the assemblies of the run an application's files are read for, for the project rules |
 | Tool | `Cli/` | Argument parsing and exit codes |

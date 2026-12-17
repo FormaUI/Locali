@@ -204,6 +204,83 @@ public sealed class MSBuildProjectLoaderTests
             () => Assert.DoesNotContain(LintingCodes.UnknownLocalePackAssembly.Id, output, StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task Should_report_a_pack_an_application_references_as_a_project_and_its_build_does_not_record()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var (solution, application) = WriteApplicationReferencingPack(directory, record: string.Empty);
+
+        // Act
+        var (exitCode, output) = await LocaliToolRunner.RunAsync(TestContext.Current.CancellationToken, "--path", solution);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal(1, exitCode),
+            () => Assert.Contains($"{application}(1,1): error {LintingCodes.UnrecordedLocalePack.Id}: 'Contoso.App.csproj' references the locale pack 'Contoso.App.Locales.Hebrew'", output, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Should_leave_a_pack_the_applications_build_records_alone()
+    {
+        // Arrange — the application's build writes the attribute a pack's package writes into it.
+        using var directory = new TempDirectory();
+        var (solution, _) = WriteApplicationReferencingPack(directory, """
+            <ItemGroup>
+              <AssemblyAttribute Include="Forma.Framework.Localization.LocalePackAttribute">
+                <_Parameter1>Contoso.App.Locales.Hebrew</_Parameter1>
+              </AssemblyAttribute>
+            </ItemGroup>
+            """);
+
+        // Act
+        var (_, output) = await LocaliToolRunner.RunAsync(TestContext.Current.CancellationToken, "--path", solution);
+
+        // Assert
+        Assert.DoesNotContain(LintingCodes.UnrecordedLocalePack.Id, output, StringComparison.Ordinal);
+    }
+
+    // An application referencing a Hebrew pack's project, with the build items given, and a solution listing both.
+    private static (string Solution, string Application) WriteApplicationReferencingPack(TempDirectory directory, string record)
+    {
+        directory.Write(Path.Combine("App", "Program.cs"), "public static class Program { public static void Main() { } }");
+        var application = directory.Write(Path.Combine("App", "Contoso.App.csproj"), $"""
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net11.0</TargetFramework>
+                <OutputType>Exe</OutputType>
+              </PropertyGroup>
+              <ItemGroup>
+                <Reference Include="Forma.Framework.Localization" HintPath="{typeof(IStringLocale).Assembly.Location}" />
+                <ProjectReference Include="..\Packs\Contoso.App.Locales.Hebrew.csproj" />
+              </ItemGroup>
+              {record}
+            </Project>
+            """);
+        directory.Write(Path.Combine("Packs", "Contoso.App", "he.json"), LocalizationFileFakeData.Valid);
+        directory.Write(Path.Combine("Packs", "Contoso.App.Locales.Hebrew.csproj"), """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net11.0</TargetFramework>
+                <IsLocalePack>true</IsLocalePack>
+                <LocalePackCulture>he</LocalePackCulture>
+                <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+              </PropertyGroup>
+              <ItemGroup>
+                <EmbeddedResource Include="Contoso.App\he.json" WithCulture="false" LogicalName="Contoso.App/he.json" />
+              </ItemGroup>
+            </Project>
+            """);
+        var solution = directory.Write("Scratch.slnx", """
+            <Solution>
+              <Project Path="App/Contoso.App.csproj" />
+              <Project Path="Packs/Contoso.App.Locales.Hebrew.csproj" />
+            </Solution>
+            """);
+
+        return (solution, application);
+    }
+
     private static string WritePack(TempDirectory directory)
     {
         directory.Write(Path.Combine("Contoso.Widgetz", "Bars", "he.json"), LocalizationFileFakeData.Valid);

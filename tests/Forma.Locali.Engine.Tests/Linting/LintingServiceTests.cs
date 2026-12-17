@@ -1030,7 +1030,7 @@ public sealed class LintingServiceTests
         var (pack, packProject) = LinePack(directory);
         directory.Write(Path.Combine(".locales", "Page.he.loc"), LineFile("he", "Today=Hayom"));
         var backend = LocaleBackendTestFactory.Shared("Contoso.Backend.Packs", LocaleBackendTestFactory.LineBackend(reading: ThrowsIn("Contoso.App/Page.he.loc")));
-        var loader = new StubProjectLoader(packProject, LineProject(directory.Write("Contoso.App.csproj", """<Project Sdk="Microsoft.NET.Sdk" />"""), Application("Contoso.App", pack, WritePage(directory)), backend));
+        var loader = new StubProjectLoader(packProject, LineProject(directory.Write("Contoso.App.csproj", """<Project Sdk="Microsoft.NET.Sdk" />"""), Application("Contoso.App", pack, WritePage(directory), WritePackRecord(directory)), backend));
 
         // Act
         var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
@@ -1347,7 +1347,7 @@ public sealed class LintingServiceTests
         // Arrange — the pack resolves no format of its own, and its file answers the key the application's own file leaves out.
         using var directory = new TempDirectory();
         var (pack, packProject) = LinePack(directory);
-        var app = Application("Contoso.App", pack, WritePage(directory));
+        var app = Application("Contoso.App", pack, WritePage(directory), WritePackRecord(directory));
         directory.Write(Path.Combine(".locales", "Page.he.loc"), LineFile("he", "Today=Hayom"));
         var loader = new StubProjectLoader(packProject, LineProject(directory.Write("Contoso.App.csproj", """<Project Sdk="Microsoft.NET.Sdk" />"""), app));
 
@@ -1396,6 +1396,47 @@ public sealed class LintingServiceTests
             () => Assert.Equal(Path.Combine(directory.Root, "Packs", "Contoso.App", "Page.he.loc"), unread.Path),
             () => Assert.Contains("doesn't reference its pack, 'Contoso.App.Locales.Hebrew.csproj'", unread.Reason, StringComparison.Ordinal));
     }
+
+    [Fact]
+    public async Task Should_report_a_key_only_a_pack_the_applications_build_does_not_record_answers()
+    {
+        // Arrange — the application references the pack, whose file alone answers 'Tomorrow', and its build records no pack, so its runtime
+        // never reads the pack.
+        using var directory = new TempDirectory();
+        var (pack, packProject) = LinePack(directory);
+        directory.Write(Path.Combine(".locales", "Page.he.loc"), LineFile("he", "Today=Hayom"));
+        var app = Application("Contoso.App", pack, WritePage(directory));
+        var loader = new StubProjectLoader(packProject, LineProject(directory.Write("Contoso.App.csproj", """<Project Sdk="Microsoft.NET.Sdk" />"""), app));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal([LintingCodes.UnrecordedLocalePack, LintingCodes.MissingLocalization], result.Diagnostics.Codes().OrderBy(code => code.Id, StringComparer.Ordinal)),
+            () => Assert.Empty(result.Inconclusive));
+    }
+
+    [Fact]
+    public async Task Should_list_a_file_of_a_pack_the_applications_build_does_not_record_unread_naming_the_record()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var (pack, packProject) = LinePack(directory);
+        directory.Write(Path.Combine(".locales", "Page.he.loc"), LineFile("he", "Today=Hayom"));
+        var project = directory.Write("Contoso.App.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var loader = new StubProjectLoader(packProject, LineProject(project, Application("Contoso.App", pack, WritePage(directory))));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        var unread = Assert.Single(Assert.Single(result.Formats, report => report.Project == project).UnreadFiles);
+        Assert.Multiple(
+            () => Assert.Equal(Path.Combine(directory.Root, "Packs", "Contoso.App", "Page.he.loc"), unread.Path),
+            () => Assert.Contains("references its pack, 'Contoso.App.Locales.Hebrew.csproj', which its build doesn't record", unread.Reason, StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task Should_report_a_key_no_file_of_a_pack_the_application_does_not_reference_could_answer()
     {
@@ -2886,6 +2927,10 @@ public sealed class LintingServiceTests
 
         return (compilation, new LoadedProject(path, compilation, false, false, EmbeddedResourceNames: new Dictionary<string, string> { [Path.GetFullPath(file)] = "Contoso.App/Page.he.loc" }, IsLocalePack: true) { LocaleFileFormats = [LineFormatItem] });
     }
+
+    // A source recording the line pack in the application building it, as the build file of a pack's package writes it.
+    private static string WritePackRecord(TempDirectory directory)
+        => directory.Write("Packs.cs", """[assembly: Forma.Framework.Localization.LocalePack("Contoso.App.Locales.Hebrew")]""");
 
     // A file of the line backend for the culture, holding the one name=value line given.
     private static string LineFile(string culture, string entry)

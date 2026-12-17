@@ -49,6 +49,7 @@ public static class LintingCodes
             InvalidEntryValue,
             UnknownFormatFinding,
             JsonFileWithoutFormat,
+            UnrecordedLocalePack,
             UnsuppliedPluralArgument,
             ValueCountMismatch,
             SoleArgumentExpected,
@@ -310,6 +311,12 @@ public static class LintingCodes
         "LOC0127",
         LintingSeverity.Warning,
         "A JSON file carries $localization in a project whose build gives no format for '.json' files, so the build embeds it nowhere and no runtime reads it.");
+
+    /// <summary>An application references a locale pack its build doesn't record.</summary>
+    public static LintingCode UnrecordedLocalePack { get; } = new(
+        "LOC0128",
+        LintingSeverity.Error,
+        "An application references a locale pack its build doesn't record, so its runtime never reads the pack.");
 
     /// <summary>A plural expression names an argument the lookup never supplies.</summary>
     public static LintingCode UnsuppliedPluralArgument { get; } = new(

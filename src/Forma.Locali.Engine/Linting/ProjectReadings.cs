@@ -1,5 +1,7 @@
 namespace Forma.Locali.Linting;
 
+using System.Collections.Frozen;
+
 using Forma.Locali.Diagnostics;
 using Forma.Locali.Formats;
 using Forma.Locali.Projects;
@@ -8,19 +10,25 @@ using Forma.Locali.Sources;
 /// <summary>The formats the run reads a project's files and lookups through, with the applications whose runtime reads them so.</summary>
 /// <param name="Formats">The formats.</param>
 /// <param name="Applications">The paths of the applications whose runtime reads the project through the formats, none for a library's own reading.</param>
-internal sealed record ProjectReading(ProjectFormats Formats, IReadOnlyList<string> Applications);
+internal sealed record ProjectReading(ProjectFormats Formats, IReadOnlyList<string> Applications)
+{
+    /// <summary>The paths of the locale packs of the run the applications reference that their builds don't record, which their runtime never reads.</summary>
+    public IReadOnlySet<string> UnrecordedPacks { get; init; } = FrozenSet<string>.Empty;
+}
 
 /// <summary>The formats the run reads through together, the projects it reads in them, and every project of the run they reach.</summary>
 /// <param name="Formats">The formats.</param>
 /// <param name="Projects">The paths of the projects whose files and lookups the run reads through the formats, each with the applications reading it so.</param>
-/// <param name="Reach">The paths of those projects and of every project of the run they reference, directly or through another.</param>
-internal sealed record FormatReading(ProjectFormats Formats, IReadOnlyDictionary<string, IReadOnlyList<string>> Projects, IReadOnlySet<string> Reach);
+/// <param name="Reach">The paths of those projects and of every project of the run they reference, directly or through another, but the packs in <paramref name="UnrecordedPacks"/>.</param>
+/// <param name="UnrecordedPacks">The paths of the locale packs of the run the reading's applications reference that their builds don't record, which their runtime never reads.</param>
+internal sealed record FormatReading(ProjectFormats Formats, IReadOnlyDictionary<string, IReadOnlyList<string>> Projects, IReadOnlySet<string> Reach, IReadOnlySet<string> UnrecordedPacks);
 
 /// <summary>The readings of each project of a run.</summary>
 /// <remarks>
 /// An application of the run, test projects aside, reads every project it references, directly or through another, through its own
-/// formats, as its runtime does. An application, and a project no application of the run references, is read through its own formats.
-/// Projects share a reading where the run reads through the same loaded formats, and a finding of several readings is reported once,
+/// formats, as its runtime does, but a locale pack its build doesn't record, which its runtime never reads. An application, and a project
+/// no application of the run references, is read through its own formats. Projects share a reading where the run reads through the same
+/// loaded formats and their applications leave the same packs unrecorded, and a finding of several readings is reported once,
 /// naming the applications of the readings it holds in where it holds in only some.
 /// </remarks>
 internal sealed class ProjectReadings
@@ -34,12 +42,13 @@ internal sealed class ProjectReadings
         [
             .. byProject
                 .SelectMany(pair => pair.Value.Select(reading => (Project: pair.Key, Reading: reading)))
-                .GroupBy(entry => KeyOf(entry.Reading.Formats))
+                .GroupBy(entry => KeyOf(entry.Reading.Formats, entry.Reading.UnrecordedPacks))
                 .Select(group =>
                 {
                     var projects = group.ToDictionary(entry => entry.Project, entry => entry.Reading.Applications, StringComparer.OrdinalIgnoreCase);
+                    var unrecorded = group.First().Reading.UnrecordedPacks;
 
-                    return new FormatReading(group.First().Reading.Formats, projects, Reach(references, projects.Keys));
+                    return new FormatReading(group.First().Reading.Formats, projects, Reach(references, projects.Keys, unrecorded), unrecorded);
                 }),
         ];
     }
@@ -59,10 +68,11 @@ internal sealed class ProjectReadings
         var references = ReferencesOf(byPath);
 
         var applications = byPath.Where(pair => pair.Value.Any(IsApplication)).Select(pair => pair.Key).Order(StringComparer.Ordinal).ToArray();
+        var unrecorded = UnrecordedPacksOf(byPath, applications);
         var hosts = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         foreach (var application in applications)
         {
-            foreach (var reached in Reach(references, [application]).Where(path => !path.Equals(application, StringComparison.OrdinalIgnoreCase)))
+            foreach (var reached in Reach(references, [application], unrecorded[application]).Where(path => !path.Equals(application, StringComparison.OrdinalIgnoreCase)))
             {
                 if (!hosts.TryGetValue(reached, out var readers))
                 {
@@ -76,8 +86,8 @@ internal sealed class ProjectReadings
         var byProject = new Dictionary<string, IReadOnlyList<ProjectReading>>(StringComparer.OrdinalIgnoreCase);
         foreach (var (path, own) in formats)
         {
-            byProject[path] = applications.Contains(path, StringComparer.OrdinalIgnoreCase) ? [new ProjectReading(own, [path])]
-                : hosts.TryGetValue(path, out var readers) ? [.. readers.GroupBy(reader => KeyOf(formats[reader])).Select(group => new ProjectReading(formats[group.First()], [.. group]))]
+            byProject[path] = applications.Contains(path, StringComparer.OrdinalIgnoreCase) ? [new ProjectReading(own, [path]) { UnrecordedPacks = unrecorded[path] }]
+                : hosts.TryGetValue(path, out var readers) ? [.. readers.GroupBy(reader => KeyOf(formats[reader], unrecorded[reader])).Select(group => new ProjectReading(formats[group.First()], [.. group]) { UnrecordedPacks = unrecorded[group.First()] })]
                 : [new ProjectReading(own, [])];
         }
 
@@ -115,7 +125,7 @@ internal sealed class ProjectReadings
             .. projectPaths
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .SelectMany(Of)
-                .GroupBy(reading => KeyOf(reading.Formats))
+                .GroupBy(reading => KeyOf(reading.Formats, FrozenSet<string>.Empty))
                 .Select(group => new ProjectReading(group.First().Formats, [.. group.SelectMany(reading => reading.Applications).Distinct(StringComparer.OrdinalIgnoreCase)])),
         ];
     }
@@ -163,18 +173,22 @@ internal sealed class ProjectReadings
     }
 
     // One reading for each set of formats the run loaded alike, a format it reads nothing through counting as itself, and one for each
-    // reason it can't tell a project's formats.
-    private static ReadingKey KeyOf(ProjectFormats formats)
-        => new(formats.IsKnown, formats.Problem, [.. formats.Formats.OrderBy(format => format.Extension, StringComparer.Ordinal).Select(format => (object?)format.Format ?? format)]);
+    // reason it can't tell a project's formats, apart for each set of packs its applications leave unrecorded.
+    private static ReadingKey KeyOf(ProjectFormats formats, IReadOnlySet<string> unrecordedPacks)
+        => new(
+            formats.IsKnown,
+            formats.Problem,
+            [.. formats.Formats.OrderBy(format => format.Extension, StringComparer.Ordinal).Select(format => (object?)format.Format ?? format)],
+            string.Join('\n', unrecordedPacks.Select(path => path.ToUpperInvariant()).Order(StringComparer.Ordinal)));
 
     // Formats loaded alike are the same instances, and those the run reads nothing through are equal records.
-    private sealed record ReadingKey(bool IsKnown, string? Problem, IReadOnlyList<object> Formats)
+    private sealed record ReadingKey(bool IsKnown, string? Problem, IReadOnlyList<object> Formats, string UnrecordedPacks)
     {
         public bool Equals(ReadingKey? other)
-            => other is not null && IsKnown == other.IsKnown && Problem == other.Problem && Formats.SequenceEqual(other.Formats);
+            => other is not null && IsKnown == other.IsKnown && Problem == other.Problem && Formats.SequenceEqual(other.Formats) && UnrecordedPacks == other.UnrecordedPacks;
 
         public override int GetHashCode()
-            => Formats.Aggregate(HashCode.Combine(IsKnown, Problem), HashCode.Combine);
+            => Formats.Aggregate(HashCode.Combine(IsKnown, Problem, UnrecordedPacks), HashCode.Combine);
     }
 
     // The runtime of an application runs it, so a test project, whose runner hosts it, speaks for no application, and nor does a project
@@ -204,7 +218,26 @@ internal sealed class ProjectReadings
             StringComparer.OrdinalIgnoreCase);
     }
 
-    private static HashSet<string> Reach(Dictionary<string, string[]> references, IEnumerable<string> projects)
+    // The locale packs of the run each application references that its build doesn't record, by the application's full path.
+    private static Dictionary<string, IReadOnlySet<string>> UnrecordedPacksOf(Dictionary<string, LoadedProject[]> byPath, string[] applications)
+    {
+        var packs = byPath
+            .SelectMany(pair => pair.Value.Where(project => project.IsLocalePack).Select(project => (Name: project.Compilation?.AssemblyName, Path: pair.Key)))
+            .Where(pack => pack.Name is { Length: > 0 })
+            .ToLookup(pack => pack.Name!, pack => pack.Path, StringComparer.OrdinalIgnoreCase);
+        var names = packs.Select(pack => pack.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        return applications.ToDictionary(
+            application => application,
+            application => (IReadOnlySet<string>)byPath[application]
+                .Where(IsApplication)
+                .SelectMany(project => ApplicationLocalePacks.UnrecordedBy(project.Compilation!, names))
+                .SelectMany(name => packs[name])
+                .ToHashSet(StringComparer.OrdinalIgnoreCase),
+            StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static HashSet<string> Reach(Dictionary<string, string[]> references, IEnumerable<string> projects, IReadOnlySet<string>? excluded = null)
     {
         var reached = projects.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var pending = new Stack<string>(reached);
@@ -212,7 +245,7 @@ internal sealed class ProjectReadings
         {
             foreach (var referenced in references.GetValueOrDefault(project, []))
             {
-                if (reached.Add(referenced))
+                if (excluded?.Contains(referenced) != true && reached.Add(referenced))
                 {
                     pending.Push(referenced);
                 }

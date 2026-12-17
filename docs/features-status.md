@@ -71,10 +71,10 @@ examples gate lands with YAML. The disclosure of a project whose code goes unrea
 [D20](decisions.md#d20-a-project-whose-code-the-run-doesnt-read-is-disclosed) decided, lands before F#.
 
 YAML found that an application never reads a locale pack it references as a project, since Forma's packaged build
-records only a pack referenced by its package, while a run read it. It waits for
-[L4](requests.md#l4-an-application-reads-a-locale-pack-it-references-as-a-project) on Forma's `dev`, and for the
-reading of [D21](decisions.md#d21-an-application-reads-the-locale-packs-its-build-records), which takes only the
-packs an application's build records and reports the rest under LOC0128.
+records only a pack referenced by its package. A run reads an application without the packs its build doesn't
+record, and reports each under LOC0128, as [D21](decisions.md#d21-an-application-reads-the-locale-packs-its-build-records)
+decided. YAML waits for [L4](requests.md#l4-an-application-reads-a-locale-pack-it-references-as-a-project) on
+Forma's `dev`, which records such a pack.
 
 ### Each localization package's version
 

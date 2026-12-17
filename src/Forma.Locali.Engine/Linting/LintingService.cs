@@ -508,7 +508,7 @@ public sealed class LintingService(
                 }
 
                 var restsOnUnrecognized = partial.Contains(projectPath) && holding.Contains(projectPath);
-                readingsFound[index].Add(new ProjectReading(reading.Formats, applications));
+                readingsFound[index].Add(new ProjectReading(reading.Formats, applications) { UnrecordedPacks = reading.UnrecordedPacks });
                 readingReports.AddRange(ReportFormats(reading.Formats, delivery, project, applications, target, projects, packFilesOutOfReach));
                 findings[index].Add(_projects.Lint(project, LocaleFilesOf(target, reading.Formats, delivery, project.Path), callsites, packs, localizations, restsOnUnrecognized, formats.GetValueOrDefault(projectPath), target.LocalizationFilesOf(project.Path), projects.All));
                 checkedAgainst[index].Add(localizations);
@@ -546,7 +546,7 @@ public sealed class LintingService(
         IReadOnlyList<string> applications,
         LintingTarget target,
         LoadedProjects projects,
-        IReadOnlyList<(UnreadLocaleFile File, string Pack)> packFilesOutOfReach)
+        IReadOnlyList<(UnreadLocaleFile File, string Pack, bool IsUnrecorded)> packFilesOutOfReach)
     {
         var projectPath = Path.GetFullPath(project.Path);
         var isOwn = applications.Count == 0 || applications.Contains(projectPath, StringComparer.OrdinalIgnoreCase);
@@ -554,7 +554,11 @@ public sealed class LintingService(
         var assemblyName = project.Compilation?.AssemblyName;
         UnreadFile[] packFiles = [.. packFilesOutOfReach
             .Where(named => named.File.AssemblyName == assemblyName)
-            .Select(named => new UnreadFile(named.File.Path, $"'{Path.GetFileName(reader.Path)}' doesn't reference its pack, '{named.Pack}', which may keep entries for '{assemblyName}'"))];
+            .Select(named => new UnreadFile(
+                named.File.Path,
+                named.IsUnrecorded
+                    ? $"'{Path.GetFileName(reader.Path)}' references its pack, '{named.Pack}', which its build doesn't record, so its runtime never reads it"
+                    : $"'{Path.GetFileName(reader.Path)}' doesn't reference its pack, '{named.Pack}', which may keep entries for '{assemblyName}'"))];
         string[] files = [.. MayBeLocaleFilesOf(target, reading, delivery, project.Path).Select(Path.GetFullPath)];
         var undelivered = files.Where(file => delivery.Delivers(projectPath, file) is null).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
@@ -632,7 +636,7 @@ public sealed class LintingService(
         => target.LocalizationFilesOf(projectPath).Where(file => !IsLocaleConfig(file) && reading.MayBeLocaleFile(file) && delivery.Delivers(projectPath, file) != false);
 
     // The locale packs and localizations of a reading, every project it reaches read through its formats.
-    private (LocalePack[] Packs, RunLocalizations Localizations, IReadOnlyList<(UnreadLocaleFile File, string Pack)> PackFilesOutOfReach) Read(
+    private (LocalePack[] Packs, RunLocalizations Localizations, IReadOnlyList<(UnreadLocaleFile File, string Pack, bool IsUnrecorded)> PackFilesOutOfReach) Read(
         FormatReading reading,
         ProjectReadings readings,
         LocaleFileDelivery delivery,
@@ -688,10 +692,11 @@ public sealed class LintingService(
 
         // A file a backend of the reading throws reading, a file of a format the run can't read, and a file the run can't tell its project's
         // build hands the reading, is unread as well, for its own project or for the project a pack's file names, and a backend has thrown on
-        // each only once the reading has read them all.
+        // each only once the reading has read them all. A file of a pack the reading's applications leave unrecorded answers nothing, since
+        // their runtime never reads the pack.
         IReadOnlyList<UnreadLocaleFile> UnreadFiles()
         {
-            var files = new List<UnreadLocaleFile>(unreadPackFiles.Select(named => named.File));
+            var files = new List<UnreadLocaleFile>(unreadPackFiles.Where(named => !reading.UnrecordedPacks.Contains(Path.GetFullPath(named.Pack.Project.Path))).Select(named => named.File));
             foreach (var pack in resolvedPacks.Where(pack => !unreadPacks.Contains(pack)))
             {
                 files.AddRange(pack.FileNames
@@ -734,7 +739,11 @@ public sealed class LintingService(
         return (
             packs,
             localizations,
-            [.. unreadPackFiles.Where(named => !reading.Reach.Contains(Path.GetFullPath(named.Pack.Project.Path))).Select(named => (named.File, Path.GetFileName(named.Pack.Project.Path)))]);
+            [
+                .. unreadPackFiles
+                    .Where(named => !reading.Reach.Contains(Path.GetFullPath(named.Pack.Project.Path)))
+                    .Select(named => (named.File, Path.GetFileName(named.Pack.Project.Path), reading.UnrecordedPacks.Contains(Path.GetFullPath(named.Pack.Project.Path)))),
+            ]);
     }
 
     // Each project's folder and each restored package's root, once, with the assemblies the library there builds or ships.

@@ -116,6 +116,12 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   key report an ICU MessageFormat expression, `{Count, plural, one {…} other {…}}`, which the runtime renders as
   written, naming Forma's form for it, as
   [D22](docs/decisions.md#d22-an-icu-expression-is-reported-where-its-written) decides.
+- [LOC0128](docs/linting-rules.md#loc0128--a-locale-pack-the-applications-build-doesnt-record), an error, reports an
+  application referencing a locale pack, as a project or a package, that its build doesn't record, which its runtime
+  never reads. The run reads the application without the pack, as its runtime does, and lists the pack's files unread
+  in its reading, as [D21](docs/decisions.md#d21-an-application-reads-the-locale-packs-its-build-records) decides. A
+  pack's package records the pack through its build file. For a pack referenced as a project, the application's build
+  writes the `LocalePack` attribute itself until Forma's build does.
 
 ## `1.0.0-preview.29`
 

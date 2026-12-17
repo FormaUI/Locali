@@ -61,6 +61,10 @@ application of the run, since placing an application's own files takes its code.
 - An application reads its own files and lookups, and those of each project it references,
   directly or through another, through the formats its build gives. A test project speaks for no
   application.
+- An application reads a locale pack it references only where its build records the pack, as
+  its runtime does. A pack its build doesn't record, which LOC0128 reports, is unread in the
+  application's reading and answers none of its lookups. Applications share a reading only where
+  they leave the same packs unrecorded.
 - A library's build hands an application the files of its own formats and each file it embeds
   by name, whatever its extension. In an application's reading, a library's locale files are
   those of these the application's formats read.
@@ -116,7 +120,9 @@ such as LOC0025.
 
 A file the run leaves unread beside files it reads leaves the rest checked. Such a file is one of
 a format the run can't load, one a loaded format throws reading, or one of a locale pack that no
-project of a reading references, which is unread in that reading, whatever its extension. It may
+project of a reading references, which is unread in that reading, whatever its extension. A file
+of a pack the reading's applications reference and leave unrecorded is unread too, and keeps no
+entry, since their runtime never reads it. Any other such file may
 keep any entry for the types of the assembly it localizes, its project's or the one a pack's file
 names, in the culture its name gives it. So a finding that an entry or a type's localization is
 missing is **inconclusive** where such a file may supply it, in a culture the finding concerns:
@@ -1017,6 +1023,29 @@ files, or a format of your own for them.
   output, and, outside the folder of locale files, one a pattern of its
   `DefaultExcludesInProjectFolder` matches, as a dot folder. An extension written in another case
   than `.json` is no JSON format's either.
+
+### LOC0128 — A locale pack the application's build doesn't record
+
+**Reports.** An application referencing a locale pack, as a project or as a package, that its
+build doesn't record. A pack is a project of the run declaring `IsLocalePack`, or an assembly
+carrying the `LocalePackCulture` metadata a pack's build writes. An application's build records a
+pack with the `LocalePack` attribute Forma's runtime reads the application's packs from. Once per
+pack, at the application's project file, naming the pack.
+
+**Why it matters.** The runtime reads the packs the application's build recorded and no other, so
+in the pack's cultures every text it carries renders in the source language, or as another source
+gives it. The run reads the application without the pack, as its runtime does.
+
+**What fixes it.** Reference the pack's package with its build assets, whose build file records
+the pack in the application. Forma's build records a pack referenced as a project where it answers
+[L4](requests.md#l4-an-application-reads-a-locale-pack-it-references-as-a-project).
+
+**Silent where.**
+
+- The project is no application, or is a test project, whose runner hosts it, or it didn't
+  compile.
+- The referenced assembly is no project of the run declaring `IsLocalePack` and carries no
+  `LocalePackCulture` metadata, so the run can't tell it's a pack.
 
 ## Callsites (LOC0200–LOC0299)
 
