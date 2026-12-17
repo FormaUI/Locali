@@ -2203,6 +2203,22 @@ public sealed class LintingServiceTests
     }
 
     [Fact]
+    public async Task Should_list_a_project_its_build_never_compiled_as_one_whose_code_the_run_does_not_read()
+    {
+        // Arrange — the build stopped before the project's compiler, so the run holds none of its code.
+        using var directory = new TempDirectory();
+        var solution = directory.Write("Scratch.slnx", "<Solution />");
+        var widgets = directory.Write(Path.Combine("Widgets", "Contoso.Widgets.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var loader = new StubProjectLoader(new LoadedProject(widgets, null, false, false));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(solution, projectLoader: loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal([widgets], result.ProjectsWithUnreadCode);
+    }
+
+    [Fact]
     public async Task Should_list_the_runtime_each_project_compiles_against_by_project()
     {
         // Arrange — the core's own project compiles against no core, so it goes unlisted.

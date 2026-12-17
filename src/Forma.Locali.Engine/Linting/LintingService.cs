@@ -309,7 +309,7 @@ public sealed class LintingService(
             ProjectsWithUnreadCode =
             [
                 .. linted
-                    .Where(entry => entry.Project.ReferenceCompilation is not null)
+                    .Where(entry => entry.Project.Compilation is null)
                     .Select(entry => Path.GetFullPath(entry.Project.Path))
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .Order(StringComparer.Ordinal),

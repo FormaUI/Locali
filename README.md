@@ -283,8 +283,8 @@ hint that lets their runs check the calls they make. `referencesReadFromBuiltAss
 each referenced project the run read from the assembly its build wrote, its reference assembly
 missing, and `referencesCompiledFromSource` each it compiled from source, no assembly of its
 build being on disk. `projectsWithUnreadCode` lists each project whose code the run doesn't
-read, an F# project, so none of its lookups is found or checked. A line after the summary counts
-each list that is not empty.
+read, an F# project or one whose build never reached its compiler, so none of its lookups is
+found or checked. A line after the summary counts each list that is not empty.
 
 The report also names, as `localizationRuntime`, the version of Forma's localization runtime the
 release of Locali targets, and lists under `runtimeCompatibility` each project of the run that

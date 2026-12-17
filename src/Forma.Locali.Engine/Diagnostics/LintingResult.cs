@@ -20,7 +20,7 @@ public sealed record LintingResult(
     /// <summary>Each referenced project, by path, the run compiled from source, no assembly of its build being on disk.</summary>
     public IReadOnlyList<string> ReferencesCompiledFromSource { get; init; } = [];
 
-    /// <summary>Each project of the run, by path, whose code the run doesn't read, being in a language Locali reads no code of, so none of its lookups is found or checked.</summary>
+    /// <summary>Each project of the run, by path, whose code the run doesn't read, since Locali reads no code of its language or its build never reached its compiler, so none of its lookups is found or checked.</summary>
     public IReadOnlyList<string> ProjectsWithUnreadCode { get; init; } = [];
 
     /// <summary>The runtime's localization core each project of the run compiles against and how it stands to the one Locali targets, ordered by project, a project compiling against none left out.</summary>

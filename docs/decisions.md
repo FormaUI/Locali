@@ -492,11 +492,11 @@ for adoption, as a format a host builds and Locali diagnoses, never one Forma sh
 
 *Implemented. December 17, 2026. Decided by the maintainer, in reviewing D19's F# example.*
 
-- **Decided:** a run lists each project whose code it doesn't read, which is an F# project, saying its lookups go
-  unchecked, in the console's summary and in the report. The list is a notice, which never fails a run, as
-  [D13](#d13-only-a-diagnostic-fails-a-run) sets out. The project's locale files are read as
-  [D18](#d18-every-format-a-projects-build-gives-each-file-through-its-own) sets out, and a lookup in C# or Visual
-  Basic on one of its types is checked against them.
+- **Decided:** a run lists each project whose code it doesn't read, which is an F# project or one whose build never
+  reaches its compiler, saying its lookups go unchecked, in the console's summary and in the report. The list is a
+  notice, which never fails a run, as [D13](#d13-only-a-diagnostic-fails-a-run) sets out. The project's locale files
+  are read as [D18](#d18-every-format-a-projects-build-gives-each-file-through-its-own) sets out, and a lookup in C#
+  or Visual Basic on one of its types is checked against them.
 - **Why:** a run that reads a project's locale files and says nothing of its code reads as one that checked the
   project. Coverage counts the lookups the run finds, so an F# project's lookups go uncounted and unseen.
 - **Turned down:** listing each F# lookup, which takes reading F# code; staying silent, as D18 left it.
