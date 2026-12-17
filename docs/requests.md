@@ -11,7 +11,7 @@ names that release. The next is L5.
 
 ### L4. An application reads a locale pack it references as a project
 
-*Filed with Forma on December 17, 2026*
+*Filed with Forma on December 17, 2026, as Forma's 53*
 
 - **Needed:** an application referencing a locale pack's project, rather than its package, reads the pack at run time,
   as one referencing the package does. Forma's packaged build records a pack in an application only through the
