@@ -72,8 +72,8 @@ examples gate lands with YAML.
 YAML found that an application never reads a locale pack it references as a project, since Forma's packaged build
 records only a pack referenced by its package. A run reads an application without the packs its build doesn't
 record, and reports each under LOC0128, as [D21](decisions.md#d21-an-application-reads-the-locale-packs-its-build-records)
-decided. YAML waits for [L4](requests.md#l4-an-application-reads-a-locale-pack-it-references-as-a-project) on
-Forma's `dev`, which records such a pack.
+decided. Forma's `dev` answers [L4](requests.md#l4-an-application-reads-a-locale-pack-it-references-as-a-project)
+from `8efb6c5b`, and YAML waits for packages built from it.
 
 ### Each localization package's version
 

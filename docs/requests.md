@@ -22,7 +22,8 @@ names that release. The next is L6.
   [D22](decisions.md#d22-an-icu-expression-is-reported-where-its-written) decides, and these are the only two texts in
   Forma it reports. Locali's CI lints Forma at the commit it pins, so they fail Locali's release run until a Forma
   commit Locali pins rewrites them.
-- **Meanwhile:** Locali's `dev` reports both texts, and its release waits for Forma's `1.0.0-preview.32` in any case.
+- **Meanwhile:** Forma's `dev` writes both texts in its plural form from `8efb6c5b`. Locali's CI lints the Forma
+  commit it pins, which still writes them as ICU, and its release waits for Forma's `1.0.0-preview.32` in any case.
 - **Done when:** a Forma release writes both texts in Forma's plural form, and Locali's lint of Forma reports nothing
   there.
 
@@ -42,8 +43,8 @@ names that release. The next is L6.
   Forma's own repository does. It blocks Locali's YAML example, which
   [D19](decisions.md#d19-examples-that-prove-the-extension-points-held-to-localis-exact-report) ships with Locali's
   `1.0.0-preview.30`.
-- **Meanwhile:** the YAML example waits for Forma's `dev` to record such a pack. A run takes a pack only where the
-  application's build records it, and reports a referenced pack it doesn't, as
+- **Meanwhile:** Forma's `dev` records such a pack from `8efb6c5b`, and the YAML example waits for packages built from
+  it. A run takes a pack only where the application's build records it, and reports a referenced pack it doesn't, as
   [D21](decisions.md#d21-an-application-reads-the-locale-packs-its-build-records) sets out.
 - **Done when:** a Forma release records a pack an application references as a project, with the attribute and the
   trimmer root a pack's package writes, and the YAML example's store answers in French.
