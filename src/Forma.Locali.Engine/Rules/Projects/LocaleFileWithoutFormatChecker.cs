@@ -82,12 +82,13 @@ public sealed class LocaleFileWithoutFormatChecker : IProjectRuleChecker
         }
     }
 
-    // Forma's JSON format, then each format a build of the run gives with the marker and the assembly its item writes, in the order the
-    // run loaded the projects giving them, each declaration once.
+    // Forma's JSON format, then each format a build of the run gives with the marker and the assembly its item writes, the project's
+    // own first and then in the ordinal order of the paths of the projects giving them, so a run names the same format however its loads
+    // finished, each declaration once.
     private static List<KnownFormat> KnownFormats(ProjectContext context)
     {
         List<KnownFormat> known = [Json];
-        foreach (var item in context.Projects.Prepend(context.Project).SelectMany(project => project.LocaleFileFormats ?? []))
+        foreach (var item in context.Projects.OrderBy(project => project.Path, StringComparer.Ordinal).Prepend(context.Project).SelectMany(project => project.LocaleFileFormats ?? []))
         {
             if (item is { Marker: { } marker, AssemblyFileName: { } assemblyFileName }
                 && !known.Any(format => format.Extension.Equals(item.Extension, StringComparison.Ordinal) && format.Marker.ToString().Equals(marker, StringComparison.Ordinal)))

@@ -443,6 +443,46 @@ public sealed class LocaleFileWithoutFormatCheckerTests
         Assert.Empty(diagnostics);
     }
 
+    [Fact]
+    public void Should_leave_a_file_of_a_format_whose_item_names_no_assembly_alone()
+    {
+        // Arrange — a build that names no assembly for its format, as Forma's up to 1.0.0-preview.31 name none.
+        using var directory = new TempDirectory();
+        var file = directory.Write(Path.Combine("Pack", "Contoso.Catalog", "fr.yaml"), YamlFile);
+        var pack = Project(directory, "Pack");
+        var catalog = YamlCatalog(directory);
+        var unnamed = catalog with { LocaleFileFormats = [catalog.LocaleFileFormats![0] with { AssemblyFileName = null }] };
+
+        // Act
+        var diagnostics = Check(pack, NoFormats, file, [pack, unnamed]);
+
+        // Assert
+        Assert.Empty(diagnostics);
+    }
+
+    [Fact]
+    public void Should_name_the_same_format_whatever_order_the_run_loaded_its_projects_in()
+    {
+        // Arrange — two builds give a .yaml format with the same marker, each implemented by a type of its own.
+        using var directory = new TempDirectory();
+        var file = directory.Write(Path.Combine("Pack", "Contoso.Catalog", "fr.yaml"), YamlFile);
+        var pack = Project(directory, "Pack");
+        var catalog = YamlCatalog(directory);
+        var other = Project(directory, "Billing") with
+        {
+            LocaleFileFormats = [catalog.LocaleFileFormats![0] with { ImplementationType = "Fabrikam.Localization.Yaml.YamlFormat", AssemblyFileName = "Fabrikam.Localization.Yaml.dll" }],
+        };
+
+        // Act
+        var catalogFirst = Assert.Single(Check(pack, NoFormats, file, [pack, catalog, other]));
+        var otherFirst = Assert.Single(Check(pack, NoFormats, file, [pack, other, catalog]));
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Contains("the format 'Fabrikam.Localization.Yaml.YamlFormat'", catalogFirst.Message, StringComparison.Ordinal),
+            () => Assert.Equal(catalogFirst.Message, otherFirst.Message));
+    }
+
     // A library whose build gives the YAML format, with the marker and the assembly the format's item writes.
     private static LoadedProject YamlCatalog(TempDirectory directory)
         => Project(directory, "Catalog") with
