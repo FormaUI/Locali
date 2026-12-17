@@ -55,8 +55,11 @@ once that release is out and Locali takes it.
 Locali reads every language the runtime serves, as [D4](decisions.md#d4-locali-reads-every-language-the-runtime-serves)
 decided, and doesn't read F# code yet. A project in F# is built for its formats, its items and its references, so its
 locale files are read, as [D18](decisions.md#d18-every-format-a-projects-build-gives-each-file-through-its-own)
-decided, and an F# library is read in the reading of each application referencing it. Its callsites go unread, and an
-F# project is no application of the run, since placing an application's own files takes its code.
+decided, and an F# library is read in the reading of each application referencing it. A lookup in C# or Visual Basic
+on one of its types is checked against its files; where no build has written its assembly, the SDK's F# compiler
+writes its reference assembly for the run, as [D31](decisions.md#d31-a-run-compiles-an-f-reference-no-build-has-written)
+decided. Its callsites go unread, and an F# project is no application of the run, since placing an application's own
+files takes its code.
 
 **Proposal:** compile F# code through `FSharp.Compiler.Service` from the SDK's FSharp folder, as C# and Visual Basic
 compile on the SDK's Roslyn, so the run finds F# callsites and reads an F# application's own files, once the maintainer

@@ -78,7 +78,7 @@ public sealed record LoadedProject(
     /// <summary>Each referenced project, by path, the compilation read from the assembly its build wrote, its reference assembly missing.</summary>
     public IReadOnlyList<string> ReferencesReadFromBuiltAssembly { get; init; } = [];
 
-    /// <summary>Each referenced project, by path, whose compilation stood in for its assembly, no assembly of its build being on disk.</summary>
+    /// <summary>Each referenced project, by path, compiled for the run in place of its assembly, no assembly of its build being on disk: from its source, or, for an F# project, into a reference assembly by the SDK's F# compiler.</summary>
     public IReadOnlyList<string> ReferencesCompiledFromSource { get; init; } = [];
 
     /// <summary>The culture the name a satellite assembly holds a file under gives it where that is not the satellite's culture, so the runtime reads the file under no name, or null where the runtime reads it.</summary>

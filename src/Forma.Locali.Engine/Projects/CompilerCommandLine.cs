@@ -36,14 +36,14 @@ internal static class CompilerCommandLine
     /// <param name="arguments">The arguments the project's build would hand the compiler.</param>
     /// <param name="projectDirectory">The folder relative paths among the arguments start from.</param>
     /// <param name="builtAssemblies">The assembly each referenced project's build wrote, keyed by the path of the reference assembly it is read in place of where that one is missing.</param>
-    /// <param name="projectReferences">The compilation of each referenced project whose built assembly is missing, keyed by that assembly's path.</param>
+    /// <param name="projectReferences">What stands in for each referenced project whose built assembly is missing, keyed by that assembly's path: its compilation, or the reference assembly the run compiled for it.</param>
     /// <param name="language">The language the arguments are written for, as <see cref="LanguageNames"/> spells it.</param>
     /// <param name="cancellationToken">Cancels the work.</param>
     public static Compilation Compile(
         IReadOnlyList<string> arguments,
         string projectDirectory,
         IReadOnlyDictionary<string, string> builtAssemblies,
-        IReadOnlyDictionary<string, Compilation> projectReferences,
+        IReadOnlyDictionary<string, MetadataReference> projectReferences,
         string language,
         CancellationToken cancellationToken)
     {
@@ -91,11 +91,11 @@ internal static class CompilerCommandLine
     }
 
     // A referenced project missing its reference assembly is read from the assembly its build wrote, and one that was never built,
-    // with no assembly on disk, from its own compilation.
+    // with no assembly on disk, from what stands in for it.
     private static IEnumerable<MetadataReference> GetReferences(
         CommandLineArguments parsed,
         IReadOnlyDictionary<string, string> builtAssemblies,
-        IReadOnlyDictionary<string, Compilation> projectReferences)
+        IReadOnlyDictionary<string, MetadataReference> projectReferences)
     {
         foreach (var reference in parsed.MetadataReferences)
         {
@@ -106,7 +106,7 @@ internal static class CompilerCommandLine
             }
             else if (projectReferences.TryGetValue(reference.Reference, out var referenced))
             {
-                yield return referenced.ToMetadataReference(reference.Properties.Aliases, reference.Properties.EmbedInteropTypes);
+                yield return referenced.WithProperties(MetadataReferenceProperties.Assembly.WithAliases(reference.Properties.Aliases).WithEmbedInteropTypes(reference.Properties.EmbedInteropTypes));
             }
         }
     }

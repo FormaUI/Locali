@@ -30,12 +30,14 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
     private const string LocaleFileFormatsTarget = "GetLocaleFileFormats";
 
     // The build hands each language's compiler its arguments under an item named for that compiler. F# is built for its formats, its
-    // items and its references alone, since the run reads no F# code.
+    // items, its references and the call of its compiler alone, since the run reads no F# code.
+    private static readonly ProjectLanguage FSharp = new("F#", "FscCommandLineArgs", IsCompiled: false);
+
     private static readonly Dictionary<string, ProjectLanguage> Languages = new(StringComparer.OrdinalIgnoreCase)
     {
         [".csproj"] = new(LanguageNames.CSharp, "CscCommandLineArgs"),
         [".vbproj"] = new(LanguageNames.VisualBasic, "VbcCommandLineArgs"),
-        [".fsproj"] = new("F#", "FscCommandLineArgs", IsCompiled: false),
+        [".fsproj"] = FSharp,
     };
 
     // .NET's own framework, which a backend's load context binds to the one Locali runs on.
@@ -193,7 +195,7 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         // A referenced project of a never-built tree is built first, so its compilation is under way before the one that reads it.
-        var references = missingAssemblies.Count == 0 ? [] : GetProjectReferences(instance, language, run, cancellationToken);
+        var references = missingAssemblies.Count == 0 ? [] : GetProjectReferences(instance, language, missingAssemblies, run, cancellationToken);
 
         return run.Emit(new BuiltProject(
             path,
@@ -212,6 +214,7 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
         {
             LocalizationRuntime = GetLocalizationRuntime(instance),
             ReferenceCompilation = language.IsCompiled ? null : GetReferenceCompilation(instance, language),
+            FSharpCompiler = language == FSharp ? GetFSharpCompilerCall(instance, path) : null,
             LocaleFileFormats = GetLocaleFileFormats(result),
             HasLocaleFileFormatsTarget = hasLocaleFileFormatsTarget,
             BuildError = run.Errors.FirstOf(path),
@@ -242,17 +245,29 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
         return builtAssemblies;
     }
 
-    // A referenced project is evaluated only where no assembly its build writes is on disk, which is a tree that was never built,
-    // and only a compilation in the referencing project's own language can stand in, since Roslyn takes no other's as a reference.
-    private List<BuiltProject> GetProjectReferences(ProjectInstance instance, ProjectLanguage language, LoadRun run, CancellationToken cancellationToken)
+    // A project's references are evaluated only where an assembly it references is missing, which is a tree that was never built. A
+    // compilation in the referencing project's own language can stand in, since Roslyn takes no other's as a reference, and so can the
+    // reference assembly the SDK's F# compiler writes for an F# project whose assembly is the one missing.
+    private List<BuiltProject> GetProjectReferences(
+        ProjectInstance instance,
+        ProjectLanguage language,
+        HashSet<string> missingAssemblies,
+        LoadRun run,
+        CancellationToken cancellationToken)
     {
         var references = new List<BuiltProject>();
+        var unbuilt = instance.GetItems("ReferencePathWithRefAssemblies")
+            .Where(reference => missingAssemblies.Contains(reference.EvaluatedInclude))
+            .Select(reference => reference.GetMetadataValue("MSBuildSourceProjectFile"))
+            .Where(project => project.Length > 0)
+            .Select(Path.GetFullPath)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         foreach (var reference in instance.GetItems("ProjectReference"))
         {
             var referencePath = Path.GetFullPath(reference.GetMetadataValue("FullPath"));
             if (Languages.TryGetValue(Path.GetExtension(referencePath), out var referencedLanguage)
-                && referencedLanguage.Name == language.Name
+                && (referencedLanguage.Name == language.Name || (referencedLanguage == FSharp && unbuilt.Contains(referencePath)))
                 && Evaluate(referencePath, referencedLanguage, run, cancellationToken) is { } referenced)
             {
                 references.Add(referenced);
@@ -267,20 +282,23 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
     {
         var compiling = new Dictionary<string, Task<LoadedProject>>(StringComparer.OrdinalIgnoreCase);
         using var lanes = new SemaphoreSlim(Environment.ProcessorCount);
-
-        try
+        var fsharp = new FSharpReferenceAssemblies();
+        await using (fsharp.ConfigureAwait(false))
         {
-            await foreach (var project in built.ReadAllAsync(cancellationToken).ConfigureAwait(false))
+            try
             {
-                var references = project.References.Select(reference => (reference, compiling[reference.Path])).ToArray();
+                await foreach (var project in built.ReadAllAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    var references = project.References.Select(reference => (reference, compiling[reference.Path])).ToArray();
 
-                compiling[project.Path] = Task.Run(() => CompileAsync(project, references, lanes, loaded, cancellationToken), cancellationToken);
+                    compiling[project.Path] = Task.Run(() => CompileAsync(project, references, lanes, fsharp, loaded, cancellationToken), cancellationToken);
+                }
             }
-        }
-        finally
-        {
-            // Every compile under way runs to its end before the stage does, so nothing is torn down under one.
-            await Task.WhenAll(compiling.Values).ConfigureAwait(false);
+            finally
+            {
+                // Every compile under way runs to its end before the stage does, so nothing is torn down under one.
+                await Task.WhenAll(compiling.Values).ConfigureAwait(false);
+            }
         }
     }
 
@@ -288,29 +306,39 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
         BuiltProject project,
         IReadOnlyList<(BuiltProject Built, Task<LoadedProject> Loading)> references,
         SemaphoreSlim lanes,
+        FSharpReferenceAssemblies fsharp,
         ChannelWriter<LoadedProject> loaded,
         CancellationToken cancellationToken)
     {
-        // A referenced project's compilation stands in for its assembly under each path the build would have written it to.
-        var standIns = new Dictionary<string, Compilation>(StringComparer.OrdinalIgnoreCase);
+        // A referenced project the project lacks the assembly of stands in for it under each path the build would have written it to:
+        // its compilation, or, for an F# project, the reference assembly compiled for it, where its compiler writes one. The F# compiles
+        // run together, and each ends before any is read.
+        var lacking = references
+            .Select(reference => (reference.Built, reference.Loading, Assemblies: AssembliesOf(reference.Built)))
+            .Where(reference => reference.Assemblies.Any(project.MissingAssemblies.Contains))
+            .Select(reference => (reference.Built, reference.Loading, reference.Assemblies, Compiling: reference.Built.FSharpCompiler is { } call ? fsharp.CompileAsync(call, cancellationToken) : null))
+            .ToArray();
+        await Task.WhenAll(lacking.Select(reference => reference.Compiling).OfType<Task<MetadataReference?>>()).ConfigureAwait(false);
+
+        var standIns = new Dictionary<string, MetadataReference>(StringComparer.OrdinalIgnoreCase);
         var compiledFromSource = new List<string>();
-        foreach (var (built, loading) in references)
+        foreach (var (built, loading, assemblies, compiling) in lacking)
         {
-            if ((await loading.ConfigureAwait(false)).Compilation is not { } compilation)
+            var standIn = compiling is not null
+                ? await compiling.ConfigureAwait(false)
+                : (await loading.ConfigureAwait(false)).Compilation?.ToMetadataReference();
+
+            if (standIn is null)
             {
                 continue;
             }
 
-            var assemblies = new[] { built.TargetPath, built.TargetRefPath }.OfType<string>().Where(assembly => assembly.Length > 0).ToArray();
             foreach (var assembly in assemblies)
             {
-                standIns[assembly] = compilation;
+                standIns[assembly] = standIn;
             }
 
-            if (assemblies.Any(project.MissingAssemblies.Contains))
-            {
-                compiledFromSource.Add(built.Path);
-            }
+            compiledFromSource.Add(built.Path);
         }
 
         await lanes.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -349,7 +377,7 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
         }
     }
 
-    private static LoadedProject Load(BuiltProject project, IReadOnlyDictionary<string, Compilation> standIns, CancellationToken cancellationToken)
+    private static LoadedProject Load(BuiltProject project, IReadOnlyDictionary<string, MetadataReference> standIns, CancellationToken cancellationToken)
     {
         if (project.Language is not { } language)
         {
@@ -462,6 +490,58 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
             : CSharpCompilation.Create(
                 instance.GetPropertyValue("AssemblyName") is { Length: > 0 } assemblyName ? assemblyName : null,
                 references: instance.GetItems("ReferencePath").Select(item => item.GetMetadataValue("FullPath")).Where(File.Exists).Select(CompilerCommandLine.ReferenceTo));
+
+    // The SDK's F# compiler, as the project's build runs it, with the arguments the build hands it. It's called only where the build
+    // reaches it with the project restored and every reference and source the arguments name on disk, since elsewhere it can't write
+    // the assembly, and not for a project whose build runs a compiler of its own.
+    private static FSharpCompilerCall? GetFSharpCompilerCall(ProjectInstance instance, string path)
+    {
+        string[] arguments = [.. instance.GetItems(FSharp.ArgumentsItem).Select(item => item.EvaluatedInclude)];
+        var output = arguments.LastOrDefault(argument => argument.StartsWith("-o:", StringComparison.Ordinal) || argument.StartsWith("--out:", StringComparison.Ordinal));
+        if (output is null || !IsRestored(instance) || !AreInputsOnDisk(arguments, Path.GetDirectoryName(path)!))
+        {
+            return null;
+        }
+
+        // The compiler names the assembly after the file it writes, so the reference assembly takes the file name the build gives.
+        var outputFileName = Path.GetFileName(output[(output.IndexOf(':', StringComparison.Ordinal) + 1)..]);
+
+        // The build runs the SDK's compiler under the host it names, where the .NET CLI or MSBuildLocator gives the build that host,
+        // and the SDK's compiler beside its own tools under the host beside the SDK where nothing does.
+        var toolPath = instance.GetPropertyValue("FscToolPath");
+        var toolExe = instance.GetPropertyValue("FscToolExe");
+        if (instance.GetPropertyValue("DotnetFscCompilerPath").Trim('"') is { Length: > 0 } compiler)
+        {
+            return toolPath.Length == 0 || toolExe.Length == 0 ? null : new FSharpCompilerCall(path, Path.Combine(toolPath, toolExe), compiler, arguments, outputFileName);
+        }
+
+        return toolPath.Length > 0 || toolExe.Length > 0 || instance.GetPropertyValue("DisableAutoSetFscCompilerPath").Equals("true", StringComparison.OrdinalIgnoreCase)
+            ? null
+            : new FSharpCompilerCall(
+                path,
+                Path.Combine(instance.GetPropertyValue("NetCoreRoot"), OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet"),
+                Path.Combine(instance.GetPropertyValue("MSBuildToolsPath"), "FSharp", "fsc.dll"),
+                arguments,
+                outputFileName);
+    }
+
+    // The paths the project's build writes its assembly and its reference assembly to.
+    private static string[] AssembliesOf(BuiltProject project)
+        => [.. new[] { project.TargetPath, project.TargetRefPath }.OfType<string>().Where(assembly => assembly.Length > 0)];
+
+    // Whether each assembly the F# compiler's arguments reference and each source they compile is on disk, which a referenced
+    // project no build has written is not.
+    private static bool AreInputsOnDisk(IEnumerable<string> arguments, string projectDirectory)
+        => arguments
+            .Select(argument => argument switch
+            {
+                _ when argument.StartsWith("-r:", StringComparison.Ordinal) => argument[3..],
+                _ when argument.StartsWith("--reference:", StringComparison.Ordinal) => argument["--reference:".Length..],
+                not ['-' or '@', ..] => argument,
+                _ => null,
+            })
+            .OfType<string>()
+            .All(file => File.Exists(Path.Combine(projectDirectory, file)));
 
     // A property listing item patterns, each one apart.
     private static string[] Patterns(ProjectInstance instance, string property)
@@ -782,6 +862,9 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
 
         // Each assembly the build runs that no reference of the compiler's gives, keyed by its name.
         public IReadOnlyDictionary<string, string> RuntimeAssets { get; init; } = new Dictionary<string, string>();
+
+        // The SDK's F# compiler's call for the project, where the project is F# and its build reaches its compiler.
+        public FSharpCompilerCall? FSharpCompiler { get; init; }
 
         // Each assembly the compiler is handed that neither is on disk nor has a built assembly to read in its place.
         public IReadOnlySet<string> MissingAssemblies { get; init; } = new HashSet<string>();

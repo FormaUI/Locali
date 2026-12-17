@@ -13,6 +13,17 @@ public static class LocaliToolRunner
         return DotnetRunner.RunAsync(null, cancellationToken, [GetToolPath(), .. arguments]);
     }
 
+    /// <summary>What a run of the linter wrote and exited with, the environment variables given set for it.</summary>
+    /// <param name="environment">Each environment variable set for the run, by name.</param>
+    /// <param name="cancellationToken">Ends the run, and the process with it.</param>
+    /// <param name="arguments">The arguments the linter is started with.</param>
+    public static Task<(int ExitCode, string Output)> RunAsync(IReadOnlyDictionary<string, string> environment, CancellationToken cancellationToken, params string[] arguments)
+    {
+        ArgumentNullException.ThrowIfNull(arguments);
+
+        return DotnetRunner.RunAsync(null, environment, cancellationToken, [GetToolPath(), .. arguments]);
+    }
+
     // The tests build the linter through their project reference, into its own output beside theirs: the same configuration and framework, under src.
     private static string GetToolPath()
     {

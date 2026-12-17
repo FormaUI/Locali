@@ -9,8 +9,21 @@ public static class DotnetRunner
     /// <param name="workingDirectory">The folder the run starts in, or null for the test's own.</param>
     /// <param name="cancellationToken">Ends the run, and the process with it.</param>
     /// <param name="arguments">The arguments the host is started with.</param>
-    public static async Task<(int ExitCode, string Output)> RunAsync(string? workingDirectory, CancellationToken cancellationToken, params IReadOnlyList<string> arguments)
+    public static Task<(int ExitCode, string Output)> RunAsync(string? workingDirectory, CancellationToken cancellationToken, params IReadOnlyList<string> arguments)
+        => RunAsync(workingDirectory, new Dictionary<string, string>(), cancellationToken, arguments);
+
+    /// <summary>What a run wrote and exited with, the environment variables given set for it.</summary>
+    /// <param name="workingDirectory">The folder the run starts in, or null for the test's own.</param>
+    /// <param name="environment">Each environment variable set for the run, by name.</param>
+    /// <param name="cancellationToken">Ends the run, and the process with it.</param>
+    /// <param name="arguments">The arguments the host is started with.</param>
+    public static async Task<(int ExitCode, string Output)> RunAsync(
+        string? workingDirectory,
+        IReadOnlyDictionary<string, string> environment,
+        CancellationToken cancellationToken,
+        params IReadOnlyList<string> arguments)
     {
+        ArgumentNullException.ThrowIfNull(environment);
         ArgumentNullException.ThrowIfNull(arguments);
 
         var start = new ProcessStartInfo("dotnet")
@@ -23,6 +36,10 @@ public static class DotnetRunner
 
         // A worker node MSBuild keeps for reuse inherits the output the run reads to its end, so the run would wait out the node.
         start.Environment["MSBUILDDISABLENODEREUSE"] = "1";
+        foreach (var (name, value) in environment)
+        {
+            start.Environment[name] = value;
+        }
 
         foreach (var argument in arguments)
         {

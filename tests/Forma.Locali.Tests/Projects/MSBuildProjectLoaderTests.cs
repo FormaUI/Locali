@@ -633,6 +633,105 @@ public sealed class MSBuildProjectLoaderTests
     }
 
     [Fact]
+    public async Task Should_compile_the_reference_assembly_of_an_F_sharp_project_no_build_has_written()
+    {
+        // Arrange — the tree was never built, so only the reference assembly the SDK's F# compiler writes holds the type the lookup reads.
+        // The run reads the folder holding both projects, since a run given the application reads no file beside its folder, and
+        // its temporary files go to a folder of their own.
+        using var directory = new TempDirectory();
+        using var temporary = new TempDirectory();
+        var token = TestContext.Current.CancellationToken;
+        var (library, _) = WriteApplicationReferencingFSharp(directory, "type Widget() = class end");
+        var report = Path.Combine(directory.Root, "report.json");
+        var environment = new Dictionary<string, string> { ["TMP"] = temporary.Root, ["TEMP"] = temporary.Root, ["TMPDIR"] = temporary.Root };
+
+        // Act
+        var (exitCode, output) = await LocaliToolRunner.RunAsync(environment, token, "--path", directory.Root, "--severity", "warning", "--report", report);
+
+        // Assert — the compiler wrote nothing beside the project, and nothing it wrote stays behind.
+        var written = LintReportTestReader.Read(await File.ReadAllTextAsync(report, token));
+        Assert.Multiple(
+            () => Assert.Equal(1, exitCode),
+            () => Assert.Contains("'Tomorrow' has no entry", output, StringComparison.Ordinal),
+            () => Assert.Equal([library], written.ReferencesCompiledFromSource, StringComparer.OrdinalIgnoreCase),
+            () => Assert.Empty(written.LoadingBuildErrors),
+            () => Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(library)!, "*.dll", SearchOption.AllDirectories)),
+            () => Assert.Empty(Directory.GetDirectories(temporary.Root, "locali-*")));
+    }
+
+    [Fact]
+    public async Task Should_leave_the_lookups_on_an_F_sharp_reference_unchecked_where_its_compiler_fails()
+    {
+        // Arrange — a build of the application fails on the library's error too, which the run, whose inputs may be out of date where
+        // a build's aren't, leaves to the build.
+        using var directory = new TempDirectory();
+        var token = TestContext.Current.CancellationToken;
+        var (library, application) = WriteApplicationReferencingFSharp(directory, "type Widget() = member _.Size = undefinedSize");
+        var report = Path.Combine(directory.Root, "report.json");
+
+        // Act
+        var (exitCode, output) = await LocaliToolRunner.RunAsync(token, "--path", application, "--severity", "warning", "--report", report);
+
+        // Assert
+        var written = LintReportTestReader.Read(await File.ReadAllTextAsync(report, token));
+        Assert.Multiple(
+            () => Assert.Equal(0, exitCode),
+            () => Assert.DoesNotContain(LintingCodes.LoadingBuildError.Id, output, StringComparison.Ordinal),
+            () => Assert.Equal((1, 1), (written.Coverage.Lookups, written.Coverage.Unchecked)),
+            () => Assert.Contains("notCompiled", written.Coverage.Reasons.Keys),
+            () => Assert.DoesNotContain(library, written.ReferencesCompiledFromSource, StringComparer.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task Should_leave_an_F_sharp_reference_uncompiled_where_an_assembly_it_references_was_never_built()
+    {
+        // Arrange — the library's compiler would be handed the core's assembly, which no build has written, so a build of the
+        // application builds the core first, which the run can't; the lookup goes unchecked rather than reported.
+        using var directory = new TempDirectory();
+        var token = TestContext.Current.CancellationToken;
+        var (library, application) = WriteApplicationReferencingFSharp(directory, "type Widget() = member _.Size = Contoso.Core.Sizes.Default", "namespace Contoso.Core; public static class Sizes { public const int Default = 1; }");
+        var report = Path.Combine(directory.Root, "report.json");
+
+        // Act
+        var (exitCode, output) = await LocaliToolRunner.RunAsync(token, "--path", application, "--severity", "warning", "--report", report);
+
+        // Assert
+        var written = LintReportTestReader.Read(await File.ReadAllTextAsync(report, token));
+        Assert.Multiple(
+            () => Assert.Equal(0, exitCode),
+            () => Assert.DoesNotContain(LintingCodes.LoadingBuildError.Id, output, StringComparison.Ordinal),
+            () => Assert.Equal((1, 1), (written.Coverage.Lookups, written.Coverage.Unchecked)),
+            () => Assert.Contains("notCompiled", written.Coverage.Reasons.Keys),
+            () => Assert.DoesNotContain(library, written.ReferencesCompiledFromSource, StringComparer.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task Should_read_an_F_sharp_reference_from_the_assembly_its_build_wrote_beside_a_reference_compiled_from_source()
+    {
+        // Arrange — the library and the core it references are built, and the core's output removed, so the application lacks the
+        // core's assembly alone, which its compilation stands in for, and reads the library's from disk.
+        using var directory = new TempDirectory();
+        var token = TestContext.Current.CancellationToken;
+        var (library, application) = WriteApplicationReferencingFSharp(directory, "type Widget() = member _.Size = Contoso.Core.Sizes.Default", "namespace Contoso.Core; public static class Sizes { public const int Default = 1; }");
+        var built = await DotnetRunner.RunAsync(directory.Root, token, "build", library);
+        Assert.True(built.ExitCode == 0, built.Output);
+        var core = Path.Combine(directory.Root, "Core");
+        Directory.Delete(Path.Combine(core, "bin"), recursive: true);
+        Directory.Delete(Path.Combine(core, "obj"), recursive: true);
+        var report = Path.Combine(directory.Root, "report.json");
+
+        // Act
+        var (_, output) = await LocaliToolRunner.RunAsync(token, "--path", application, "--severity", "warning", "--report", report);
+
+        // Assert — the library was never loaded into the run, so its compiler never ran.
+        var written = LintReportTestReader.Read(await File.ReadAllTextAsync(report, token));
+        Assert.Multiple(
+            () => Assert.DoesNotContain(LintingCodes.LoadingBuildError.Id, output, StringComparison.Ordinal),
+            () => Assert.Equal([Path.Combine(core, "Contoso.Core.csproj")], written.ReferencesCompiledFromSource, StringComparer.OrdinalIgnoreCase),
+            () => Assert.DoesNotContain(library, written.ProjectsWithUnreadCode, StringComparer.OrdinalIgnoreCase));
+    }
+
+    [Fact]
     public async Task Should_leave_the_files_of_a_project_whose_formats_target_fails_unread_naming_its_error()
     {
         // Arrange — the project's build has Forma's GetLocaleFileFormats target, which fails, so it says none of its formats.
@@ -1480,6 +1579,73 @@ public sealed class MSBuildProjectLoaderTests
                   { "assembly": "Contoso.Widgets", "type": "Contoso.Widgets.Component", "member": "L", "typeMember": "LocaleSourceType" }
                 ]
               }
+            }
+            """);
+
+        return (Path.GetFullPath(library), application);
+    }
+
+    // The F# library Contoso.Widgets, declaring the Widget given, with a Hebrew file for it lacking 'Tomorrow', and the application
+    // Contoso.App, whose Page looks 'Tomorrow' up for Widget. The library takes the SDK's FSharp.Core, so the tree needs no restore, and
+    // Forma's localization core, as a library localizing its types does. Where the source of the C# library Contoso.Core is given, the
+    // library references it, and so does the application, as the restore of a build would add it.
+    private static (string Library, string Application) WriteApplicationReferencingFSharp(TempDirectory directory, string widget, string? core = null)
+    {
+        WriteJsonFormat(directory);
+        var localization = typeof(IStringLocale).Assembly.Location;
+        if (core is not null)
+        {
+            directory.Write(Path.Combine("Core", "Sizes.cs"), core);
+            directory.Write(Path.Combine("Core", "Contoso.Core.csproj"), """
+                <Project Sdk="Microsoft.NET.Sdk">
+                  <PropertyGroup>
+                    <TargetFramework>net11.0</TargetFramework>
+                  </PropertyGroup>
+                </Project>
+                """);
+        }
+
+        directory.Write(Path.Combine("Library", "Widget.fs"), $"""
+            namespace Contoso.Widgets
+
+            {widget}
+            """);
+        directory.Write(Path.Combine("Library", ".locales", "Widget.he.json"), LocalizationFileFakeData.Valid);
+        var library = directory.Write(Path.Combine("Library", "Contoso.Widgets.fsproj"), $"""
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net11.0</TargetFramework>
+                <DisableImplicitFSharpCoreReference>true</DisableImplicitFSharpCoreReference>
+              </PropertyGroup>
+              <ItemGroup>
+                <Compile Include="Widget.fs" />
+                <Reference Include="FSharp.Core" HintPath="$(MSBuildToolsPath)/FSharp/FSharp.Core.dll" />
+                <Reference Include="Forma.Framework.Localization" HintPath="{localization}" />
+                <EmbeddedResource Include=".locales\Widget.he.json" WithCulture="false" LogicalName="Contoso.Widgets/.locales/Widget.he.json" />
+                {(core is null ? string.Empty : """<ProjectReference Include="..\Core\Contoso.Core.csproj" />""")}
+              </ItemGroup>
+            </Project>
+            """);
+        var application = directory.Write(Path.Combine("App", "Contoso.App.csproj"), $"""
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net11.0</TargetFramework>
+              </PropertyGroup>
+              <ItemGroup>
+                <ProjectReference Include="..\Library\Contoso.Widgets.fsproj" />
+                {(core is null ? string.Empty : """<ProjectReference Include="..\Core\Contoso.Core.csproj" />""")}
+                <Reference Include="Forma.Framework.Localization" HintPath="{localization}" />
+              </ItemGroup>
+            </Project>
+            """);
+        directory.Write(Path.Combine("App", "Page.cs"), """
+            namespace Contoso.App;
+
+            using Forma.Framework.Localization;
+
+            public sealed class Page(IStringLocale<Contoso.Widgets.Widget> locale)
+            {
+                public string Show() => locale["Tomorrow"].Value;
             }
             """);
 

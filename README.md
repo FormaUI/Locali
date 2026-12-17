@@ -293,7 +293,8 @@ whose key its consumers write names the key hint that lets their runs check the 
 make. `referencesReadFromBuiltAssembly` lists
 each referenced project the run read from the assembly its build wrote, its reference assembly
 missing, and `referencesCompiledFromSource` each it compiled from source, no assembly of its
-build being on disk. `projectsWithUnreadCode` lists each project whose code the run doesn't
+build being on disk, an F# project among them where the SDK's F# compiler wrote its reference
+assembly for the run. `projectsWithUnreadCode` lists each project whose code the run doesn't
 read, an F# project or one whose build never reached its compiler, so none of its lookups is
 found or checked. `loadingBuildErrors` lists each project whose loading build reported an error,
 or left out a reference it couldn't resolve, with its `project` and, as `error`, the first error
@@ -532,7 +533,7 @@ either project.
 | Engine | `Documents/` | The locale format, `ILocaleFormat`, and `LocaleFormat`, which inspects a locale file through the runtime's own format into its ordered entries and sections with their places |
 | Engine | `Formats/` | Resolving the formats a project's build gives to the implementations its references declare, and loading a backend the tool doesn't carry |
 | Engine | `Linting/` | The services that drive file and schema linting, and the rule each of a format's findings is reported under |
-| Engine | `Projects/` | MSBuild loading, the formats each project's build gives, the runtime's localization core each project compiles against, the locale packs each application's build leaves unrecorded, and the record of which release of Locali targets which version of it |
+| Engine | `Projects/` | MSBuild loading, the reference assembly the SDK's F# compiler writes for an F# project no build has written, the formats each project's build gives, the runtime's localization core each project compiles against, the locale packs each application's build leaves unrecorded, and the record of which release of Locali targets which version of it |
 | Engine | `Rules/` | Rule contracts, rule contexts, shared hole-name reading |
 | Engine | `Rules/Files/` | Rules over a locale file |
 | Engine | `Rules/Sources/` | Rules over a callsite |
@@ -753,7 +754,15 @@ compiler is handed a referenced project's reference assembly from where a design
 that project writes it, which a host may keep apart from its build's; where it is missing, the
 assembly the project's build wrote is read in its place. A referenced project is evaluated only
 where no assembly its build writes is on disk, in a tree that was never built, and its
-compilation stands in for the assembly.
+compilation stands in for the assembly. An F# project's code is never compiled into the run, so
+for an F# reference the SDK's F# compiler writes the reference assembly, from the arguments the
+project's loading build hands it, into a temporary folder that is removed as soon as the assembly
+is read into memory; the project's own output is left untouched. The compiler is the one the
+project's build runs through the .NET host, and it runs only where the F# project is restored and
+every reference and source file its arguments name is on disk. Elsewhere, and where the compiler
+fails, the reference stays missing, so the lookups on the F# project's types go unchecked under
+`notCompiled`; a build reports what the compiler would have, from inputs the build brings up to
+date first.
 
 MSBuild itself is loaded from the installed SDK through `MSBuildLocator`, so the `Microsoft.Build`
 packages stay reference-only too.

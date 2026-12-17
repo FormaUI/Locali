@@ -679,6 +679,29 @@ the loading build couldn't resolve was reported only where the project treats MS
 - **Turned down:** leaving a reference left out with a warning undisclosed; running the resource step after the
   compiler.
 
+### D31. A run compiles an F# reference no build has written
+
+*Implemented. December 17, 2026. Decided by the maintainer, on what the F# example found: in a tree never built, a C#
+lookup on an F# library's type went unchecked, since the run compiles no F#.*
+
+- **Decided:** where a C# or Visual Basic project of the run references an F# project whose assembly no build has
+  written, the run compiles the F# project's reference assembly with the SDK's F# compiler, from the arguments the F#
+  project's loading build gives it, into a temporary folder removed as soon as the assembly is read into memory. The
+  referencing project compiles against that assembly and lists the F# project as one it compiled from source. The
+  compiler is the one the F# project's build runs through the .NET host, and it runs only where the F# project is
+  restored and every reference and source file its arguments name is on disk. Elsewhere, and where the compiler fails,
+  the reference stays missing, and the lookups on its types go unchecked under `notCompiled`. The F# project's own
+  code still goes unread, as [D20](#d20-a-project-whose-code-the-run-doesnt-read-is-disclosed) sets out.
+- **Why:** without the assembly, a run over a tree never built, as a fresh clone in CI is, can't bind the F# types
+  the lookups read, and leaves those lookups unchecked wherever no build ran first. Compiling the reference assembly
+  alone, only where it's missing, costs one F# compile for each such project and leaves the project's own output
+  alone.
+- **Turned down:** leaving those lookups unchecked under `notCompiled`, with the examples gate building each misstep
+  before linting it; writing the reference assembly into the project's intermediate folder, where its build keeps
+  its own; running the compiler on whatever the loading build gives, which fails where the F# project references a
+  project no build has written; reporting the compiler's failure as LOC0035, which a restore or a referenced assembly
+  out of date on disk raises where a build, which brings them up to date first, succeeds.
+
 ## Open
 
 No decision is open.
