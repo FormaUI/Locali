@@ -36,9 +36,13 @@ public sealed class LocaleFlow
     /// <summary>The methods a key hint binds that no project of the run builds, each call to which is a lookup of its key.</summary>
     public KeyedMethods KeyedMethods { get; }
 
-    /// <summary>Whether the run has Forma's adapter answer lookups through Microsoft's <c>IStringLocalizer</c>.</summary>
-    public bool AdapterAnswersStringLocalizer
+    /// <summary>Whether the run has Forma's adapter answer lookups through Microsoft's <c>IStringLocalizer</c>, or null where it can't tell.</summary>
+    public bool? AdapterAnswersStringLocalizer
         => _run.UsesStringLocalizer;
+
+    /// <summary>Why the run can't tell whether Forma's adapter answers lookups through Microsoft's <c>IStringLocalizer</c>, in a clause, or null where it can.</summary>
+    public string? AdapterAnswerUnknown
+        => _run.StringLocalizerUnknown;
 
     /// <summary>What is wrong in the hints, and where the flow or a method's body contradicts one, as far as the lookups resolved so far tell.</summary>
     public IReadOnlyList<LintingDiagnostic> GetDiagnostics()
@@ -58,7 +62,7 @@ public sealed class LocaleFlow
         }
 
         // A lookup through Microsoft's localizer reads Forma's entries only where the run has Forma's adapter answer it.
-        var usesStringLocalizer = lookups.Any(lookup => lookup.UsesStringLocalizer) && _run.UsesStringLocalizer;
+        var usesStringLocalizer = lookups.Any(lookup => lookup.UsesStringLocalizer) && _run.UsesStringLocalizer == true;
 
         return [.. lookups
             .Where(lookup => !lookup.UsesStringLocalizer || usesStringLocalizer)

@@ -26,14 +26,12 @@ internal sealed class FlowRun
     private readonly ConcurrentDictionary<SyntaxNode, ControlFlowGraph?> _graphs = new();
     private const string ServiceCollectionName = "IServiceCollection";
     private const string AdapterNamespace = "Forma.Framework.Localization.StringLocalizerAdapter";
-    private const string AdapterRegistration = "AddFormaStringLocalizerAdapter";
-    private const string LocalizationSuffix = "Localization";
 
     private static readonly string[] RegistrationNames = ["Add", "TryAdd", "Replace", "Decorate", "Scoped", "Singleton", "Transient", "Describe"];
 
     private readonly ConcurrentDictionary<SymbolKey, Lazy<IReadOnlyList<INamedTypeSymbol?>>> _registrations = new();
     private readonly ConcurrentDictionary<(Compilation Test, SymbolKey Service), Lazy<IReadOnlyList<INamedTypeSymbol?>>> _testRegistrations = new();
-    private readonly Lazy<bool> _usesStringLocalizer;
+    private readonly Lazy<(bool? Answers, string? Unknown)> _usesStringLocalizer;
 
     /// <summary>Reads the run's projects.</summary>
     /// <param name="projects">Every project the run loaded.</param>
@@ -68,9 +66,13 @@ internal sealed class FlowRun
     /// <summary>The key hints the run applies.</summary>
     public LocaleKeyHints KeyHints { get; }
 
-    /// <summary>Whether the run uses Microsoft's string localizer through Forma's adapter: its product code registers the adapter, ahead of any of Microsoft's localization, and registers neither contract in the adapter's place.</summary>
-    public bool UsesStringLocalizer
-        => _usesStringLocalizer.Value;
+    /// <summary>Whether the run uses Microsoft's string localizer through Forma's adapter: its product code registers the adapter, ahead of any of Microsoft's localization, and registers neither contract in the adapter's place; or null where the run can't tell.</summary>
+    public bool? UsesStringLocalizer
+        => _usesStringLocalizer.Value.Answers;
+
+    /// <summary>Why the run can't tell whether it uses Microsoft's string localizer through Forma's adapter, in a clause, or null where it can.</summary>
+    public string? StringLocalizerUnknown
+        => _usesStringLocalizer.Value.Unknown;
 
     /// <summary>The semantic model of a tree, made once and shared, so a member bound for one lookup is bound for every other.</summary>
     /// <param name="compilation">The compilation holding the tree.</param>
@@ -395,62 +397,46 @@ internal sealed class FlowRun
     }
 
     // The adapter and Microsoft's localization, AddLocalization and AddViewLocalization among its calls, each register the factory only
-    // where nothing is registered yet, so a Microsoft call answers in the adapter's place unless the adapter registered first, before it
-    // in the same block; and the application registering either contract itself answers in place of both.
-    private bool ReadUsesStringLocalizer()
+    // where nothing is registered yet, so a Microsoft call answers in the adapter's place unless an adapter call runs before it, and
+    // certainly where an adapter call runs after it on the same collection and every adapter call its application can run runs after
+    // it; and the application registering either contract itself answers in place of both.
+    private (bool? Answers, string? Unknown) ReadUsesStringLocalizer()
     {
-        var adapters = new List<IOperation>();
-        var microsofts = new List<IOperation>();
-        foreach (var compilation in Compilations.Where(compilation => !IsTest(compilation)))
+        var registrations = Compilations
+            .Where(compilation => !IsTest(compilation))
+            .Select(compilation => StringLocalizerRegistrations.Read(compilation, compilation.SyntaxTrees, tree => ModelOf(compilation, tree)))
+            .ToList();
+        IInvocationOperation[] adapters = [.. registrations.SelectMany(found => found.Adapters)];
+        if (adapters.Length == 0)
         {
-            var comparison = compilation.Language == LanguageNames.VisualBasic ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-            foreach (var tree in compilation.SyntaxTrees)
-            {
-                foreach (var token in tree.GetRoot().DescendantTokens())
-                {
-                    if (!string.Equals(token.ValueText, AdapterRegistration, comparison) && !token.ValueText.EndsWith(LocalizationSuffix, comparison)
-                        || CallAbove(ModelOf(compilation, tree), token) is not IInvocationOperation { TargetMethod: var method } invocation)
-                    {
-                        continue;
-                    }
-
-                    var containingNamespace = method.ContainingNamespace?.ToDisplayString();
-                    if (method.Name == AdapterRegistration && containingNamespace == AdapterNamespace)
-                    {
-                        adapters.Add(invocation);
-                    }
-                    else if (method.Name.EndsWith(LocalizationSuffix, StringComparison.Ordinal) && containingNamespace?.StartsWith("Microsoft.", StringComparison.Ordinal) == true)
-                    {
-                        microsofts.Add(invocation);
-                    }
-                }
-            }
+            return registrations.Exists(found => found.HasUnboundAdapter) ? (null, "the call registering Forma's adapter doesn't compile in the run") : (false, null);
         }
 
-        return adapters.Count > 0
-            && microsofts.All(microsoft => adapters.Any(adapter => RunsBefore(adapter, microsoft)))
-            && Answers("Microsoft.Extensions.Localization.IStringLocalizerFactory", implementation => implementation.ContainingAssembly?.Name == AdapterNamespace)
-            && Answers("Microsoft.Extensions.Localization.IStringLocalizer`1", implementation => implementation.MetadataName == "StringLocalizer`1" && implementation.ContainingNamespace?.ToDisplayString() == "Microsoft.Extensions.Localization");
-    }
-
-    // Whether one call's statement comes before another's in the same block, which runs them in that order.
-    private static bool RunsBefore(IOperation earlier, IOperation later)
-        => Statement(earlier) is { Parent: IBlockOperation block } first
-            && Statement(later) is { Parent: IBlockOperation laterBlock } second
-            && block.Syntax == laterBlock.Syntax
-            && first.Syntax.SpanStart < second.Syntax.SpanStart;
-
-    private static IOperation? Statement(IOperation operation)
-    {
-        for (var current = operation; current.Parent is { } parent; current = parent)
+        IInvocationOperation? unordered = null;
+        foreach (var microsoft in registrations.SelectMany(found => found.Microsofts).Where(microsoft => !adapters.Any(adapter => StringLocalizerRegistrations.RunsBefore(adapter, microsoft))))
         {
-            if (parent is IBlockOperation)
+            if (adapters.Any(adapter => StringLocalizerRegistrations.RunsBefore(microsoft, adapter) && StringLocalizerRegistrations.OnSameCollection(microsoft, adapter))
+                && StringLocalizerRegistrations.RunsBeforeEveryAdapter(microsoft, adapters))
             {
-                return current;
+                return (false, null);
             }
+
+            unordered ??= microsoft;
         }
 
-        return null;
+        if (!Answers("Microsoft.Extensions.Localization.IStringLocalizerFactory", implementation => implementation.ContainingAssembly?.Name == AdapterNamespace)
+            || !Answers("Microsoft.Extensions.Localization.IStringLocalizer`1", implementation => implementation.MetadataName == "StringLocalizer`1" && implementation.ContainingNamespace?.ToDisplayString() == "Microsoft.Extensions.Localization"))
+        {
+            return (false, null);
+        }
+
+        if (unordered is null)
+        {
+            return (true, null);
+        }
+
+        var place = unordered.Syntax.GetLocation().GetLineSpan();
+        return (null, $"the run can't tell whether Forma's adapter is registered before the call to '{unordered.TargetMethod.Name}' at {Path.GetFileName(place.Path)}({place.StartLinePosition.Line + 1})");
     }
 
     // Whether every registration the run's product code writes for a contract is one the adapter makes.

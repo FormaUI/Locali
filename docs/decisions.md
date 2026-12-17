@@ -628,7 +628,7 @@ cause.*
 
 ### D28. Forma's adapter registered after Microsoft's localization is reported
 
-*Accepted. December 17, 2026. Decided by the maintainer, on what D19's RESX example found: an application registering
+*Implemented. December 17, 2026. Decided by the maintainer, on what D19's RESX example found: an application registering
 Forma's adapter for `IStringLocalizer` after Microsoft's localization has Microsoft's localizer answer every lookup, and
 no rule reported it.*
 

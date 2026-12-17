@@ -91,6 +91,14 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   `.resx` file outside `.locales`, so no runtime reads it, as
   [D27](docs/decisions.md#d27-a-locale-file-the-build-compiles-is-reported) decides. Remove the file from the
   project's `EmbeddedResource` items, and Forma's build embeds it as written.
+- [LOC0220](docs/linting-rules.md#loc0220--formas-adapter-registered-after-microsofts-localization), a warning,
+  reports a call to `AddFormaStringLocalizerAdapter` that runs after a call registering Microsoft's localization on
+  the same service collection, which registers nothing, as
+  [D28](docs/decisions.md#d28-formas-adapter-registered-after-microsofts-localization-is-reported) decides. Where the
+  run can't tell which runs first, a lookup through `IStringLocalizer` counts as unchecked under `adapterUnknown`,
+  naming Microsoft's call, where it went uncounted. A call chained on the adapter's runs after it, and
+  `UseRequestLocalization`, which configures the request's culture, no longer counts as registering Microsoft's
+  localization.
 - An F# project's build is asked for its formats too, so its locale files are read through them, and through the
   formats of each application referencing it, while its callsites go unread. An F# project is held to the runtime
   Locali targets, and one loaded without its restore output is

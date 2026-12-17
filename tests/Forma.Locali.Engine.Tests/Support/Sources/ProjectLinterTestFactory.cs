@@ -36,6 +36,7 @@ public static class ProjectLinterTestFactory
             new LocaleFileWithoutFormatChecker(),
             new UnrecordedLocalePackChecker(),
             new CompiledLocaleFileChecker(),
+            new LateAdapterRegistrationChecker(),
             new LoadingBuildErrorChecker(),
         ];
 

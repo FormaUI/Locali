@@ -69,6 +69,7 @@ public static class LintingCodes
             UnlocalizedType,
             MissingGenderOther,
             UnsuppliedGenderArgument,
+            LateAdapterRegistration,
         ];
 
     /// <summary>The identifiers of the rules this linter has retired, which no run reports, and which a linting configuration still naming is told of in an obsolete notice.</summary>
@@ -433,4 +434,10 @@ public static class LintingCodes
         "LOC0219",
         LintingSeverity.Error,
         "A gender expression names an argument the lookup does not supply, so it always selects its 'other' field.");
+
+    /// <summary>Forma's adapter for Microsoft's IStringLocalizer is registered after Microsoft's localization on the same service collection.</summary>
+    public static LintingCode LateAdapterRegistration { get; } = new(
+        "LOC0220",
+        LintingSeverity.Warning,
+        "Forma's adapter for Microsoft's IStringLocalizer is registered after Microsoft's localization on the same service collection, so it registers nothing and Microsoft's localizer answers every lookup through IStringLocalizer.");
 }

@@ -12,13 +12,22 @@ internal static class LookupCoverages
     private const string KeyNotWritten = "keyNotWritten";
     private const string KeyFromParameter = "keyFromParameter";
     private const string NotCompiled = "notCompiled";
+    private const string AdapterUnknown = "adapterUnknown";
 
     /// <summary>The coverage of a run's lookups.</summary>
     /// <param name="lookups">The lookups writing their key, each with the types the flow settled for it, the entries each reading of its project read for each assembly, and the assembly of the project holding it.</param>
     /// <param name="unreadKeys">Where a lookup writes its key as an expression.</param>
     /// <param name="unforwarded">The keys taken from a parameter that some call writes otherwise, or that no call of the run writes at all.</param>
     /// <param name="uncompiled">The lookups the compilation can't bind.</param>
-    public static LookupCoverage Of(IReadOnlyList<(LocalizerLookup Lookup, IReadOnlyList<RunLocalizations> Readings, string? ReaderAssembly)> lookups, IReadOnlyList<FileLinePositionSpan> unreadKeys, IReadOnlyList<ForwardedKey> unforwarded, IReadOnlyList<UncompiledLookup> uncompiled)
+    /// <param name="unanswered">The keys of the lookups through Microsoft's <c>IStringLocalizer</c> where the run can't tell whether Forma's adapter answers them.</param>
+    /// <param name="unansweredWhy">Why the run can't tell whether Forma's adapter answers those lookups, in a clause.</param>
+    public static LookupCoverage Of(
+        IReadOnlyList<(LocalizerLookup Lookup, IReadOnlyList<RunLocalizations> Readings, string? ReaderAssembly)> lookups,
+        IReadOnlyList<FileLinePositionSpan> unreadKeys,
+        IReadOnlyList<ForwardedKey> unforwarded,
+        IReadOnlyList<UncompiledLookup> uncompiled,
+        IReadOnlyList<FileLinePositionSpan> unanswered,
+        string? unansweredWhy)
     {
         int fullyChecked = 0, partiallyChecked = 0, notChecked = 0, byAnalysis = 0, byVerifiedHint = 0, byHint = 0;
         var reasons = new SortedDictionary<string, int>(StringComparer.Ordinal);
@@ -118,10 +127,16 @@ internal static class LookupCoverages
                     : "The lookup doesn't compile in the run, so no rule could check what it reads."));
         }
 
-        var unread = unreadKeys.Count + unforwarded.Count + uncompiled.Count;
+        foreach (var key in unanswered)
+        {
+            uncheckedLookups.Add(Unread(key, [AdapterUnknown], $"The run can't tell whether Forma's adapter answers the lookup through Microsoft's IStringLocalizer, since {unansweredWhy}, so no rule could check what it reads."));
+        }
+
+        var unread = unreadKeys.Count + unforwarded.Count + uncompiled.Count + unanswered.Count;
         Count(Enumerable.Repeat(KeyNotWritten, unreadKeys.Count));
         Count(Enumerable.Repeat(KeyFromParameter, unforwarded.Count));
         Count(Enumerable.Repeat(NotCompiled, uncompiled.Count));
+        Count(Enumerable.Repeat(AdapterUnknown, unanswered.Count));
 
         return new LookupCoverage(lookups.Count + unread, fullyChecked, partiallyChecked, notChecked + unread, new LookupEvidence(byAnalysis, byVerifiedHint, byHint), reasons)
         {

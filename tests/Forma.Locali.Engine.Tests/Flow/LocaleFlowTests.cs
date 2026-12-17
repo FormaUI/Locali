@@ -2031,6 +2031,140 @@ public sealed class LocaleFlowTests
     }
 
     [Fact]
+    public void Should_hold_a_lookup_through_Microsofts_localizer_to_its_type_where_the_application_configures_request_localization()
+    {
+        // Act — configuring the request's culture registers nothing, wherever it runs.
+        var site = Single(Resolve(StringLocalizerFakeData.Declarations + """
+            namespace Microsoft.AspNetCore.Builder
+            {
+                public interface IApplicationBuilder;
+
+                public static class ApplicationBuilderExtensions
+                {
+                    public static IApplicationBuilder UseRequestLocalization(this IApplicationBuilder app) => app;
+                }
+            }
+
+            namespace Scratch
+            {
+                public static class Host
+                {
+                    public static void Register(IServiceCollection services) => Forma.Framework.Localization.StringLocalizerAdapter.ServiceCollectionExtensions.AddFormaStringLocalizerAdapter(services);
+
+                    public static void Configure(Microsoft.AspNetCore.Builder.IApplicationBuilder app) => Microsoft.AspNetCore.Builder.ApplicationBuilderExtensions.UseRequestLocalization(app);
+                }
+
+                public sealed class Checkout(Microsoft.Extensions.Localization.IStringLocalizer<Checkout> localizer)
+                {
+                    public string Title => localizer["Checkout"].Value;
+                }
+            """), "Checkout");
+
+        // Assert
+        Assert.Equal("Checkout", Assert.Single(site.Origins).Type.Name);
+    }
+
+    [Fact]
+    public void Should_hold_a_lookup_through_Microsofts_localizer_to_its_type_where_Microsofts_localization_is_chained_on_Formas_adapter()
+    {
+        // Act — the call the other is chained on runs first.
+        var site = Single(Resolve(StringLocalizerFakeData.Declarations + """
+            namespace Scratch
+            {
+                public static class Host
+                {
+                    public static void Register(IServiceCollection services) => Forma.Framework.Localization.StringLocalizerAdapter.ServiceCollectionExtensions.AddFormaStringLocalizerAdapter(services).AddLocalization();
+                }
+
+                public sealed class Checkout(Microsoft.Extensions.Localization.IStringLocalizer<Checkout> localizer)
+                {
+                    public string Title => localizer["Checkout"].Value;
+                }
+            """), "Checkout");
+
+        // Assert
+        Assert.Equal("Checkout", Assert.Single(site.Origins).Type.Name);
+    }
+
+    [Fact]
+    public void Should_tell_it_cannot_say_whether_Formas_adapter_answers_where_Microsofts_localization_registers_in_another_method()
+    {
+        // Arrange — which of the two methods runs first turns on code the run doesn't follow.
+        var compilation = CompilationTestFactory.Referenced(Usings + StringLocalizerFakeData.Declarations + """
+            namespace Scratch
+            {
+                public static class Host
+                {
+                    public static void RegisterForma(IServiceCollection services) => Forma.Framework.Localization.StringLocalizerAdapter.ServiceCollectionExtensions.AddFormaStringLocalizerAdapter(services);
+
+                    public static void RegisterMicrosoft(IServiceCollection services) => services.AddLocalization();
+                }
+            }
+            """);
+
+        // Act
+        var flow = new LocaleFlow([new LoadedProject("Scratch.csproj", compilation, false, false)], [], []);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Null(flow.AdapterAnswersStringLocalizer),
+            () => Assert.Contains("registered before the call to 'AddLocalization'", flow.AdapterAnswerUnknown, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Should_tell_it_cannot_say_whether_Formas_adapter_answers_where_another_adapter_call_may_register_it_before_Microsofts_localization()
+    {
+        // Arrange — the helper's call registers the adapter first wherever the helper runs before Microsoft's localization.
+        var compilation = CompilationTestFactory.Referenced(Usings + StringLocalizerFakeData.Declarations + """
+            namespace Scratch
+            {
+                public static class Host
+                {
+                    public static void Register(IServiceCollection services)
+                    {
+                        AddBilling(services);
+                        services.AddLocalization();
+                        Forma.Framework.Localization.StringLocalizerAdapter.ServiceCollectionExtensions.AddFormaStringLocalizerAdapter(services);
+                    }
+
+                    private static void AddBilling(IServiceCollection services) => Forma.Framework.Localization.StringLocalizerAdapter.ServiceCollectionExtensions.AddFormaStringLocalizerAdapter(services);
+                }
+            }
+            """);
+
+        // Act
+        var flow = new LocaleFlow([new LoadedProject("Scratch.csproj", compilation, false, false)], [], []);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Null(flow.AdapterAnswersStringLocalizer),
+            () => Assert.Contains("registered before the call to 'AddLocalization'", flow.AdapterAnswerUnknown, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Should_tell_it_cannot_say_whether_Formas_adapter_answers_where_its_registration_does_not_compile()
+    {
+        // Arrange — the call names the adapter's registration, which the compilation can't find.
+        var compilation = CompilationTestFactory.Referenced(Usings + StringLocalizerFakeData.Declarations + """
+            namespace Scratch
+            {
+                public static class Host
+                {
+                    public static void Register(IServiceCollection services) => services.AddFormaStringLocalizerAdapter();
+                }
+            }
+            """);
+
+        // Act
+        var flow = new LocaleFlow([new LoadedProject("Scratch.csproj", compilation, false, false)], [], []);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Null(flow.AdapterAnswersStringLocalizer),
+            () => Assert.Contains("doesn't compile", flow.AdapterAnswerUnknown, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Should_leave_out_a_lookup_through_Microsofts_localizer_where_view_localization_registers_Microsofts_first()
     {
         // Act — view localization registers Microsoft's localization of its own.

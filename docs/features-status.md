@@ -81,7 +81,7 @@ rule:
   counts as unchecked, and a project whose loading build reports an error is a warning the summary counts.
 - [D27](decisions.md#d27-a-locale-file-the-build-compiles-is-reported), built: a file carrying a format's marker
   that its build compiles is reported.
-- [D28](decisions.md#d28-formas-adapter-registered-after-microsofts-localization-is-reported): Forma's adapter
+- [D28](decisions.md#d28-formas-adapter-registered-after-microsofts-localization-is-reported), built: Forma's adapter
   registered after Microsoft's localization is reported, which is RESX's third misstep.
 
 YAML found that an application never reads a locale pack it references as a project, since Forma's packaged build

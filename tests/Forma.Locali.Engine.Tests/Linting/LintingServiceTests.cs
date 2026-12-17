@@ -2819,6 +2819,46 @@ public sealed class LintingServiceTests
     }
 
     [Fact]
+    public async Task Should_count_a_lookup_through_Microsofts_localizer_as_unchecked_where_the_run_cannot_tell_whether_Formas_adapter_answers_it()
+    {
+        // Arrange — which of the two registering methods runs first turns on code the run doesn't follow.
+        using var directory = new TempDirectory();
+        var project = directory.Write(Path.Combine("Checkout", "Scratch.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var source = directory.Write(Path.Combine("Checkout", "Checkout.cs"), $$"""
+            using Microsoft.Extensions.DependencyInjection;
+
+            {{StringLocalizerFakeData.Declarations}}
+            namespace Scratch
+            {
+                public static class Host
+                {
+                    public static void RegisterForma(IServiceCollection services) => Forma.Framework.Localization.StringLocalizerAdapter.ServiceCollectionExtensions.AddFormaStringLocalizerAdapter(services);
+
+                    public static void RegisterMicrosoft(IServiceCollection services) => services.AddLocalization();
+                }
+
+                public sealed class Checkout(Microsoft.Extensions.Localization.IStringLocalizer<Checkout> localizer)
+                {
+                    public string Title => localizer["Checkout"].Value;
+                }
+            }
+            """);
+        directory.Write(Path.Combine("Checkout", ".locales", "Checkout.he.json"), LocalizationFileFakeData.Valid);
+        var loader = new StubProjectLoader(new LoadedProject(project, CompilationTestFactory.ReferencedFiles("Scratch", source), false, false));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        var coverage = result.Coverage;
+        var entry = Assert.Single(coverage.UncheckedLookups);
+        Assert.Multiple(
+            () => Assert.Equal((1, 0, 1), (coverage.Lookups, coverage.FullyChecked, coverage.Unchecked)),
+            () => Assert.Equal(new Dictionary<string, int> { ["adapterUnknown"] = 1 }, coverage.Reasons),
+            () => Assert.Contains("registered before the call to 'AddLocalization'", entry.Explanation, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Should_tell_how_a_hint_lets_consumers_check_a_public_library_methods_key()
     {
         // Arrange — the library's own run makes no call writing the key, which its consumers write outside the run.

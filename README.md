@@ -282,11 +282,13 @@ left short of fully checked: the kind of place a path ended, as `customFactory` 
 project of the run builds, `unavailableFormat` for a type whose locale files the run left some or
 all of unread, as through a format it can't use, `notFollowed` for a lookup found without a bound compilation, or in
 code no instance runs, `notCompiled` for a lookup the compilation can't bind, naming the
-compiler's error, `keyNotWritten` for a key written as an expression, or `keyFromParameter`
-for a key a parameter takes that some call writes otherwise; and `uncheckedLookups`, each lookup
-counted unchecked with its `path`, `line`, `column`, `reasons` and an `explanation` of what kept
-it unchecked, which for a library's public method whose key its consumers write names the key
-hint that lets their runs check the calls they make. `referencesReadFromBuiltAssembly` lists
+compiler's error, `adapterUnknown` for a lookup through Microsoft's `IStringLocalizer` where the
+run can't tell whether Forma's adapter answers it, `keyNotWritten` for a key written as an
+expression, or `keyFromParameter` for a key a parameter takes that some call writes otherwise;
+and `uncheckedLookups`, each lookup counted unchecked with its `path`, `line`, `column`,
+`reasons` and an `explanation` of what kept it unchecked, which for a library's public method
+whose key its consumers write names the key hint that lets their runs check the calls they
+make. `referencesReadFromBuiltAssembly` lists
 each referenced project the run read from the assembly its build wrote, its reference assembly
 missing, and `referencesCompiledFromSource` each it compiled from source, no assembly of its
 build being on disk. `projectsWithUnreadCode` lists each project whose code the run doesn't
@@ -380,11 +382,14 @@ method writes the parameter first, or reads it in a lambda, a local function or 
 A lookup through Microsoft's `IStringLocalizer`, written as `localizer["Checkout"]` with a
 literal key, is a lookup of Forma's where the run has Forma's adapter answer it: its product
 code calls `AddFormaStringLocalizerAdapter` ahead of any call registering Microsoft's
-localization, `AddLocalization` or `AddViewLocalization` among them, in the same block, since
-whichever registers first answers, and registers neither localizer contract itself. Its key is
-held to the entries of the type `IStringLocalizer<T>` names, and to nothing else, since the
-localizer fills a composite key, `Total: {0:C}`, with `string.Format`, which no rule of Forma's
-reads; elsewhere the localizer reads its own resources and the lookup is left alone.
+localization on a service collection, `AddLocalization` or `AddViewLocalization` among them,
+since whichever registers first answers, and registers neither localizer contract itself. A
+call runs ahead of another where the other is chained on it, or where its statement comes first
+in the same block. Its key is held to the entries of the type `IStringLocalizer<T>` names, and
+to nothing else, since the localizer fills a composite key, `Total: {0:C}`, with
+`string.Format`, which no rule of Forma's reads; elsewhere the localizer reads its own resources
+and the lookup is left alone. Where the run can't tell which registers first, as where the two
+calls sit in different methods, the lookup counts as unchecked under `adapterUnknown`.
 
 A lookup's type is found on the semantic path by following its receiver back to where the
 localization runtime decided it: a locale the factory the host registers creates for a type,
@@ -494,6 +499,7 @@ under 100, a file rule in the 100s, and a callsite rule in the 200s.
 | LOC0217 | Warning | A type lookups read has no entries of its own in any culture its assembly's locale files carry |
 | LOC0218 | Warning | A gender expression omits `other` |
 | LOC0219 | Error | A gender expression reads a name nothing supplies |
+| LOC0220 | Warning | Forma's adapter for `IStringLocalizer` is registered after Microsoft's localization on the same service collection, so it registers nothing |
 
 ## Contributing
 

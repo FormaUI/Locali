@@ -549,7 +549,9 @@ public sealed class LintingService(
             [.. checkedProjects.SelectMany((entry, index) => entry.Callsites.Select(lookup => (lookup, (IReadOnlyList<RunLocalizations>)checkedAgainst[index], entry.Project.Compilation?.AssemblyName)))],
             [.. linted.SelectMany(entry => entry.Sources.UnreadKeys)],
             [.. forwarded.Unforwarded.Where(key => wanted.Contains(key.Key.Path))],
-            [.. linted.SelectMany(entry => entry.Sources.UncompiledLookups).Where(lookup => !lookup.UsesStringLocalizer || flow.AdapterAnswersStringLocalizer)]);
+            [.. linted.SelectMany(entry => entry.Sources.UncompiledLookups).Where(lookup => !lookup.UsesStringLocalizer || flow.AdapterAnswersStringLocalizer != false)],
+            flow.AdapterAnswerUnknown is null ? [] : [.. linted.SelectMany(entry => entry.Sources.Callsites).Where(lookup => lookup.UsesStringLocalizer).Select(lookup => lookup.Key.Location)],
+            flow.AdapterAnswerUnknown);
 
         return (diagnostics, coverage, formatReports);
     }

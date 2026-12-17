@@ -98,6 +98,17 @@ public sealed class ProjectContext(
         _reported.Add(new LintingDiagnostic(path, 1, 1, code.DefaultSeverity, code, message) { RestsOnUnreadFiles = restsOnUnreadFiles });
     }
 
+    /// <summary>Reports against a place in the project's code.</summary>
+    /// <param name="code">The rule reporting.</param>
+    /// <param name="location">The place the diagnostic is about.</param>
+    /// <param name="message">What is wrong, in a sentence.</param>
+    public void Report(LintingCode code, FileLinePositionSpan location, string message)
+    {
+        ArgumentNullException.ThrowIfNull(code);
+
+        _reported.Add(new LintingDiagnostic(location.Path, location.StartLinePosition.Line + 1, location.StartLinePosition.Character + 1, code.DefaultSeverity, code, message));
+    }
+
     /// <summary>Reports against the key a callsite writes.</summary>
     /// <param name="code">The rule reporting.</param>
     /// <param name="site">The callsite whose key the diagnostic is about.</param>
