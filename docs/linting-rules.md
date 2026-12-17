@@ -63,10 +63,12 @@ application of the run, since placing an application's own files takes its code.
 - An application reads its own files and lookups, and those of each project it references,
   directly or through another, through the formats its build gives. A test project speaks for no
   application.
-- An application reads a locale pack it references only where its build records the pack, as
-  its runtime does. A pack its build doesn't record, which LOC0128 reports, is unread in the
-  application's reading and answers none of its lookups. Applications share a reading only where
-  they leave the same packs unrecorded.
+- An application reads a locale pack of the run it reaches only where its runtime reads the
+  pack, as LOC0128 sets out: where its build, or the build of an assembly it references, records
+  the pack. Any other pack it reaches is unread in the application's reading and answers none of
+  its lookups. An application running code that writes `LocalizationOptions.LocalePacks`, or code
+  the run can't read that may, reads every pack it reaches. Applications share a reading only
+  where they leave the same packs unread.
 - A library's build hands an application the files of its own formats and each file it embeds
   by name, whatever its extension. In an application's reading, a library's locale files are
   those of these the application's formats read.
@@ -1037,9 +1039,10 @@ carrying the `LocalePackCulture` metadata a pack's build writes. An application'
 pack with the `LocalePack` attribute Forma's runtime reads the application's packs from. Once per
 pack, at the application's project file, naming the pack.
 
-**Why it matters.** The runtime reads the packs the application's build recorded and no other, so
-in the pack's cultures every text it carries renders in the source language, or as another source
-gives it. The run reads the application without the pack, as its runtime does.
+**Why it matters.** The runtime reads only the packs recorded in the application or in an assembly
+loaded beside it, and those its code writes into `LocalizationOptions.LocalePacks`, so in the
+pack's cultures every text it carries renders in the source language, or as another source gives
+it. The run reads the application without the pack, as its runtime does.
 
 **What fixes it.** Reference the pack's package with its build assets, whose build file records
 the pack in the application. Forma's build records a pack referenced as a project where it answers
@@ -1051,6 +1054,14 @@ the pack in the application. Forma's build records a pack referenced as a projec
   compile.
 - The referenced assembly is no project of the run declaring `IsLocalePack` and carries no
   `LocalePackCulture` metadata, so the run can't tell it's a pack.
+- An assembly the application references records the pack. The runtime reads a marked assembly's
+  records where no marked entry assembly starts the application, as on Android and iOS, and the
+  application's code may read any assembly's through `LocalizationOptions.WithRecordedLocales`.
+- Code the application runs, its own or that of an assembly it references, writes
+  `LocalizationOptions.LocalePacks`, so its runtime may read any pack. Code the run can't read
+  counts as writing it where it references Forma's localization: a project whose code goes
+  unread, and an assembly the run holds as a reference assembly, which keeps no code. So does an
+  assembly missing from the application's compilation.
 
 ## Callsites (LOC0200–LOC0299)
 

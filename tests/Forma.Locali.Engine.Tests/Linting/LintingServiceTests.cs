@@ -1434,7 +1434,45 @@ public sealed class LintingServiceTests
         var unread = Assert.Single(Assert.Single(result.Formats, report => report.Project == project).UnreadFiles);
         Assert.Multiple(
             () => Assert.Equal(Path.Combine(directory.Root, "Packs", "Contoso.App", "Page.he.loc"), unread.Path),
-            () => Assert.Contains("references its pack, 'Contoso.App.Locales.Hebrew.csproj', which its build doesn't record", unread.Reason, StringComparison.Ordinal));
+            () => Assert.Contains("reaches its pack, 'Contoso.App.Locales.Hebrew.csproj', which its build doesn't record", unread.Reason, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Should_report_a_key_only_a_pack_the_application_reaches_through_a_library_and_does_not_record_answers()
+    {
+        // Arrange — the library references the pack where the application can't see it, so the application's build records no pack and
+        // its runtime never reads one.
+        using var directory = new TempDirectory();
+        var (pack, packProject) = LinePack(directory);
+        directory.Write(Path.Combine(".locales", "Page.he.loc"), LineFile("he", "Today=Hayom"));
+        var library = CompilationTestFactory.Referencing("Contoso.Widgets", [CompilationTestFactory.MetadataOf(pack)]);
+        var libraryProject = new LoadedProject(directory.Write(Path.Combine("Widgets", "Contoso.Widgets.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />"""), library, false, false);
+        var app = Application("Contoso.App", library, WritePage(directory));
+        var loader = new StubProjectLoader(packProject, libraryProject, LineProject(directory.Write("Contoso.App.csproj", """<Project Sdk="Microsoft.NET.Sdk" />"""), app));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal([LintingCodes.MissingLocalization], result.Diagnostics.Codes());
+    }
+
+    [Fact]
+    public async Task Should_read_a_pack_the_applications_build_does_not_record_where_its_code_names_packs_in_its_options()
+    {
+        // Arrange — the runtime reads each pack the options name beside the recorded ones, which may be this one.
+        using var directory = new TempDirectory();
+        var (pack, packProject) = LinePack(directory);
+        directory.Write(Path.Combine(".locales", "Page.he.loc"), LineFile("he", "Today=Hayom"));
+        var startup = directory.Write("Startup.cs", "public static class Startup { public static Forma.Framework.Localization.LocalizationOptions Options() => new() { LocalePacks = [] }; }");
+        var app = Application("Contoso.App", pack, WritePage(directory), startup);
+        var loader = new StubProjectLoader(packProject, LineProject(directory.Write("Contoso.App.csproj", """<Project Sdk="Microsoft.NET.Sdk" />"""), app));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Empty(result.Diagnostics);
     }
 
     [Fact]

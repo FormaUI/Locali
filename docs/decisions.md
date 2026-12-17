@@ -506,13 +506,18 @@ for adoption, as a format a host builds and Locali diagnoses, never one Forma sh
 *Implemented. December 17, 2026. Decided by the maintainer, on what D19's YAML example found: a pack its store references
 as a project, which the store's build doesn't record, is never read at run time, while a run read it.*
 
-- **Decided:** an application's reading takes a locale pack only where the application's build records it, with the
-  `LocalePackAttribute` Forma's runtime reads the application's packs from. A pack an application references, as a
-  project or a package, that its build doesn't record is LOC0128, an error, since the runtime never reads it.
-- **Why:** the runtime reads the packs the application's build recorded and no other. A reading that takes a pack the
-  build didn't record checks a culture the runtime never answers, and says nothing.
+- **Decided:** an application's reading takes a locale pack only where the application's build, or that of an
+  assembly it references, records it, with the `LocalePackAttribute` Forma's runtime reads the application's packs
+  from. A pack an application references, as a project or a package, that neither its build nor that of an assembly
+  it references records is LOC0128, an error, since the runtime never reads it. An application running code that
+  writes `LocalizationOptions.LocalePacks` may read any pack, as Forma's runtime does, and so may one running code
+  the run can't read that references Forma's localization.
+- **Why:** the runtime reads only the packs recorded in the application or in an assembly loaded beside it, and those
+  its options name. A reading that takes a pack the runtime never reads checks a culture the runtime never answers,
+  and says nothing.
 - **Turned down:** leaving an unrecorded pack's files unread with a notice alone, which never fails a run, where the
-  runtime certainly never reads the pack.
+  runtime certainly never reads the pack; reading a marked application's own records alone, since its runtime reads
+  each marked assembly's where no entry assembly starts it, as on Android and iOS.
 
 ### D22. An ICU expression is reported where it's written
 

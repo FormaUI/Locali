@@ -565,7 +565,7 @@ public sealed class LintingService(
             .Select(named => new UnreadFile(
                 named.File.Path,
                 named.IsUnrecorded
-                    ? $"'{Path.GetFileName(reader.Path)}' references its pack, '{named.Pack}', which its build doesn't record, so its runtime never reads it"
+                    ? $"'{Path.GetFileName(reader.Path)}' reaches its pack, '{named.Pack}', which its build doesn't record, so its runtime never reads it"
                     : $"'{Path.GetFileName(reader.Path)}' doesn't reference its pack, '{named.Pack}', which may keep entries for '{assemblyName}'"))];
         string[] files = [.. MayBeLocaleFilesOf(target, reading, delivery, project.Path).Select(Path.GetFullPath)];
         var undelivered = files.Where(file => delivery.Delivers(projectPath, file) is null).ToHashSet(StringComparer.OrdinalIgnoreCase);

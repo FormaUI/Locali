@@ -68,7 +68,7 @@ internal sealed class ProjectReadings
         var references = ReferencesOf(byPath);
 
         var applications = byPath.Where(pair => pair.Value.Any(IsApplication)).Select(pair => pair.Key).Order(StringComparer.Ordinal).ToArray();
-        var unrecorded = UnrecordedPacksOf(byPath, applications);
+        var unrecorded = UnrecordedPacksOf(byPath, references, applications);
         var hosts = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         foreach (var application in applications)
         {
@@ -218,23 +218,27 @@ internal sealed class ProjectReadings
             StringComparer.OrdinalIgnoreCase);
     }
 
-    // The locale packs of the run each application references that its build doesn't record, by the application's full path.
-    private static Dictionary<string, IReadOnlySet<string>> UnrecordedPacksOf(Dictionary<string, LoadedProject[]> byPath, string[] applications)
+    // The locale packs of the run each application reaches that its runtime never reads, by the application's full path: none where its
+    // runtime may read any.
+    private static Dictionary<string, IReadOnlySet<string>> UnrecordedPacksOf(Dictionary<string, LoadedProject[]> byPath, Dictionary<string, string[]> references, string[] applications)
     {
-        var packs = byPath
-            .SelectMany(pair => pair.Value.Where(project => project.IsLocalePack).Select(project => (Name: project.Compilation?.AssemblyName, Path: pair.Key)))
-            .Where(pack => pack.Name is { Length: > 0 })
-            .ToLookup(pack => pack.Name!, pack => pack.Path, StringComparer.OrdinalIgnoreCase);
-        var names = packs.Select(pack => pack.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        LoadedProject[] projects = [.. byPath.Values.SelectMany(group => group)];
+        var packs = byPath.Where(pair => pair.Value.Any(project => project.IsLocalePack)).ToDictionary(pair => pair.Key, pair => ApplicationLocalePacks.NamesOfPacks(pair.Value), StringComparer.OrdinalIgnoreCase);
 
-        return applications.ToDictionary(
-            application => application,
-            application => (IReadOnlySet<string>)byPath[application]
-                .Where(IsApplication)
-                .SelectMany(project => ApplicationLocalePacks.UnrecordedBy(project.Compilation!, names))
-                .SelectMany(name => packs[name])
-                .ToHashSet(StringComparer.OrdinalIgnoreCase),
-            StringComparer.OrdinalIgnoreCase);
+        IReadOnlySet<string> UnreadBy(string application)
+        {
+            var read = byPath[application].Where(IsApplication).Select(project => ApplicationLocalePacks.ReadBy(project, projects)).ToArray();
+            if (read.Any(names => names is null))
+            {
+                return FrozenSet<string>.Empty;
+            }
+
+            return Reach(references, [application])
+                .Where(path => packs.TryGetValue(path, out var names) && !names.Any(name => read.Any(set => set!.Contains(name))))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        }
+
+        return applications.ToDictionary(application => application, UnreadBy, StringComparer.OrdinalIgnoreCase);
     }
 
     private static HashSet<string> Reach(Dictionary<string, string[]> references, IEnumerable<string> projects, IReadOnlySet<string>? excluded = null)

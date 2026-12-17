@@ -110,6 +110,18 @@ public static class CompilationTestFactory
         return MetadataReference.CreateFromImage(image.ToArray());
     }
 
+    /// <summary>The assembly a compilation builds, holding its members' bodies, as a package carries one.</summary>
+    /// <param name="compilation">The compilation building the assembly.</param>
+    public static MetadataReference ImageOf(Compilation compilation)
+    {
+        ArgumentNullException.ThrowIfNull(compilation);
+
+        using var image = new MemoryStream();
+        Emit(compilation, image, metadataOnly: false);
+
+        return MetadataReference.CreateFromImage(image.ToArray());
+    }
+
     /// <summary>A reference to the assembly a compilation builds, written to a file as the build writes it, holding no member's body where it is a reference assembly.</summary>
     /// <param name="compilation">The compilation building the assembly.</param>
     /// <param name="path">The file to write the assembly to.</param>

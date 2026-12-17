@@ -26,13 +26,7 @@ public sealed class UnrecordedLocalePackChecker : IProjectRuleChecker
             return;
         }
 
-        var packs = context.Projects
-            .Where(candidate => candidate.IsLocalePack)
-            .Select(candidate => candidate.Compilation?.AssemblyName)
-            .OfType<string>()
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var pack in ApplicationLocalePacks.UnrecordedBy(compilation, packs))
+        foreach (var pack in ApplicationLocalePacks.UnreadBy(project, context.Projects))
         {
             context.Report(
                 Code,
