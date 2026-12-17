@@ -88,7 +88,13 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   project whose loading build reports an error, or leaves out a reference it can't resolve, as
   [D30](docs/decisions.md#d30-a-reference-the-loading-build-leaves-out-is-reported) decides, is
   [LOC0035](docs/linting-rules.md#loc0035--a-project-whose-loading-build-reported-an-error), a warning, which the
-  summary counts and the JSON report lists under `loadingBuildErrors` whatever `--severity` filters.
+  summary counts and the JSON report lists under `loadingBuildErrors` whatever `--severity` filters. A lookup on a
+  type of a project lying beyond the folder or the one file the run reads, or excluded from it, as a library beside
+  the application a run was given, counts unchecked under `unreadProject`, naming the project, as
+  [D32](docs/decisions.md#d32-a-lookup-on-a-project-the-run-doesnt-read-counts-unchecked) decides, where it counted
+  as checked against files the run never read, or under `unavailableEntries` where the library was built. A locale
+  pack lying beyond the run is read as one whose files the run left unread, so a finding its entries could answer is
+  inconclusive.
 - [LOC0129](docs/linting-rules.md#loc0129--a-locale-file-the-build-compiles), a warning, reports a file carrying the
   marker of a format the run knows that its project's build compiles into a binary resource, as the SDK compiles a
   `.resx` file outside `.locales`, so no runtime reads it, as

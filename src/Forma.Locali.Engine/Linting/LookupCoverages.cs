@@ -13,6 +13,7 @@ internal static class LookupCoverages
     private const string KeyFromParameter = "keyFromParameter";
     private const string NotCompiled = "notCompiled";
     private const string AdapterUnknown = "adapterUnknown";
+    private const string UnreadProject = "unreadProject";
 
     /// <summary>The coverage of a run's lookups.</summary>
     /// <param name="lookups">The lookups writing their key, each with the types the flow settled for it, the entries each reading of its project read for each assembly, and the assembly of the project holding it.</param>
@@ -40,13 +41,14 @@ internal static class LookupCoverages
         }
 
         // A lookup is checked against each certain type whose entries a reading reads, from the project building the type's assembly, and
-        // falls short where any reading left files unread that may hold them; what kept it short is named for the path that ended, or for
-        // the alternatives, the entries or the files it could not use.
+        // falls short where any reading left files unread that may hold them, or reads none of the project's; what kept it short is named
+        // for the path that ended, or for the alternatives, the entries, the project or the files it could not use.
         foreach (var (lookup, readings, readerAssembly) in lookups)
         {
             var certain = lookup.Origins.Where(origin => !origin.IsApproximate).ToArray();
-            var read = certain.Where(origin => origin.Type.ContainingAssembly?.Name is { Length: > 0 } name && readings.Any(localizations => localizations.ForAssembly(name) is not null)).ToArray();
-            var unreadFormat = certain.Where(origin => origin.Type.ContainingAssembly?.Name is { Length: > 0 } name
+            var unreadProject = certain.Where(origin => origin.Type.ContainingAssembly?.Name is { Length: > 0 } name && readings.Any(localizations => localizations.UnreadProjectOf(name) is not null)).ToArray();
+            var read = certain.Where(origin => !unreadProject.Contains(origin) && origin.Type.ContainingAssembly?.Name is { Length: > 0 } name && readings.Any(localizations => localizations.ForAssembly(name) is not null)).ToArray();
+            var unreadFormat = certain.Where(origin => !unreadProject.Contains(origin) && origin.Type.ContainingAssembly?.Name is { Length: > 0 } name
                 && readings.Any(localizations => localizations.IsUnread(name) || (localizations.ForAssembly(name) is not null && localizations.MayBeSupplied(name, readerAssembly, _ => true)))).ToArray();
 
             var shortfalls = new SortedSet<string>(lookup.Gaps.Select(gap => Camel(gap.Kind.ToString())), StringComparer.Ordinal);
@@ -55,9 +57,14 @@ internal static class LookupCoverages
                 shortfalls.Add("approximate");
             }
 
-            if (read.Length + unreadFormat.Count(origin => !read.Contains(origin)) < certain.Length)
+            if (read.Length + unreadFormat.Count(origin => !read.Contains(origin)) + unreadProject.Length < certain.Length)
             {
                 shortfalls.Add("unavailableEntries");
+            }
+
+            if (unreadProject.Length > 0)
+            {
+                shortfalls.Add(UnreadProject);
             }
 
             if (unreadFormat.Length > 0)
@@ -81,7 +88,7 @@ internal static class LookupCoverages
                     lookup.Key.Location.StartLinePosition.Line + 1,
                     lookup.Key.Location.StartLinePosition.Character + 1 + lookup.Key.TextOffset,
                     [.. shortfalls],
-                    Explain(lookup, certain, unreadFormat)));
+                    Explain(lookup, certain, unreadFormat, unreadProject, readings)));
                 continue;
             }
 
@@ -151,7 +158,7 @@ internal static class LookupCoverages
     private static UncheckedLookup Unread(FileLinePositionSpan key, IReadOnlyList<string> reasons, string explanation)
         => new(key.Path, key.StartLinePosition.Line + 1, key.StartLinePosition.Character + 1, reasons, explanation);
 
-    private static string Explain(LocalizerLookup lookup, LocaleOrigin[] certain, LocaleOrigin[] unreadFormat)
+    private static string Explain(LocalizerLookup lookup, LocaleOrigin[] certain, LocaleOrigin[] unreadFormat, LocaleOrigin[] unreadProject, IReadOnlyList<RunLocalizations> readings)
     {
         if (lookup.Gaps.FirstOrDefault(gap => gap.Kind == LocaleGapKind.UnreadTypeMember) is { } unread)
         {
@@ -166,6 +173,21 @@ internal static class LookupCoverages
         if (certain.Length < lookup.Origins.Count)
         {
             return $"No path from the lookup reaches the type its locale is read for, ending at alternatives the flow cannot pair with the lookup, '{string.Join("', '", lookup.Origins.Select(origin => origin.Type.Name).Distinct(StringComparer.Ordinal))}', so no rule could check whether a culture answers '{lookup.Key.Text}'.";
+        }
+
+        if (unreadProject.Length > 0)
+        {
+            string[] projects =
+            [
+                .. unreadProject
+                    .SelectMany(origin => readings.Select(localizations => localizations.UnreadProjectOf(origin.Type.ContainingAssembly.Name)))
+                    .OfType<string>()
+                    .Select(Path.GetFileName)
+                    .OfType<string>()
+                    .Distinct(StringComparer.OrdinalIgnoreCase),
+            ];
+
+            return $"The lookup reads '{string.Join("', '", unreadProject.Select(origin => origin.Type.Name).Distinct(StringComparer.Ordinal))}', of '{string.Join("', '", projects)}', whose locale files lie beyond the folder or the one file the run reads, or are excluded from it, so no rule could check '{lookup.Key.Text}'; a run given a folder holding the project, without excluding it, reads them.";
         }
 
         if (certain.Length > 0 && unreadFormat.Length == certain.Length)

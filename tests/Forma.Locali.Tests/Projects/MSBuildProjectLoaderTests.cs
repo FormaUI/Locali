@@ -732,6 +732,29 @@ public sealed class MSBuildProjectLoaderTests
     }
 
     [Fact]
+    public async Task Should_name_the_project_of_a_built_reference_beyond_the_folder_the_run_reads_at_a_lookup_on_its_types()
+    {
+        // Arrange — the run reads the application's folder, and the assembly the library's build wrote beside it.
+        using var directory = new TempDirectory();
+        var token = TestContext.Current.CancellationToken;
+        var (library, application) = WriteApplicationReferencingFSharp(directory, "type Widget() = class end");
+        var built = await DotnetRunner.RunAsync(directory.Root, token, "build", library);
+        Assert.True(built.ExitCode == 0, built.Output);
+        var report = Path.Combine(directory.Root, "report.json");
+
+        // Act
+        var (exitCode, _) = await LocaliToolRunner.RunAsync(token, "--path", application, "--severity", "warning", "--report", report);
+
+        // Assert
+        var written = LintReportTestReader.Read(await File.ReadAllTextAsync(report, token));
+        var lookup = Assert.Single(written.Coverage.UncheckedLookups);
+        Assert.Multiple(
+            () => Assert.Equal(0, exitCode),
+            () => Assert.Equal(["unreadProject"], lookup.Reasons),
+            () => Assert.Contains("'Contoso.Widgets.fsproj'", lookup.Explanation, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Should_leave_the_files_of_a_project_whose_formats_target_fails_unread_naming_its_error()
     {
         // Arrange — the project's build has Forma's GetLocaleFileFormats target, which fails, so it says none of its formats.

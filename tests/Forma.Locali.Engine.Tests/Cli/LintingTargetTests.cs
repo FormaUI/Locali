@@ -110,6 +110,48 @@ public sealed class LintingTargetTests
         Assert.Equal([configuration], narrowed.ConfigurationFiles);
     }
 
+    [Fact]
+    public void Should_hold_a_path_beneath_a_folder_at_a_drive_root()
+    {
+        // Arrange — the paths are only compared, so none is written.
+        var root = Path.GetPathRoot(Path.GetFullPath(Path.GetTempPath()))!;
+        var target = LintingTarget.Empty with { Folder = root };
+
+        // Act
+        var isBeneath = target.IsBeneathFolder(Path.Combine(root, "Widgets", "Widgets.csproj"));
+
+        // Assert
+        Assert.True(isBeneath);
+    }
+
+    [Fact]
+    public void Should_hold_no_path_in_a_folder_whose_name_begins_with_the_name_of_the_runs()
+    {
+        // Arrange — the paths are only compared, so none is written.
+        var root = Path.GetPathRoot(Path.GetFullPath(Path.GetTempPath()))!;
+        var target = LintingTarget.Empty with { Folder = Path.Combine(root, "App") };
+
+        // Act
+        var isBeneath = target.IsBeneathFolder(Path.Combine(root, "AppTests", "AppTests.csproj"));
+
+        // Assert
+        Assert.False(isBeneath);
+    }
+
+    [Fact]
+    public void Should_hold_no_path_beneath_the_folder_of_a_run_reading_one_file()
+    {
+        // Arrange — the paths are only compared, so none is written.
+        var root = Path.GetPathRoot(Path.GetFullPath(Path.GetTempPath()))!;
+        var target = LintingTarget.Empty;
+
+        // Act
+        var isBeneath = target.IsBeneathFolder(Path.Combine(root, "Widgets", "Widgets.csproj"));
+
+        // Assert
+        Assert.False(isBeneath);
+    }
+
     private static LintingTarget Resolve(TempDirectory directory)
         => new LintingTargetResolver(new LintingConfiguration(directory.Root), LocaleFormatTestFactory.Json).Resolve(directory.Root);
 

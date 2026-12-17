@@ -221,6 +221,7 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
             DefaultItemExcludes = Patterns(instance, "DefaultItemExcludes"),
             DefaultExcludesInProjectFolder = Patterns(instance, "DefaultExcludesInProjectFolder"),
             RuntimeAssets = GetRuntimeAssets(instance),
+            ReferencedProjects = GetReferencedProjects(instance),
             BuiltAssemblies = builtAssemblies,
             MissingAssemblies = missingAssemblies,
         });
@@ -359,6 +360,7 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
                 CopiedFiles = project.Resources?.CopiedFiles,
                 CompiledResources = project.Resources?.CompiledFiles,
                 ReferenceCompilation = project.ReferenceCompilation,
+                ReferencedProjects = project.ReferencedProjects,
                 DefaultItemExcludes = project.DefaultItemExcludes,
                 DefaultExcludesInProjectFolder = project.DefaultExcludesInProjectFolder,
                 TargetPath = project.TargetPath,
@@ -523,6 +525,26 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
                 Path.Combine(instance.GetPropertyValue("MSBuildToolsPath"), "FSharp", "fsc.dll"),
                 arguments,
                 outputFileName);
+    }
+
+    // Each assembly the build resolves from a project reference, keyed by its name, with the project it comes from: the name the
+    // resolver read from the assembly where it is on disk, and its file's name where no build has written it.
+    private static Dictionary<string, string> GetReferencedProjects(ProjectInstance instance)
+    {
+        var referenced = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var reference in instance.GetItems("ReferencePath"))
+        {
+            if (reference.GetMetadataValue("MSBuildSourceProjectFile") is not { Length: > 0 } project)
+            {
+                continue;
+            }
+
+            var fusionName = reference.GetMetadataValue("FusionName");
+            var assemblyName = fusionName.Length > 0 ? fusionName.Split(',')[0].Trim() : Path.GetFileNameWithoutExtension(reference.EvaluatedInclude);
+            referenced.TryAdd(assemblyName, Path.GetFullPath(project));
+        }
+
+        return referenced;
     }
 
     // The paths the project's build writes its assembly and its reference assembly to.
@@ -862,6 +884,9 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
 
         // Each assembly the build runs that no reference of the compiler's gives, keyed by its name.
         public IReadOnlyDictionary<string, string> RuntimeAssets { get; init; } = new Dictionary<string, string>();
+
+        // The project each assembly the build resolves from a project reference comes from, keyed by the assembly's name.
+        public IReadOnlyDictionary<string, string> ReferencedProjects { get; init; } = new Dictionary<string, string>();
 
         // The SDK's F# compiler's call for the project, where the project is F# and its build reaches its compiler.
         public FSharpCompilerCall? FSharpCompiler { get; init; }

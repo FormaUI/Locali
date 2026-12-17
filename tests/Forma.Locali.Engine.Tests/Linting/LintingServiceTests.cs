@@ -2308,6 +2308,193 @@ public sealed class LintingServiceTests
     }
 
     [Fact]
+    public async Task Should_leave_a_lookup_on_a_type_of_a_project_beyond_the_folder_the_run_reads_unchecked_naming_the_project()
+    {
+        // Arrange — the run reads the application's folder, and the library it loads lies beside it, with a Hebrew file lacking the key.
+        using var directory = new TempDirectory();
+        var (library, application, page) = UnreadLibraryAndApplication(directory, [("Widget.he.json", LocalizationFileFakeData.ForCulture("he", "Today", "היום"))]);
+        var loader = new StubProjectLoader(library, application);
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(Path.Combine(directory.Root, "App"), LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        var lookup = Assert.Single(result.Coverage.UncheckedLookups);
+        Assert.Multiple(
+            () => Assert.Empty(result.Diagnostics),
+            () => Assert.Equal(page, lookup.Path),
+            () => Assert.Equal(["unreadProject"], lookup.Reasons),
+            () => Assert.Contains("'Contoso.Widgets.fsproj'", lookup.Explanation, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Should_leave_a_lookup_on_a_type_of_a_built_reference_beyond_the_folder_the_run_reads_unchecked_naming_its_project()
+    {
+        // Arrange — the run reads the assembly the library's build wrote, from a project beside the application's folder.
+        using var directory = new TempDirectory();
+        var (library, application, page) = UnreadLibraryAndApplication(directory, [("Widget.he.json", LocalizationFileFakeData.ForCulture("he", "Tomorrow", "מחר"))]);
+        var loader = new StubProjectLoader(application with { ReferencedProjects = new Dictionary<string, string> { ["Contoso.Widgets"] = library.Path } });
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(Path.Combine(directory.Root, "App"), LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        var lookup = Assert.Single(result.Coverage.UncheckedLookups);
+        Assert.Multiple(
+            () => Assert.Equal(page, lookup.Path),
+            () => Assert.Equal(["unreadProject"], lookup.Reasons),
+            () => Assert.Contains("'Contoso.Widgets.fsproj'", lookup.Explanation, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Should_leave_a_lookup_on_a_type_of_the_project_of_the_one_file_the_run_reads_unchecked_naming_the_project()
+    {
+        // Arrange — the run reads the library's source file alone, and the library's Hebrew file, which the run doesn't read, lacks the key.
+        using var directory = new TempDirectory();
+        var (_, library, source) = LibraryProject(directory, ("Widget.he.json", LocalizationFileFakeData.ForCulture("he", "Today", "היום")));
+        var loader = new StubProjectLoader(library);
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(source, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        var lookup = Assert.Single(result.Coverage.UncheckedLookups);
+        Assert.Multiple(
+            () => Assert.Empty(result.Diagnostics),
+            () => Assert.Equal(["unreadProject"], lookup.Reasons),
+            () => Assert.Contains("'Contoso.Widgets.csproj'", lookup.Explanation, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Should_leave_a_lookup_on_a_type_of_a_project_the_configuration_excludes_unchecked_naming_the_project()
+    {
+        // Arrange — the run's configuration excludes the library's folder, whose Hebrew file lacks the key.
+        using var directory = new TempDirectory();
+        directory.Write(".locali.json", """{ "excludeFiles": ["Widgets/*"] }""");
+        var (library, application, page) = UnreadLibraryAndApplication(directory, [("Widget.he.json", LocalizationFileFakeData.ForCulture("he", "Today", "היום"))]);
+        var loader = new StubProjectLoader(library, application);
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        var lookup = Assert.Single(result.Coverage.UncheckedLookups);
+        Assert.Multiple(
+            () => Assert.DoesNotContain(LintingCodes.MissingLocalization, result.Diagnostics.Codes()),
+            () => Assert.Equal(page, lookup.Path),
+            () => Assert.Equal(["unreadProject"], lookup.Reasons));
+    }
+
+    [Fact]
+    public async Task Should_check_a_lookup_on_a_type_of_a_project_whose_project_file_alone_the_configuration_excludes()
+    {
+        // Arrange — the configuration excludes the library's project file, and the run still walks its source and locale files.
+        using var directory = new TempDirectory();
+        directory.Write(".locali.json", """{ "excludeFiles": ["Widgets/*.csproj"] }""");
+        var (_, library, _) = LibraryProject(directory, ("Widget.he.json", LocalizationFileFakeData.ForCulture("he", "Tomorrow", "מחר")));
+        var loader = new StubProjectLoader(library);
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal((1, 1), (result.Coverage.Lookups, result.Coverage.FullyChecked));
+    }
+
+    [Fact]
+    public async Task Should_check_a_lookup_on_a_type_a_project_within_the_folder_the_run_reads_builds_where_one_beyond_it_builds_the_same_assembly()
+    {
+        // Arrange — a second project beside the library's folder builds the library's assembly for another platform.
+        using var directory = new TempDirectory();
+        var (_, library, _) = LibraryProject(directory, ("Widget.he.json", LocalizationFileFakeData.ForCulture("he", "Tomorrow", "מחר")));
+        var mobile = library with { Path = directory.Write(Path.Combine("Mobile", "Contoso.Widgets.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""") };
+        var loader = new StubProjectLoader(library, mobile);
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(Path.Combine(directory.Root, "Widgets"), LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal((0, 0), (result.Coverage.PartiallyChecked, result.Coverage.Unchecked));
+    }
+
+    [Fact]
+    public async Task Should_read_no_entries_of_a_project_beyond_the_folder_the_run_reads_from_a_pack_within_it()
+    {
+        // Arrange — a pack within the application's folder gives the library's Hebrew entries without the key, which the library's own
+        // Hebrew file, beside the folder, holds.
+        using var directory = new TempDirectory();
+        var pack = CompilationTestFactory.Referencing("Contoso.Widgets.Locales.Hebrew", []);
+        var packPath = directory.Write(Path.Combine("App", "Locales", "Contoso.Widgets.Locales.Hebrew.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var packFile = directory.Write(Path.Combine("App", "Locales", "Contoso.Widgets", "Widget.he.json"), LocalizationFileFakeData.ForCulture("he", "Today", "היום"));
+        var record = directory.Write(Path.Combine("App", "Packs.cs"), """[assembly: Forma.Framework.Localization.LocalePack("Contoso.Widgets.Locales.Hebrew")]""");
+        var (library, application, _) = UnreadLibraryAndApplication(directory, [("Widget.he.json", LocalizationFileFakeData.ForCulture("he", "Tomorrow", "מחר"))], [pack], [record]);
+        var loader = new StubProjectLoader(
+            new LoadedProject(packPath, pack, false, false, EmbeddedResourceNames: new Dictionary<string, string> { [Path.GetFullPath(packFile)] = "Contoso.Widgets/Widget.he.json" }, IsLocalePack: true),
+            library,
+            application);
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(Path.Combine(directory.Root, "App"), LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.DoesNotContain(LintingCodes.MissingLocalization, result.Diagnostics.Codes());
+    }
+
+    [Fact]
+    public async Task Should_hold_a_finding_a_pack_beyond_the_folder_the_run_reads_may_answer_inconclusive()
+    {
+        // Arrange — the application's own Hebrew file lacks the key, which the pack it records gives from beside the application's folder.
+        using var directory = new TempDirectory();
+        var pack = CompilationTestFactory.Referencing("Contoso.App.Locales.Hebrew", []);
+        var packPath = directory.Write(Path.Combine("Packs", "Contoso.App.Locales.Hebrew.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var packFile = directory.Write(Path.Combine("Packs", "Contoso.App", "Page.he.json"), LocalizationFileFakeData.ForCulture("he", "Tomorrow", "מחר"));
+        directory.Write(Path.Combine("App", ".locales", "Page.he.json"), LocalizationFileFakeData.ForCulture("he", "Today", "היום"));
+        var page = directory.Write(Path.Combine("App", "Page.cs"), """
+            using Forma.Framework.Localization;
+
+            namespace Contoso.App;
+
+            public sealed class Page
+            {
+                private IStringLocale<Page> L { get; } = default!;
+
+                public void Show() => _ = L["Tomorrow"];
+            }
+            """);
+        var record = directory.Write(Path.Combine("App", "Packs.cs"), """[assembly: Forma.Framework.Localization.LocalePack("Contoso.App.Locales.Hebrew")]""");
+        var application = new LoadedProject(directory.Write(Path.Combine("App", "Contoso.App.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />"""), Application("Contoso.App", pack, page, record), false, false);
+        var loader = new StubProjectLoader(
+            new LoadedProject(packPath, pack, false, false, EmbeddedResourceNames: new Dictionary<string, string> { [Path.GetFullPath(packFile)] = "Contoso.App/Page.he.json" }, IsLocalePack: true),
+            application);
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(Path.Combine(directory.Root, "App"), LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.DoesNotContain(LintingCodes.MissingLocalization, result.Diagnostics.Codes()),
+            () => Assert.Contains(LintingCodes.MissingLocalization, result.Inconclusive.Select(finding => finding.Diagnostic.Code)));
+    }
+
+    [Fact]
+    public async Task Should_leave_a_lookup_on_a_type_of_a_built_reference_within_the_folder_the_run_reads_to_the_entries_it_reads()
+    {
+        // Arrange — the library lies within the folder the run reads, and the run reads the assembly its build wrote, loading no project of it.
+        using var directory = new TempDirectory();
+        var (library, application, page) = UnreadLibraryAndApplication(directory, [("Widget.he.json", LocalizationFileFakeData.ForCulture("he", "Tomorrow", "מחר"))]);
+        var loader = new StubProjectLoader(application with { ReferencedProjects = new Dictionary<string, string> { ["Contoso.Widgets"] = library.Path } });
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        var lookup = Assert.Single(result.Coverage.UncheckedLookups);
+        Assert.Multiple(
+            () => Assert.Equal(page, lookup.Path),
+            () => Assert.Equal(["unavailableEntries"], lookup.Reasons));
+    }
+
+    [Fact]
     public async Task Should_leave_a_lookup_on_a_type_of_a_project_whose_code_the_run_does_not_read_the_applications_file_for_its_assembly_answers_alone()
     {
         // Arrange — the library's own Hebrew file lacks the key, which the runtime finds in the application's file for the library's assembly.

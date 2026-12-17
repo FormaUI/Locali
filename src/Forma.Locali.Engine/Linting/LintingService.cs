@@ -710,9 +710,40 @@ public sealed class LintingService(
         // for the project it names, any of them where the reading doesn't reach it. Each name still answers to the rules over names.
         var readsNone = !reading.Formats.IsKnown || (reading.Formats.Readable.Count == 0 && reading.Formats.Formats.Any(format => format.Status != ProjectFormatStatus.NotCarried));
         HashSet<string> unread = [with(StringComparer.OrdinalIgnoreCase), .. reading.Reach.Where(path => readsNone || delivery.IsUnknown(path))];
-        LocalePack[] unreadPacks = [.. resolvedPacks.Where(pack => unread.Contains(Path.GetFullPath(pack.Project.Path)) || !reading.Reach.Contains(Path.GetFullPath(pack.Project.Path)))];
+
+        // A project lying beyond the folder or the one file the run reads, or one whose project file the run excludes and none of whose
+        // files it walks, keeps its locale files from the run, whether the run loaded it or reads the assembly its build wrote, so the run
+        // can't tell the entries of its types unless a project of the run builds the same assembly. One owning no file the run walks is
+        // left out of the reading, so no rule reads its types' entries as empty, and a pack lying beyond the run is unread in it.
+        var owning = target.ProjectsByFile.Values.Select(Path.GetFullPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        bool IsBeyondRun(string projectPath)
+        {
+            var fullPath = Path.GetFullPath(projectPath);
+
+            return !target.IsBeneathFolder(fullPath) || (_lintingConfiguration.IsExcluded(fullPath) && !owning.Contains(fullPath));
+        }
+
+        LocalePack[] unreadPacks =
+        [
+            .. resolvedPacks.Where(pack => unread.Contains(Path.GetFullPath(pack.Project.Path)) || !reading.Reach.Contains(Path.GetFullPath(pack.Project.Path)) || IsBeyondRun(pack.Project.Path)),
+        ];
         LocalePack[] packs = [.. resolvedPacks.Select(pack => unreadPacks.Contains(pack) ? WithoutEntries(pack) : pack)];
-        LoadedProject[] reached = [.. projects.All.Where(project => reading.Reach.Contains(Path.GetFullPath(project.Path)) && !unread.Contains(Path.GetFullPath(project.Path)))];
+
+        LoadedProject[] reaching = [.. projects.All.Where(project => reading.Reach.Contains(Path.GetFullPath(project.Path)))];
+        var builtInRun = projects.All.Select(project => project.AssemblyName).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var readInRun = reaching.Where(project => !IsBeyondRun(project.Path)).Select(project => project.AssemblyName).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var unreadProjects = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var project in reaching.Where(project => project.AssemblyName is { Length: > 0 } name && !readInRun.Contains(name) && IsBeyondRun(project.Path)))
+        {
+            unreadProjects.TryAdd(project.AssemblyName!, Path.GetFullPath(project.Path));
+        }
+
+        foreach (var (assemblyName, referenced) in reaching.SelectMany(project => project.ReferencedProjects).Where(pair => !builtInRun.Contains(pair.Key) && IsBeyondRun(pair.Value)))
+        {
+            unreadProjects.TryAdd(assemblyName, referenced);
+        }
+
+        LoadedProject[] reached = [.. reaching.Where(project => !unread.Contains(Path.GetFullPath(project.Path)) && (owning.Contains(Path.GetFullPath(project.Path)) || !IsBeyondRun(project.Path)))];
 
         (UnreadLocaleFile File, LocalePack Pack)[] unreadPackFiles =
         [
@@ -764,7 +795,8 @@ public sealed class LintingService(
             builtAssemblies,
             unreadExtensions,
             UnreadFiles,
-            [.. projects.All.Where(project => unread.Contains(Path.GetFullPath(project.Path))).Select(project => project.AssemblyName).OfType<string>()]);
+            [.. projects.All.Where(project => unread.Contains(Path.GetFullPath(project.Path))).Select(project => project.AssemblyName).OfType<string>()],
+            unreadProjects);
 
         // A pack out of the reading's reach is unread in it whatever its format, while one the reading reaches lists its own files.
         return (

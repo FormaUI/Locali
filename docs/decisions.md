@@ -702,6 +702,32 @@ lookup on an F# library's type went unchecked, since the run compiles no F#.*
   project no build has written; reporting the compiler's failure as LOC0035, which a restore or a referenced assembly
   out of date on disk raises where a build, which brings them up to date first, succeeds.
 
+### D32. A lookup on a project the run doesn't read counts unchecked
+
+*Implemented. December 17, 2026. Decided by the maintainer, on what the F# work found: a run given an application's
+project read none of the locale files of a library beside it, yet counted the lookups on the library's types fully
+checked.*
+
+- **Decided:** a run reads the locale files beneath the folder it was given, so a lookup on a type of a project lying
+  beyond that folder, or excluded from it, counts unchecked under `unreadProject`, naming the project, whether the
+  run compiled the project from source or reads the assembly its build wrote. The run's scope stays as it is: a run
+  given a folder holding both projects, such as the solution's where both lie beneath it, reads the library's files
+  and checks the lookup.
+  - A project counts as excluded where its project file is and the run walks none of its files, and an assembly a
+    project within the run builds counts as read.
+  - The rules read no entries of a project beyond the run that owns no file the run walks, so none reports one
+    missing, and a locale pack beyond the run is read as one whose files the run left unread, so a finding its
+    entries could answer is inconclusive.
+  - A run given one source file reads no locale files, so a lookup in it counts unchecked the same way, naming the
+    project that owns the file.
+- **Why:** [D26](#d26-a-run-never-narrows-its-analysis-silently) says a run never narrows what it checks without
+  saying so. In a tree never built, the run compiled the library into itself and took the lookups on its types as
+  checked against files it never read; in a built tree, they counted under `unavailableEntries`, which names neither
+  the project nor the fix.
+- **Turned down:** reading the locale files of every referenced project wherever they sit, which widens what a run
+  given one project reads and, in a built tree, evaluates each referenced project; keeping the run as it was and
+  documenting that a run given one project checks its lookups against its own folder alone.
+
 ## Open
 
 No decision is open.

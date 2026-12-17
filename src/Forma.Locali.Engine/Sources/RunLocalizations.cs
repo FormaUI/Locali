@@ -14,6 +14,7 @@ public sealed class RunLocalizations
     private readonly HashSet<string> _unreadAssemblies = [with(StringComparer.Ordinal)];
     private ILookup<string, UnreadLocaleFile> _unreadFiles = Enumerable.Empty<UnreadLocaleFile>().ToLookup(file => file.AssemblyName);
     private IReadOnlyCollection<string> _namesExtensions = [];
+    private IReadOnlyDictionary<string, string> _unreadProjects = new Dictionary<string, string>();
 
     private RunLocalizations()
     {
@@ -28,6 +29,7 @@ public sealed class RunLocalizations
     /// <param name="namesExtensions">The extensions of the formats the run reads no file through, which the names of their files are read by; none unless given.</param>
     /// <param name="unreadFiles">The locale files of the projects given that the run left unread, asked for once every project's files are read; none unless given.</param>
     /// <param name="unreadAssemblies">The assemblies built by projects of the run whose locale files it read none of, none unless given.</param>
+    /// <param name="unreadProjects">The project building each assembly, by the project's full path, keyed by the assembly's name, where the project lies beyond the folder or the one file the run reads, or is excluded from it, so the run can't tell its locale files; none unless given.</param>
     public static RunLocalizations Resolve(
         Func<LoadedProject, IReadOnlyList<ILocaleFileFormat>> formatsOf,
         IReadOnlyList<LoadedProject> projects,
@@ -36,7 +38,8 @@ public sealed class RunLocalizations
         IReadOnlyList<BuiltAssembly> builtAssemblies,
         IReadOnlyCollection<string>? namesExtensions = null,
         Func<IReadOnlyList<UnreadLocaleFile>>? unreadFiles = null,
-        IReadOnlyCollection<string>? unreadAssemblies = null)
+        IReadOnlyCollection<string>? unreadAssemblies = null,
+        IReadOnlyDictionary<string, string>? unreadProjects = null)
     {
         ArgumentNullException.ThrowIfNull(formatsOf);
         ArgumentNullException.ThrowIfNull(projects);
@@ -44,7 +47,7 @@ public sealed class RunLocalizations
         ArgumentNullException.ThrowIfNull(packs);
         ArgumentNullException.ThrowIfNull(builtAssemblies);
 
-        var run = new RunLocalizations { _namesExtensions = namesExtensions ?? [] };
+        var run = new RunLocalizations { _namesExtensions = namesExtensions ?? [], _unreadProjects = unreadProjects ?? new Dictionary<string, string>() };
         run._unreadAssemblies.UnionWith(unreadAssemblies ?? []);
 
         // Projects building one assembly, one per platform, are told apart by path, and the first by path speaks for the assembly.
@@ -91,6 +94,15 @@ public sealed class RunLocalizations
         ArgumentException.ThrowIfNullOrEmpty(assemblyName);
 
         return _unreadAssemblies.Contains(assemblyName);
+    }
+
+    /// <summary>The project building the assembly, by its full path, where it lies beyond the folder or the one file the run reads, or is excluded from it, so the run can't tell its locale files; null otherwise.</summary>
+    /// <param name="assemblyName">The assembly's name.</param>
+    public string? UnreadProjectOf(string assemblyName)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(assemblyName);
+
+        return _unreadProjects.GetValueOrDefault(assemblyName);
     }
 
     /// <summary>The extension a locale file of the project ends with, which its name is read by: that of the format the run read it through, or of one it reads no file through, or null where the run can't tell it.</summary>

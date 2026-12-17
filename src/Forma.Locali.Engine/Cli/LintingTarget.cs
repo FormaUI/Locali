@@ -22,6 +22,19 @@ public sealed record LintingTarget(
     /// <summary>A target that names nothing.</summary>
     public static LintingTarget Empty { get; } = new([], [], [], new Dictionary<string, IReadOnlyList<string>>(), [], new Dictionary<string, string>());
 
+    /// <summary>The folder the run reads every file beneath, as a full path, or null where it reads one file alone.</summary>
+    public string? Folder { get; init; }
+
+    /// <summary>Whether the path lies beneath the folder the run reads every file beneath; false where the run reads one file alone.</summary>
+    /// <param name="path">The path, full or relative to the working folder.</param>
+    public bool IsBeneathFolder(string path)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+
+        return Folder is { } folder
+            && Path.GetFullPath(path).StartsWith(folder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>The full path of every project file the walk found, whether or not a file it found belongs to the project.</summary>
     public IReadOnlyList<string> ProjectFiles { get; init; } = [];
 

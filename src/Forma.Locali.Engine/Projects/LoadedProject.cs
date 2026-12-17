@@ -50,6 +50,9 @@ public sealed record LoadedProject(
     /// <summary>A compilation of none of the project's code, holding its references under the name of the assembly its build writes, where the run builds the project without compiling its code, as for a project in a language whose code Locali doesn't read; null otherwise.</summary>
     public Compilation? ReferenceCompilation { get; init; }
 
+    /// <summary>The project each assembly the build resolves from a project reference comes from, by the project's full path, keyed by the assembly's name.</summary>
+    public IReadOnlyDictionary<string, string> ReferencedProjects { get; init; } = new Dictionary<string, string>();
+
     /// <summary>The name of the assembly the project's build writes, from its compilation or, where the run compiles none of its code, from the compilation of its references; null where its build never reached its compiler.</summary>
     public string? AssemblyName
         => (Compilation ?? ReferenceCompilation)?.AssemblyName;

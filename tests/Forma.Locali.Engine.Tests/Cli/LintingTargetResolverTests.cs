@@ -614,4 +614,49 @@ public sealed class LintingTargetResolverTests
         // Assert
         Assert.Equal(Path.GetFullPath(file), scope);
     }
+
+    [Fact]
+    public void Should_read_every_file_beneath_the_directory_a_run_is_given()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        directory.Write(Path.Combine("Widgets", "Widget.cs"), "class Widget;");
+
+        // Act
+        var target = new LintingTargetResolver(new LintingConfiguration(directory.Root), LocaleFormatTestFactory.Json).Resolve(directory.Root);
+
+        // Assert
+        Assert.Equal(Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory.Root)), target.Folder);
+    }
+
+    [Theory]
+    [InlineData("Widgets.csproj")]
+    [InlineData("Widgets.slnx")]
+    public void Should_read_every_file_beneath_the_folder_a_project_or_a_solution_a_run_is_given_sits_in(string name)
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var file = directory.Write(Path.Combine("Widgets", name), "<Project />");
+
+        // Act
+        var target = new LintingTargetResolver(new LintingConfiguration(file), LocaleFormatTestFactory.Json).Resolve(file);
+
+        // Assert
+        Assert.Equal(Path.GetFullPath(Path.Combine(directory.Root, "Widgets")), target.Folder);
+    }
+
+    [Fact]
+    public void Should_read_no_folder_where_a_run_is_given_one_source_file()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        directory.Write(Path.Combine("Widgets", "Widgets.csproj"), "<Project />");
+        var file = directory.Write(Path.Combine("Widgets", "Widget.cs"), "class Widget;");
+
+        // Act
+        var target = new LintingTargetResolver(new LintingConfiguration(file), LocaleFormatTestFactory.Json).Resolve(file);
+
+        // Assert
+        Assert.Null(target.Folder);
+    }
 }

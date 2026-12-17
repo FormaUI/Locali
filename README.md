@@ -143,7 +143,13 @@ project that owns it, found by walking up to the nearest `.csproj`, `.vbproj` or
 solution or a project is read as the projects the run loads, its own and, in a tree never built,
 the projects they reference: a file in its folder is read where the nearest project above it is
 one of them or one of them compiles or embeds it, so a sandbox beside them, or a project the
-solution does not list, goes unread.
+solution does not list, goes unread. A lookup on a type of a project lying beyond that folder or
+excluded from it, as a library beside an application the run was given, counts unchecked under
+`unreadProject`, naming the project, since the run doesn't read its locale files; a run given a
+folder holding both, without excluding either, checks it. A run given one source file reads no
+locale files, so a lookup in it counts unchecked the same way. A locale pack lying beyond the
+folder is read as one whose files the run left unread, so a finding its entries could answer is
+inconclusive.
 
 `--exclude` is what makes a test tree lintable: a fixture that is malformed on purpose reports
 what it exists to prove. A `.locali.json` file's `excludeFiles` entry does the same without a
@@ -280,7 +286,9 @@ each was held to every type it reads with entries the run could read, to some, o
 confirmed (`verifiedHint`), or on a hint alone (`hint`); `reasons`, how many lookups each reason
 left short of fully checked: the kind of place a path ended, as `customFactory` or
 `externalCallers`, `approximate` alternatives, `unavailableEntries` for a type whose assembly no
-project of the run builds, `unavailableFormat` for a type whose locale files the run left some or
+project of the run builds, `unreadProject` for a type of a project lying beyond the folder or the one
+file the run reads, or excluded from it, whose locale files the run doesn't read, naming the project,
+`unavailableFormat` for a type whose locale files the run left some or
 all of unread, as through a format it can't use, `notFollowed` for a lookup found without a bound compilation, or in
 code no instance runs, `notCompiled` for a lookup the compilation can't bind, naming the
 compiler's error, or for one reading a type it can't bind, naming the type, `adapterUnknown`

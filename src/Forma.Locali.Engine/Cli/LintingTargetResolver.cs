@@ -29,7 +29,7 @@ public sealed class LintingTargetResolver(ILintingConfiguration lintingConfigura
 
         if (Directory.Exists(path))
         {
-            return FromFiles(Walk(path, extensions), extensions);
+            return FromFiles(Walk(path, extensions), extensions) with { Folder = ScopeOf(path) };
         }
 
         if (!File.Exists(path))
@@ -188,13 +188,13 @@ public sealed class LintingTargetResolver(ILintingConfiguration lintingConfigura
     {
         var target = FromFiles(Walk(ScopeOf(project), extensions), extensions);
 
-        return target with { Projects = [project], IsBoundToProjects = true };
+        return target with { Projects = [project], IsBoundToProjects = true, Folder = ScopeOf(project) };
     }
 
     private LintingTarget FromSolution(string solution, IReadOnlyCollection<string> extensions)
     {
         var target = FromFiles(Walk(ScopeOf(solution), extensions), extensions);
 
-        return target with { Projects = [solution], IsSolution = true, IsBoundToProjects = true };
+        return target with { Projects = [solution], IsSolution = true, IsBoundToProjects = true, Folder = ScopeOf(solution) };
     }
 }
