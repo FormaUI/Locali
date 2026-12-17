@@ -144,6 +144,22 @@ public sealed class LocalizedTextHolesCheckerTests
     }
 
     [Fact]
+    public void Should_report_a_hole_after_a_run_the_runtime_reads_through_its_first_closing_brace()
+    {
+        // Arrange — the runtime reads '{x{Count, plural, one {a}' as one run, so the expression inside it is no expression and '{b}' is a hole.
+        var document = LocalizationDocumentTestFactory.Read(
+            LocalizationFileFakeData.HebrewName,
+            LocalizationFileFakeData.WithLocalizationEntry("Stored {stored}.", "{x{Count, plural, one {a} other {b}}}"));
+
+        // Act
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
+
+        // Assert
+        var diagnostic = Assert.Single(diagnostics, diagnostic => diagnostic.Code == LintingCodes.UnknownLocalizedTextHole);
+        Assert.Contains("fills 'b'", diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Should_accept_escaped_braces_as_literal_text()
     {
         // Arrange

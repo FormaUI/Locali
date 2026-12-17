@@ -34,7 +34,8 @@ public sealed class LocalizedTextHolesChecker : ILocalizationFileRuleChecker
 
     private void Compare(LocalizationFileContext context, LocalizationEntry entry, string text)
     {
-        var filled = HoleNames.Filled(text);
+        // An ICU expression is reported whole as one the runtime doesn't read, so its categories fill no hole of their own.
+        var filled = HoleNames.Filled(HoleShapes.WithoutIcuExpressions(text));
 
         if (filled.Count == 0)
         {

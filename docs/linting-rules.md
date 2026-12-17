@@ -698,6 +698,9 @@ complains.
 expression's bracketed argument, the two are equivalent, and a text may reorder or drop a name
 freely.
 
+**Silent where.** The hole is a category's text inside an ICU expression, which LOC0110 reports
+whole.
+
 ### LOC0110 — A text writes something shaped like a hole the runtime cannot read
 
 **Reports.** `{0}`, `{a.b}` or `{stored,x}` in a text: a shape that could only have been

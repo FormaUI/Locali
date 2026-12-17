@@ -1,6 +1,7 @@
 namespace Forma.Locali.Rules;
 
 using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 
 using Forma.Framework.Localization;
@@ -14,6 +15,53 @@ internal static partial class HoleShapes
     {
         var suspect = new List<SuspectHole>();
 
+        foreach (var run in BraceRuns(format))
+        {
+            var inner = format[(run.Open + 1)..run.Close];
+
+            if (run.IcuExpression is { } expression)
+            {
+                suspect.Add(expression);
+            }
+            else if (Unreadable(inner))
+            {
+                suspect.Add(new(inner, null));
+            }
+        }
+
+        return suspect;
+    }
+
+    /// <summary>The format with each ICU MessageFormat expression it writes taken out, so a category's text is read as no hole.</summary>
+    /// <param name="format">The format to read.</param>
+    public static string WithoutIcuExpressions(string format)
+    {
+        var kept = new StringBuilder(format.Length);
+        var copied = 0;
+
+        foreach (var run in BraceRuns(format).Where(run => run.IcuExpression is not null))
+        {
+            kept.Append(format, copied, run.Open - copied);
+            copied = run.Close + 1;
+        }
+
+        return kept.Append(format, copied, format.Length - copied).ToString();
+    }
+
+    /// <summary>What a suspect run would be written as in Forma's own form, as a clause ending a diagnostic's sentence, or empty where Forma has no form for it or the argument is no name Forma reads.</summary>
+    /// <param name="expression">The ICU expression the run is written as.</param>
+    public static string FormaForm(IcuExpression expression)
+        => !LocaleName.IsValid(expression.Argument) ? string.Empty : expression.Kind switch
+        {
+            "plural" => $"; write it as '[$ [{expression.Argument}] plural; …; $]'",
+            "select" => $"; write a choice by gender as '[$ [{expression.Argument}] gender; …; $]'",
+            _ => string.Empty,
+        };
+
+    // The runs the runtime reads at each brace: a doubled brace is text, an ICU expression runs to the brace closing the one it
+    // opens with, and any other run to its first closing brace.
+    private static IEnumerable<BraceRun> BraceRuns(string format)
+    {
         for (var index = 0; index < format.Length; index++)
         {
             if (format[index] != '{')
@@ -31,46 +79,29 @@ internal static partial class HoleShapes
 
             if (IcuExpressionAt(format, index) is { } expression)
             {
-                suspect.Add(expression.Hole);
+                yield return new(index, expression.Close, expression.Hole);
                 index = expression.Close;
 
                 continue;
             }
 
-            var relative = format.AsSpan(index + 1).IndexOf('}');
-
-            if (relative < 0)
+            var close = format.IndexOf('}', index + 1, StringComparison.Ordinal);
+            if (close < 0)
             {
-                break;
+                yield break;
             }
 
-            var close = index + 1 + relative;
-            var inner = format[(index + 1)..close];
-
-            if (Unreadable(inner))
-            {
-                suspect.Add(new(inner, null));
-            }
-
+            yield return new(index, close, null);
             index = close;
         }
-
-        return suspect;
     }
 
-    /// <summary>What a suspect run would be written as in Forma's own form, as a clause ending a diagnostic's sentence, or empty where Forma has none.</summary>
-    /// <param name="expression">The ICU expression the run is written as.</param>
-    public static string FormaForm(IcuExpression expression)
-        => expression.Kind switch
-        {
-            "plural" => $"; write it as '[$ [{expression.Argument}] plural; …; $]'",
-            "select" => $"; write a choice by gender as '[$ [{expression.Argument}] gender; …; $]'",
-            _ => string.Empty,
-        };
+    // A run the runtime reads at a brace, from the brace opening it to the one closing it, with the ICU expression it is written as.
+    private readonly record struct BraceRun(int Open, int Close, SuspectHole? IcuExpression);
 
     // ICU's own shape: a brace opening on an argument, its kind, then a category opening its text in braces, as
     // "{Count, plural, one {…} other {…}}". No prose writes it, so a space inside it leaves it reported.
-    [GeneratedRegex(@"\G\{\s*(?<argument>[^\s{},]+)\s*,\s*(?<kind>plural|selectordinal|select)\s*,\s*(?:offset:\s*\d+\s+)?(?:=\d+|[^\s{}]+)\s*\{", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\G\{\s*(?<argument>[^\s{},:]+)\s*,\s*(?<kind>plural|selectordinal|select)\s*,\s*(?:offset:\s*\d+\s+)?(?:=\d+|[^\s{}]+)\s*\{", RegexOptions.CultureInvariant)]
     private static partial Regex IcuPrefix();
 
     // The expression runs to the brace closing the one it opens with, counting the braces its categories nest.

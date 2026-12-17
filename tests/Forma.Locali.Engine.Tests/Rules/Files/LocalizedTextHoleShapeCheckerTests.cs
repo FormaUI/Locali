@@ -39,6 +39,8 @@ public sealed class LocalizedTextHoleShapeCheckerTests
     [InlineData("נשארו {Count, plural, =0 {אין פריטים} one {פריט אחד} other {# פריטים}} בעגלה")]
     [InlineData("{Gender, select, female {היא שמרה} other {הוא שמר}}")]
     [InlineData("{Place, selectordinal, one {#st} other {#th}}")]
+    [InlineData("{Gender, select, female {She} male {He} other {They}}")]
+    [InlineData("{Count, plural, one {item} other {items}}")]
     public void Should_report_a_text_writing_an_ICU_expression_once(string text)
     {
         // Arrange
@@ -68,6 +70,36 @@ public sealed class LocalizedTextHoleShapeCheckerTests
         Assert.Multiple(
             () => Assert.Contains("'{Count, plural, …}'", diagnostic.Message, StringComparison.Ordinal),
             () => Assert.Contains("'[$ [Count] plural; …; $]'", diagnostic.Message, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Should_name_no_Forma_form_for_an_ICU_expression_whose_argument_is_no_name()
+    {
+        // Arrange — Forma's form names its argument, and '0' is no name it reads.
+        var document = LocalizationDocumentTestFactory.Read(
+            LocalizationFileFakeData.HebrewName,
+            LocalizationFileFakeData.WithLocalizationEntry("Stored {stored}.", "{0, plural, one {פריט אחד} other {# פריטים}}"));
+
+        // Act
+        var diagnostic = Assert.Single(SchemaLinterTestFactory.Create().Lint(document));
+
+        // Assert
+        Assert.EndsWith("which the runtime doesn't read, so it renders as written.", diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Should_leave_a_hole_whose_format_is_shaped_like_an_ICU_expression_alone()
+    {
+        // Arrange — the runtime splits on the first colon, so it reads 'Date' as a hole whose format holds the rest.
+        var document = LocalizationDocumentTestFactory.Read(
+            LocalizationFileFakeData.HebrewName,
+            LocalizationFileFakeData.WithLocalizationEntry("Stored on {Date} by {y}.", "{Date:yyyy, plural, one {x} other {y}}"));
+
+        // Act
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
+
+        // Assert
+        Assert.DoesNotContain(LintingCodes.LocalizedTextHoleShapedText, diagnostics.Codes());
     }
 
     [Theory]
