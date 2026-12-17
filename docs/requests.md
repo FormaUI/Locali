@@ -46,7 +46,24 @@ names that release. The next is L4.
 ## Answered for other projects
 
 The requests other projects filed with Locali, newest first: each under Locali's number, with what was needed, the
-release the maintainer plans to answer it in while it's open, and the release that answers it. The next is 4.
+release the maintainer plans to answer it in while it's open, and the release that answers it. The next is 5.
+
+### 4. A run checks each localization package it bundles, not the core alone
+
+*Open. It waits for Dev-Workflows to release the command that reads a release's manifest, and for Forma's first release
+under package versions of their own; the maintainer hasn't planned the release that answers it.*
+
+- **Needed:** Forma's packages will each carry the version of the latest Forma release that changed it, so
+  `formaui-net.Framework.Localization.Json` can move while `formaui-net.Framework.Localization` doesn't, and a project
+  checked by the core's version alone can look matched while Locali reads its files apart from its runtime. Each line
+  of `forma-targets.json` gains `packages`, the version of each component Locali bundles, by package id, written from
+  the targeted Forma release's `release-manifest.json` as a release is prepared and held to it by the release check.
+  `forma-commit.txt` stays, the commit the Forma tag points to. A run reads the version each project resolves for each
+  component it uses, offline, and compares it with the record, under the rules the core's version follows now: a
+  difference is uncertainty, findings resting on behaviour the components may not share are inconclusive,
+  `--strict-runtime` covers each component, and a matching Locali release is recommended where one is recorded.
+- **Done when:** a Locali release records the packages of the Forma release it targets and checks each component, and a
+  Forma release that changes only other packages leaves a project matched.
 
 ### 3. A run reads a referenced project's built assembly where design-time builds keep no reference assembly
 
