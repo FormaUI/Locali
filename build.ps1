@@ -18,15 +18,16 @@ Removes every build output first, and the temporary folders runs left in .sandbo
 nothing.
 
 .PARAMETER Full
-Runs the Examples part with the parts named. After them, packs the tool into artifacts/packages, checks the package against src/Forma.Locali/package-files.txt
-and its symbol package against the .pdb files listed there, installs it from a local feed into a folder of its own
-under .sandbox/tmp, and runs it over a sample project, clean and with a diagnostic.
+Runs the Examples part with the parts named. After them, packs the tool into artifacts/packages, checks the package
+against src/Forma.Locali/package-files.txt and its symbol package against the .pdb files listed there, installs it from
+a local feed into a folder of its own under .sandbox/tmp, and runs it over a sample project, clean and with a
+diagnostic.
 
 .PARAMETER Linux
-Runs the code part, and with -Full the package steps, in a Linux container of the .NET SDK the sibling Forma's
-global.json pins, on a copy of both checkouts as their working trees hold them, with CI's runner's processors. The copy
-builds from nothing each run. The run fails where it needs more memory, or writes more disk, than the budgets the README
-states. The documents part runs on the machine.
+Runs the code part, the Examples part where named or with -Full, and with -Full the package steps, in a Linux
+container of the .NET SDK the sibling Forma's global.json pins, on a copy of both checkouts as their working trees hold
+them, with CI's runner's processors. The copy builds from nothing each run. The run fails where it needs more memory, or
+writes more disk, than the budgets the README states. The documents part runs on the machine.
 
 .EXAMPLE
 ./build.ps1 -Part Documents
@@ -156,11 +157,13 @@ if ($Linux) {
     $forma = Join-Path (Split-Path $root -Parent) 'formaui-net'
     $sdk = (Get-Content -Raw -LiteralPath (Join-Path $forma 'global.json') | ConvertFrom-Json).sdk.version
     $fullSwitch = if ($Full) { '-Full' } else { '' }
+    $containerParts = (@('Code') + @($Part | Where-Object { $_ -eq 'Examples' })) -join ','
 
     # The container copies each checkout's tracked files, and its untracked ones git doesn't ignore, and builds the copy in
-    # a package cache of its own, as CI does. Whether the code part passed or not, it then says what the run took. It exits
-    # with 4 where the kernel stopped one of its processes for want of memory, since the step that process ran fails
-    # without saying why, and with 3 where the run wrote more than the disk budget.
+    # a package cache of its own, as CI does, running the gate through -Command, which reads the parts as a list where
+    # -File passes them as one string. Whether the parts passed or not, it then says what the run took. It exits with 4
+    # where the kernel stopped one of its processes for want of memory, since the step that process ran fails without
+    # saying why, and with 3 where the run wrote more than the disk budget.
     $script = Join-Path $temporaryFolder "linux-tier-$([guid]::NewGuid().ToString('N')).sh"
     New-Item -ItemType Directory -Force -Path $temporaryFolder | Out-Null
     Set-Content -LiteralPath $script -NoNewline -Value ((@(
@@ -171,7 +174,7 @@ if ($Linux) {
                 'copy /mnt/formaui-net /work/formaui-net'
                 'cd /work/Forma.Locali'
                 'status=0'
-                "pwsh -NoProfile -File ./build.ps1 -Part Code $fullSwitch || status=`$?"
+                "pwsh -NoProfile -Command './build.ps1 -Part $containerParts $fullSwitch; exit `$LASTEXITCODE' || status=`$?"
                 'disk=$(du -sbc /work /root/.nuget/packages /tmp 2>/dev/null | tail -n 1 | cut -f 1)'
                 'memory=$(cat /sys/fs/cgroup/memory.peak)'
                 'stopped=$(awk ''$1 == "oom_kill" { print $2 }'' /sys/fs/cgroup/memory.events)'
@@ -249,20 +252,31 @@ if ($Part -contains 'Examples') {
     # Each report that isn't the one expected, so one run says every example and misstep whose report differs.
     $reportFailures = [System.Collections.Generic.List[string]]::new()
 
-    # The values in the ordinal order of the keys the script block gives, so a list sorts alike under every culture.
+    # The values in the ordinal order of the keys the script block gives, and of their places where two keys are equal, so a
+    # list sorts alike under every culture and on every platform.
     function Get-OrdinalOrder([object[]] $Values, [scriptblock] $Key = { $_ }) {
         if ($null -eq $Values -or $Values.Count -eq 0) {
             return
         }
 
-        $items = [object[]] $Values.Clone()
-        $keys = [string[]] @($Values | ForEach-Object $Key)
-        [Array]::Sort($keys, $items, [StringComparer]::Ordinal)
-        $items
+        $pairs = [System.Collections.Generic.List[object]]::new()
+        foreach ($value in $Values) {
+            $pairs.Add([pscustomobject] @{ Key = [string] ($value | ForEach-Object $Key); Index = $pairs.Count; Value = $value })
+        }
+
+        $pairs.Sort([Comparison[object]] {
+                param($left, $right)
+                $order = [string]::CompareOrdinal($left.Key, $right.Key)
+                if ($order -ne 0) { $order } else { $left.Index.CompareTo($right.Index) }
+            })
+        $pairs | ForEach-Object Value
     }
 
     # Where a diagnostic or an unchecked lookup is, as one key, which an expected report and Locali's are put in order by.
     $position = { '{0}|{1:D6}|{2:D6}|{3}' -f $_.path, $_.line, $_.column, $_.code }
+
+    # A diagnostic's place and the names it carries, so two at one place sort alike in an expected report and Locali's.
+    $diagnosticOrder = { '{0}|{1}' -f ($_ | ForEach-Object $position), (@($_.PSObject.Properties['names'] | ForEach-Object { $_.Value }) -join '|') }
     $lookupPosition = { '{0}|{1:D6}|{2:D6}' -f $_.path, $_.line, $_.column }
 
     # A folder's tree, without the folders named, and with a package folder copied whole.
@@ -315,7 +329,7 @@ if ($Part -contains 'Examples') {
     # A report's JSON in one order, which an expected report and Locali's compare in.
     function ConvertTo-ExampleReportJson($Report) {
         [ordered] @{
-            diagnostics = @(Get-OrdinalOrder $Report.diagnostics $position | ForEach-Object {
+            diagnostics = @(Get-OrdinalOrder $Report.diagnostics $diagnosticOrder | ForEach-Object {
                     [ordered] @{
                         code = $_.code; severity = $_.severity; path = $_.path; line = $_.line; column = $_.column
                         names = @($_.PSObject.Properties['names'] | ForEach-Object { $_.Value })
@@ -345,32 +359,39 @@ if ($Part -contains 'Examples') {
         }
 
         $reportPath = Join-Path $examplesArtifacts "$Label.report.json"
-        $solution = @(Get-ChildItem -LiteralPath $Copy -Filter '*.slnx')[0].FullName
-        $output = dotnet run --project $locali --no-build -- --path $solution --severity warning --report $reportPath 2>&1 | Out-String
+        $exampleSolution = @(Get-ChildItem -LiteralPath $Copy -Filter '*.slnx')[0].FullName
+        $output = dotnet run --project $locali --no-build -- --path $exampleSolution --severity warning --report $reportPath 2>&1 | Out-String
         if ($LASTEXITCODE -notin 0, 1 -or -not (Test-Path -LiteralPath $reportPath)) {
             throw "Locali exited $LASTEXITCODE over the $Label example without a report: $output"
         }
 
-        # A diagnostic takes the names its expected one gives where it's at the same place and its message names each.
+        # A diagnostic takes the names of the first expected one left at the same place whose names its message names each.
         $actual = Get-ExampleReport $reportPath $Copy
         $wanted = Get-Content -Raw -LiteralPath $Expected | ConvertFrom-Json
         $reported = @(Get-OrdinalOrder $actual.diagnostics $position)
-        $named = @(Get-OrdinalOrder $wanted.diagnostics $position)
-        for ($index = 0; $index -lt [Math]::Min($reported.Count, $named.Count); $index++) {
-            $diagnostic = $reported[$index]
-            $names = @($named[$index].PSObject.Properties['names'] | ForEach-Object { $_.Value })
-            $samePlace = ($diagnostic | ForEach-Object $position) -ceq ($named[$index] | ForEach-Object $position)
-            if ($samePlace -and @($names | Where-Object { -not $diagnostic.message.Contains("'$_'") }).Count -eq 0) {
-                $diagnostic.names = $names
+        $unpaired = [System.Collections.Generic.List[object]]::new([object[]] @(Get-OrdinalOrder $wanted.diagnostics $diagnosticOrder))
+        foreach ($diagnostic in $reported) {
+            $place = $diagnostic | ForEach-Object $position
+            foreach ($candidate in $unpaired) {
+                $names = @($candidate.PSObject.Properties['names'] | ForEach-Object { $_.Value })
+                if (($candidate | ForEach-Object $position) -ceq $place -and @($names | Where-Object { -not $diagnostic.message.Contains("'$_'") }).Count -eq 0) {
+                    $diagnostic.names = $names
+                    [void] $unpaired.Remove($candidate)
+                    break
+                }
             }
         }
 
+        # The lines that differ go in the message, since a run in a container or in CI keeps no file it writes.
         $actualJson = ConvertTo-ExampleReportJson $actual
-        if ($actualJson -cne (ConvertTo-ExampleReportJson $wanted)) {
+        $wantedJson = ConvertTo-ExampleReportJson $wanted
+        if ($actualJson -cne $wantedJson) {
             $actualPath = Join-Path $examplesArtifacts "$Label.actual.json"
             Set-Content -LiteralPath $actualPath -Value $actualJson
             $messages = @($reported | ForEach-Object { "  $($_.code) $($_.path)($($_.line),$($_.column)): $($_.message)" })
-            $reportFailures.Add("Locali's report over the $Label example isn't the one $Expected expects; it's $actualPath, whose diagnostics say:`n$($messages -join "`n")")
+            $differences = @(Compare-Object ($wantedJson -split "`r?`n") ($actualJson -split "`r?`n") -CaseSensitive |
+                    ForEach-Object { "  $(if ($_.SideIndicator -eq '=>') { '+' } else { '-' }) $($_.InputObject.Trim())" })
+            $reportFailures.Add("Locali's report over the $Label example isn't the one $Expected expects; it's $actualPath, whose diagnostics say:`n$($messages -join "`n")`nIts lines that differ, + where Locali's report has them and - where the expected one does:`n$($differences -join "`n")")
         }
     }
 
@@ -385,32 +406,34 @@ if ($Part -contains 'Examples') {
         }
 
         $assembly = "$(dotnet msbuild $applications[0].FullName -getProperty:TargetPath)".Trim()
-        $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
-        $listener.Start()
-        $address = "http://127.0.0.1:$($listener.LocalEndpoint.Port)"
-        $listener.Stop()
+        if ($LASTEXITCODE -ne 0) {
+            throw "dotnet msbuild couldn't read where the $Name example's application builds to: $assembly"
+        }
 
+        # The application listens on a port the system picks, and writes which once it's listening.
         $log = Join-Path $examplesArtifacts "$Name.application.log"
-        $application = Start-Process dotnet -ArgumentList "`"$assembly`"", '--urls', $address -WorkingDirectory (Split-Path $assembly) `
+        $application = Start-Process dotnet -ArgumentList "`"$assembly`"", '--urls', 'http://127.0.0.1:0' -WorkingDirectory (Split-Path $assembly) `
             -RedirectStandardOutput $log -RedirectStandardError "$log.errors" -NoNewWindow -PassThru
+        # The process's handle, taken while it runs, keeps its exit code once it has exited.
+        $null = $application.Handle
         try {
-            # The application answers once it's listening; until then a request finds nothing listening.
             $clock = [System.Diagnostics.Stopwatch]::StartNew()
-            while ($true) {
+            $address = $null
+            while (-not $address) {
                 if ($application.HasExited) {
-                    throw "The $Name example's application exited with $($application.ExitCode) before it answered; $log and $log.errors hold what it wrote."
+                    throw "The $Name example's application exited with $($application.ExitCode) before it listened; $log and $log.errors hold what it wrote."
                 }
 
-                try {
-                    Invoke-WebRequest "$address/" -TimeoutSec 5 | Out-Null
-                    break
+                if ($clock.Elapsed.TotalSeconds -gt 60) {
+                    throw "The $Name example's application didn't listen within a minute; $log and $log.errors hold what it wrote."
                 }
-                catch {
-                    if ($clock.Elapsed.TotalSeconds -gt 60) {
-                        throw "The $Name example's application didn't answer within a minute: $($_.Exception.Message)"
-                    }
 
-                    Start-Sleep -Milliseconds 500
+                $written = if (Test-Path -LiteralPath $log) { Get-Content -Raw -LiteralPath $log }
+                if ($written -match 'Now listening on: (?<address>http://\S+)') {
+                    $address = $Matches['address']
+                }
+                else {
+                    Start-Sleep -Milliseconds 250
                 }
             }
 
@@ -447,8 +470,10 @@ if ($Part -contains 'Examples') {
     }
 
     $formaProjects = @{}
-    foreach ($path in ([xml] (Get-Content -Raw -LiteralPath (Join-Path $forma 'Forma.slnx'))).SelectNodes('//Project/@Path') | ForEach-Object Value) {
-        $formaProjects[[IO.Path]::GetFileNameWithoutExtension($path)] = [IO.Path]::GetFullPath((Join-Path $forma $path.Replace('\', '/')))
+    # A solution writes its paths with backslashes, which Linux reads as part of a name.
+    foreach ($written in ([xml] (Get-Content -Raw -LiteralPath (Join-Path $forma 'Forma.slnx'))).SelectNodes('//Project/@Path') | ForEach-Object Value) {
+        $path = $written.Replace('\', '/')
+        $formaProjects[[IO.Path]::GetFileNameWithoutExtension($path)] = [IO.Path]::GetFullPath((Join-Path $forma $path))
     }
 
     $pending = [System.Collections.Generic.Queue[string]]::new()
@@ -480,7 +505,16 @@ if ($Part -contains 'Examples') {
         }
     }
 
+    # The examples take Forma's packages at one version, so each package the feed holds carries it.
     $formaVersion = "$(dotnet msbuild @($packed)[0] -getProperty:Version)".Trim()
+    if ($LASTEXITCODE -ne 0) {
+        throw "dotnet msbuild couldn't read the version of $(@($packed)[0]): $formaVersion"
+    }
+
+    $otherVersions = @(Get-ChildItem -LiteralPath $formaFeed -Filter '*.nupkg' | Where-Object { -not $_.Name.EndsWith(".$formaVersion.nupkg", [StringComparison]::Ordinal) })
+    if ($otherVersions.Count -gt 0) {
+        throw "The examples take Forma's packages at $formaVersion, and $($otherVersions.Name -join ', ') carry another version."
+    }
 
     foreach ($example in $examples) {
         # The example as a reader gets it, taking Forma's packages from the feed at the checkout's version, with its format
@@ -508,7 +542,7 @@ if ($Part -contains 'Examples') {
         $versions.SelectSingleNode('//PropertyGroup/FormaVersion').InnerText = $formaVersion
         $versions.Save($versionsPath)
 
-        $solution = @(Get-ChildItem -LiteralPath $copy -Filter '*.slnx')[0].FullName
+        $exampleSolution = @(Get-ChildItem -LiteralPath $copy -Filter '*.slnx')[0].FullName
         Push-Location $copy
         try {
             foreach ($format in @(Get-ChildItem -LiteralPath (Join-Path $copy 'src') -Recurse -Filter '*.*proj' |
@@ -519,7 +553,7 @@ if ($Part -contains 'Examples') {
                 }
             }
 
-            dotnet build $solution -nologo -v:q
+            dotnet build $exampleSolution -nologo -v:q
             if ($LASTEXITCODE -ne 0) {
                 throw "dotnet build failed for the $($example.Name) example."
             }
@@ -543,7 +577,8 @@ if ($Part -contains 'Examples') {
             Copy-ExampleTree $copy $misstepCopy 'bin', 'obj'
 
             $expected = Join-Path $misstep.FullName 'expected.json'
-            foreach ($file in Get-ChildItem -LiteralPath $misstep.FullName -Recurse -File | Where-Object FullName -ne $expected) {
+            # Linux takes a folder whose name starts with a dot, such as .locales, for a hidden one.
+            foreach ($file in Get-ChildItem -LiteralPath $misstep.FullName -Recurse -File -Force | Where-Object FullName -ne $expected) {
                 $target = Join-Path $misstepCopy ([IO.Path]::GetRelativePath($misstep.FullName, $file.FullName))
                 New-Item -ItemType Directory -Force -Path (Split-Path $target) | Out-Null
                 Copy-Item -LiteralPath $file.FullName -Destination $target -Force
@@ -558,7 +593,7 @@ if ($Part -contains 'Examples') {
 
             Push-Location $misstepCopy
             try {
-                dotnet restore (Join-Path $misstepCopy (Split-Path $solution -Leaf)) -nologo -v:q
+                dotnet restore (Join-Path $misstepCopy (Split-Path $exampleSolution -Leaf)) -nologo -v:q
                 if ($LASTEXITCODE -ne 0) {
                     throw "dotnet restore failed for the $label misstep."
                 }

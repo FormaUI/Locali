@@ -3,9 +3,9 @@
 # names the commit and the parts that run: the gate's checks, which are the documents and the code, and the build
 # against the tip of Forma's dev, which runs outside the gate. The code builds and tests on Linux and Windows against
 # the Forma commit forma-commit.txt names, then lints Forma there, which lints clean, so anything reported there is a
-# regression; Linux packs and verifies the package, and on a push to candidate or to a long-term line's branch holds the
-# release to the Forma release it records, keeps the verified packages for the release to publish, and records what it
-# checked.
+# regression; Linux runs the examples and packs and verifies the package, and on a push to candidate or to a long-term
+# line's branch holds the release to the Forma release it records, keeps the verified packages for the release to
+# publish, and records what it checked.
 name: Checks
 
 on:
@@ -81,8 +81,9 @@ jobs:
         with:
           global-json-file: formaui-net/global.json
 
-      # The package is packed and verified once, on Linux; an outside contributor's pull request runs the fast gate.
-      - name: Build, test, check the formatting, and pack and verify the package
+      # The examples run, and the package is packed and verified, once, on Linux; an outside contributor's pull request
+      # runs the fast gate.
+      - name: Build, test, check the formatting, run the examples, and pack and verify the package
         if: runner.os == 'Linux' && github.event_name != 'pull_request'
         working-directory: Forma.Locali
         run: pwsh ./build.ps1 -Part Code -Full
