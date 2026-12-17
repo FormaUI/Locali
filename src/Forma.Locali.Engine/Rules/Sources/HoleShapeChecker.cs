@@ -19,7 +19,9 @@ public sealed class HoleShapeChecker : ICallsiteRuleChecker
         {
             context.Report(
                 Code,
-                $"The key writes '{{{suspect}}}', which is not a name a value can be read by, so it renders as written; double the braces to keep it as text.");
+                suspect.Expression is { } expression
+                    ? $"The key writes the ICU expression '{{{expression.Argument}, {expression.Kind}, …}}', which the runtime doesn't read, so it renders as written{HoleShapes.FormaForm(expression)}."
+                    : $"The key writes '{{{suspect.Text}}}', which is not a name a value can be read by, so it renders as written; double the braces to keep it as text.");
         }
     }
 }

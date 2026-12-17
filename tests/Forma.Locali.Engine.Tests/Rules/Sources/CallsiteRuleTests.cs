@@ -341,11 +341,37 @@ public sealed class CallsiteRuleTests
     }
 
     [Theory]
+    [InlineData("{Count, plural, one {One item} other {# items}} in your cart")]
+    [InlineData("{Count, plural, offset:1 =0 {Nobody} one {Just you} other {You and # others}}")]
+    [InlineData("{Gender, select, female {She saved} other {He saved}}")]
+    public void Should_report_a_key_writing_an_ICU_expression_once(string key)
+    {
+        // Act
+        var diagnostics = SourceLinterTestFactory.Lint($"""public string Read() => locale["{key}"];""");
+
+        // Assert
+        Assert.Equal([LintingCodes.HoleShapedText], diagnostics.Codes());
+    }
+
+    [Fact]
+    public void Should_name_the_ICU_expression_a_key_writes_and_Formas_form_for_it()
+    {
+        // Act
+        var diagnostic = Assert.Single(SourceLinterTestFactory.Lint("""public string Read() => locale["{Gender, select, female {She saved} other {He saved}}"];"""));
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Contains("'{Gender, select, …}'", diagnostic.Message, StringComparison.Ordinal),
+            () => Assert.Contains("'[$ [Gender] gender; …; $]'", diagnostic.Message, StringComparison.Ordinal));
+    }
+
+    [Theory]
     [InlineData("Use {{curly}} braces")]
     [InlineData("Set body { color: red } here")]
     [InlineData("An empty { } pair")]
     [InlineData("Nothing at all")]
     [InlineData("Pick {colour, red} or blue")]
+    [InlineData("Pick {Count, plural} here")]
     public void Should_leave_a_key_the_runtime_reads_as_prose_alone(string key)
     {
         // Act

@@ -514,6 +514,20 @@ as a project, which the store's build doesn't record, is never read at run time,
 - **Turned down:** leaving an unrecorded pack's files unread with a notice alone, which never fails a run, where the
   runtime certainly never reads the pack.
 
+### D22. An ICU expression is reported where it's written
+
+*Implemented. December 17, 2026. Decided by the maintainer, on what D19's YAML example found: a plural written in ICU
+MessageFormat rendered as written in every culture, and no rule reported it.*
+
+- **Decided:** LOC0110 in a text and LOC0206 in a key report an expression in ICU MessageFormat's shape: a brace
+  opening on an argument, a comma, `plural`, `select` or `selectordinal`, a comma, then a category opening its text in
+  braces, as `{Count, plural, one {One item} other {# items}}`. Each reports the whole expression once, naming Forma's
+  form for it where Forma has one. Every other brace holding a space stays prose, as each rule's silence sets out.
+- **Why:** the runtime reads no ICU expression, so it renders as written and drops the value it was given, and ICU is
+  the plural syntax many hosts' existing resources are written in. A space inside a brace kept both rules silent on
+  it, though no prose writes an argument, its kind and a category opening its text in braces.
+- **Turned down:** leaving both rules silent, as their silence on a brace holding a space left them.
+
 ## Open
 
 No decision is open.

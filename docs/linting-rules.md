@@ -693,15 +693,21 @@ freely.
 ### LOC0110 — A text writes something shaped like a hole the runtime cannot read
 
 **Reports.** `{0}`, `{a.b}` or `{stored,x}` in a text: a shape that could only have been
-meant as a hole, whose name the runtime cannot read or whose alignment is not a number.
+meant as a hole, whose name the runtime cannot read or whose alignment is not a number. It also
+reports an expression in ICU MessageFormat's shape, `{Count, plural, one {…} other {…}}`, a
+`select` or a `selectordinal` written the same way, once for the whole expression.
 
-**Why it matters.** The text renders as written.
+**Why it matters.** The text renders as written. The runtime reads no ICU expression, so an
+ICU plural renders as written in every culture, and the value it was given is dropped.
 
 **What fixes it.** Write the hole as `{Name}`, optionally `{Name,alignment}` or
-`{Name:specifier}`.
+`{Name:specifier}`. Write an ICU plural as Forma's `[$ [Count] plural; one: …; other: …; $]`, and
+an ICU `select` by gender as `[$ [Name] gender; female: …; male: …; other: …; $]`.
 
-**Silent where.** The text contains a space, as `{ color: red }` or `{colour, red}` does: that
-is prose, rendered as written and meant to be. LOC0206 is the same rule at a callsite.
+**Silent where.** The text contains a space, as `{ color: red }` or `{colour, red}` does, and
+isn't an ICU expression: that is prose, rendered as written and meant to be. An ICU expression
+holds spaces, but no prose writes an argument, its kind and a category opening its text in braces.
+LOC0206 is the same rule at a callsite.
 
 ### LOC0111 — A duplicate key
 
@@ -1159,11 +1165,13 @@ build gate.
 
 ### LOC0206 — A key writes text shaped like a hole the runtime cannot read
 
-**Reports.** `{0}`, `{a.b}` or `{stored,x}` in a key at a callsite.
+**Reports.** `{0}`, `{a.b}` or `{stored,x}` in a key at a callsite, and an expression in ICU
+MessageFormat's shape, `{Count, plural, one {…} other {…}}`, once for the whole expression.
 
 **Why it matters.** The text renders as written; see LOC0110, the same rule in a file.
 
-**What fixes it.** Write the hole as `{Name}`.
+**What fixes it.** Write the hole as `{Name}`, and an ICU expression in Forma's form, as LOC0110
+sets out.
 
 ### LOC0207 — A key is not answered in a culture its type is localized in
 

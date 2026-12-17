@@ -111,6 +111,11 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   application is listed unread. A library that applications read through different formats is read in each of their
   readings, and a finding that holds in only some ends naming the applications it holds in, as "This holds for
   'Contoso.App'.".
+- [LOC0110](docs/linting-rules.md#loc0110--a-text-writes-something-shaped-like-a-hole-the-runtime-cannot-read) in a
+  text and [LOC0206](docs/linting-rules.md#loc0206--a-key-writes-text-shaped-like-a-hole-the-runtime-cannot-read) in a
+  key report an ICU MessageFormat expression, `{Count, plural, one {…} other {…}}`, which the runtime renders as
+  written, naming Forma's form for it, as
+  [D22](docs/decisions.md#d22-an-icu-expression-is-reported-where-its-written) decides.
 
 ## `1.0.0-preview.29`
 

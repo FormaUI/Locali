@@ -31,7 +31,9 @@ public sealed class LocalizedTextHoleShapeChecker : ILocalizationFileRuleChecker
                 context.Report(
                     Code,
                     entry.ValuePosition,
-                    $"The text of '{entry.Name}' writes '{{{suspect}}}', which is not a name a value can be read by, so it renders as written.");
+                    suspect.Expression is { } expression
+                        ? $"The text of '{entry.Name}' writes the ICU expression '{{{expression.Argument}, {expression.Kind}, …}}', which the runtime doesn't read, so it renders as written{HoleShapes.FormaForm(expression)}."
+                        : $"The text of '{entry.Name}' writes '{{{suspect.Text}}}', which is not a name a value can be read by, so it renders as written.");
             }
         }
     }
