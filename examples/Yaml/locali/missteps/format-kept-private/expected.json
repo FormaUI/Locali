@@ -1,5 +1,14 @@
 {
-  "diagnostics": [],
+  "diagnostics": [
+    {
+      "code": "LOC0035",
+      "severity": "warning",
+      "path": "src/Contoso.Catalog.Web/Contoso.Catalog.Web.csproj",
+      "line": 1,
+      "column": 1,
+      "names": []
+    }
+  ],
   "coverage": {
     "lookups": 7,
     "fullyChecked": 7,

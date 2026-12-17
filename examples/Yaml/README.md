@@ -158,8 +158,8 @@ runtime refuses the file. Locali reports LOC0126 at the quote left unclosed, whe
 [`format-kept-private`](locali/missteps/format-kept-private) references the YAML package with `PrivateAssets="all"`
 from both the catalog and the pack, so its build files reach neither the store nor anything else referencing them.
 Forma's build fails the store: it records the format, and the store doesn't compile against the format's assembly.
-Locali can't ask the store's build for its formats, so it leaves the store's locale files unread and names the build's
-error.
+Locali can't ask the store's build for its formats, so it leaves the store's locale files and code unread, and
+reports LOC0035 at the store, naming the build's error.
 
 ### A pack without the format's build files
 
