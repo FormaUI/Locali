@@ -7,7 +7,29 @@ what was needed, never which consumer asked.
 ## Filed with other projects
 
 Each request Locali files keeps its number here until Locali takes the release that answers it, in the commit that
-names that release. The next is L4.
+names that release. The next is L5.
+
+### L4. An application reads a locale pack it references as a project
+
+*Filed with Forma on December 17, 2026*
+
+- **Needed:** an application referencing a locale pack's project, rather than its package, reads the pack at run time,
+  as one referencing the package does. Forma's packaged build records a pack in an application only through the
+  build file the pack's package carries. The pack's `GetLocalePackName` target answers a project referencing it, but
+  no packaged target asks it; Forma's own repository asks it through `RecordReferencedLocalePacks` in its root
+  `Directory.Build.targets`, which no host gets. The case: in Locali's YAML example, `Contoso.Catalog.Web` references
+  the project `Contoso.Catalog.Locales.French`, a pack declaring `fr`. The pack embeds `Contoso.Catalog/fr.yaml`, the
+  application records no `LocalePackAttribute`, and the catalog answers in English under `fr`. The same attribute
+  written into the application by hand makes it answer in French.
+- **Why:** a host writing a language for a library keeps the pack in its own solution and references its project, as
+  Forma's own repository does. It blocks Locali's YAML example, which
+  [D19](decisions.md#d19-examples-that-prove-the-extension-points-held-to-localis-exact-report) ships with Locali's
+  `1.0.0-preview.30`.
+- **Meanwhile:** the YAML example waits for Forma's `dev` to record such a pack. A run takes a pack only where the
+  application's build records it, and reports a referenced pack it doesn't, as
+  [D21](decisions.md#d21-an-application-reads-the-locale-packs-its-build-records) sets out.
+- **Done when:** a Forma release records a pack an application references as a project, with the attribute and the
+  trimmer root a pack's package writes, and the YAML example's store answers in French.
 
 ### L3. A lookup reads a backend's locale files
 

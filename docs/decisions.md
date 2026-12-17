@@ -501,6 +501,19 @@ for adoption, as a format a host builds and Locali diagnoses, never one Forma sh
   project. Coverage counts the lookups the run finds, so an F# project's lookups go uncounted and unseen.
 - **Turned down:** listing each F# lookup, which takes reading F# code; staying silent, as D18 left it.
 
+### D21. An application reads the locale packs its build records
+
+*Accepted. December 17, 2026. Decided by the maintainer, on what D19's YAML example found: a pack its store references
+as a project, which the store's build doesn't record, is never read at run time, while a run read it.*
+
+- **Decided:** an application's reading takes a locale pack only where the application's build records it, with the
+  `LocalePackAttribute` Forma's runtime reads the application's packs from. A pack an application references, as a
+  project or a package, that its build doesn't record is LOC0128, an error, since the runtime never reads it.
+- **Why:** the runtime reads the packs the application's build recorded and no other. A reading that takes a pack the
+  build didn't record checks a culture the runtime never answers, and says nothing.
+- **Turned down:** leaving an unrecorded pack's files unread with a notice alone, which never fails a run, where the
+  runtime certainly never reads the pack.
+
 ## Open
 
 No decision is open.

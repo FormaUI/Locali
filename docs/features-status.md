@@ -70,6 +70,12 @@ applications answer as its README shows and Locali's reports over it and its mis
 examples gate lands with YAML. The disclosure of a project whose code goes unread, which
 [D20](decisions.md#d20-a-project-whose-code-the-run-doesnt-read-is-disclosed) decided, lands before F#.
 
+YAML found that an application never reads a locale pack it references as a project, since Forma's packaged build
+records only a pack referenced by its package, while a run read it. It waits for
+[L4](requests.md#l4-an-application-reads-a-locale-pack-it-references-as-a-project) on Forma's `dev`, and for the
+reading of [D21](decisions.md#d21-an-application-reads-the-locale-packs-its-build-records), which takes only the
+packs an application's build records and reports the rest under LOC0128.
+
 ### Each localization package's version
 
 [Request 4](requests.md#4-a-run-checks-each-localization-package-it-bundles-not-the-core-alone) asks a run to check
