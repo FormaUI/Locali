@@ -7,7 +7,24 @@ what was needed, never which consumer asked.
 ## Filed with other projects
 
 Each request Locali files keeps its number here until Locali takes the release that answers it, in the commit that
-names that release. The next is L5.
+names that release. The next is L6.
+
+### L5. The emoji picker's count renders in Hebrew and Spanish
+
+*Filed with Forma on December 17, 2026*
+
+- **Needed:** the Hebrew and Spanish Blazor packs write the text of `{Count} emoji found.` in Forma's plural form,
+  `[$ [Count] plural; one: …; other: …; $]`. Both write it as an ICU MessageFormat plural,
+  `{Count, plural, one {…} other {…}}`, in `Forma.Blazor/Components/Symbols/he.json` and `es.json`. The runtime reads
+  no ICU expression: its hole reader takes `{Count, plural, one {…}` up to the first `}` as text, so
+  `FormaEmojiPicker` shows the expression as written under `he` and `es`, and drops the count.
+- **Why:** from `1.0.0-preview.30`, Locali reports an ICU expression as LOC0110, as
+  [D22](decisions.md#d22-an-icu-expression-is-reported-where-its-written) decides, and these are the only two texts in
+  Forma it reports. Locali's CI lints Forma at the commit it pins, so they fail Locali's release run until a Forma
+  commit Locali pins rewrites them.
+- **Meanwhile:** Locali's `dev` reports both texts, and its release waits for Forma's `1.0.0-preview.32` in any case.
+- **Done when:** a Forma release writes both texts in Forma's plural form, and Locali's lint of Forma reports nothing
+  there.
 
 ### L4. An application reads a locale pack it references as a project
 
