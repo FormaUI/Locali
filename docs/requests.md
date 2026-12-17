@@ -21,8 +21,8 @@ names that release. The next is L4.
   through the format the application's runtime reads it with. While no lookup reads a backend's files, an application
   written in one renders every lookup in the source language, and a run reading its files through the backend stays
   silent there.
-- **Meanwhile:** Locali's test backend's application reads its entries through the core's `EmbeddedLocaleSource`,
-  the source a localizer reads embedded files through.
+- **Meanwhile:** Locali builds against Forma's `dev`, which carries the answer, and its test backend's application
+  answers a lookup through `IStringLocale<T>` there.
 - **Done when:** a Forma release lets an application's lookups read through a backend's format, and Locali's test
   backend's application answers a lookup through `IStringLocale<T>`.
 
@@ -39,7 +39,8 @@ names that release. The next is L4.
   end to end, an application built with it reading an entry through the runtime as Locali reads it, and a backend is
   complete only once its files ship.
 - **Meanwhile:** Locali reads the files a project's build embeds, so it reads a backend's files however they're
-  embedded. Its test backend's application embeds its files itself, under the names the runtime reads.
+  embedded. Its test backend ships its files through Forma's build at the `dev` commit Locali builds against, which
+  carries the answer.
 - **Done when:** a Forma release defines the contract, and Locali's test backend ships its files through it.
 
 ## Answered for other projects

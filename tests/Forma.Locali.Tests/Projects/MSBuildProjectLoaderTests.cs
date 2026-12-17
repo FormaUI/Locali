@@ -5,11 +5,18 @@ using System.Runtime.InteropServices;
 using Forma.Framework.Localization;
 using Forma.Framework.Localization.Files;
 using Forma.Framework.Localization.Json;
+using Forma.Framework.Localization.Runtime;
 using Forma.Locali.Tests.Support.Cli;
 using Forma.Locali.Tests.Support.Formats;
 
 public sealed class MSBuildProjectLoaderTests
 {
+    // Forma's build, in the checkout the tests compile against, which a package of Forma's imports into each project referencing it.
+    private static readonly string FormaLocalizationTargets = typeof(MSBuildProjectLoaderTests).Assembly
+        .GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), inherit: false)
+        .Cast<System.Reflection.AssemblyMetadataAttribute>()
+        .Single(attribute => attribute.Key == "FormaLocalizationTargets").Value!;
+
     // The locale file is embedded only under Release, and no type is named for its folder, so LOC0112 speaks exactly when the load sees it embedded.
     private const string Project = """
         <Project Sdk="Microsoft.NET.Sdk">
@@ -1055,25 +1062,29 @@ public sealed class MSBuildProjectLoaderTests
     [Fact]
     public async Task Should_read_the_entry_an_application_reads_through_its_backend_and_report_it_missing_until_it_is_restored()
     {
-        // Arrange — the application embeds its own line file under the name the runtime reads, and prints what the runtime reads from it.
+        // Arrange — the backend declares its format in its project file, Forma's build embeds the application's line file through it, and
+        // the application prints what its runtime answers a lookup with.
         using var directory = new TempDirectory();
         var token = TestContext.Current.CancellationToken;
         var core = typeof(IStringLocale).Assembly.Location;
-        WriteLocaleFileFormat(directory, ".loc", "Contoso.Backend.LineFormat");
         var coreDirectory = Path.GetDirectoryName(core)!;
-        var backendProject = directory.Write(Path.Combine("Backend", "Contoso.Backend.csproj"), $"""
+        directory.Write("Directory.Build.targets", $"""
+            <Project>
+              <Import Project="{FormaLocalizationTargets}" />
+            </Project>
+            """);
+        directory.Write(Path.Combine("Backend", "Contoso.Backend.csproj"), $"""
             <Project Sdk="Microsoft.NET.Sdk">
               <PropertyGroup>
                 <TargetFramework>net11.0</TargetFramework>
               </PropertyGroup>
               <ItemGroup>
                 <Reference Include="Forma.Framework.Localization" HintPath="{core}" />
+                <LocaleFileFormat Include=".loc" Marker="^\$localization=" ImplementationType="Contoso.Backend.LineFormat" />
               </ItemGroup>
             </Project>
             """);
-        directory.Write(Path.Combine("Backend", "LineFormat.cs"), LocaleBackendTestFactory.LineBackend());
-        var built = await DotnetRunner.RunAsync(directory.Root, token, "build", backendProject);
-        Assert.True(built.ExitCode == 0, built.Output);
+        directory.Write(Path.Combine("Backend", "LineFormat.cs"), LocaleBackendTestFactory.LineBackend(isDeclaredInSource: false));
         var application = directory.Write(Path.Combine("App", "Contoso.App.csproj"), $"""
             <Project Sdk="Microsoft.NET.Sdk">
               <PropertyGroup>
@@ -1081,11 +1092,12 @@ public sealed class MSBuildProjectLoaderTests
                 <TargetFramework>net11.0</TargetFramework>
               </PropertyGroup>
               <ItemGroup>
+                <FrameworkReference Include="Microsoft.AspNetCore.App" />
                 <Reference Include="Forma.Framework.Localization" HintPath="{core}" />
+                <Reference Include="Forma.Framework.Localization.Runtime" HintPath="{typeof(ServiceCollectionExtensions).Assembly.Location}" />
                 <Reference Include="Forma.Framework.Culture" HintPath="{Path.Combine(coreDirectory, "Forma.Framework.Culture.dll")}" />
                 <Reference Include="Forma.Framework.Events" HintPath="{Path.Combine(coreDirectory, "Forma.Framework.Events.dll")}" />
-                <Reference Include="Contoso.Backend" HintPath="{Path.Combine(directory.Root, "Backend", "bin", "Debug", "net11.0", "Contoso.Backend.dll")}" />
-                <EmbeddedResource Include=".locales\Widget.he.loc" LogicalName="Contoso.App/.locales/Widget.he.loc" />
+                <ProjectReference Include="..\Backend\Contoso.Backend.csproj" />
               </ItemGroup>
             </Project>
             """);
@@ -1100,13 +1112,15 @@ public sealed class MSBuildProjectLoaderTests
             }
             """);
         directory.Write(Path.Combine("App", "Program.cs"), """
-            using Forma.Framework.Localization.Files;
+            using System.Globalization;
+            using Forma.Framework.Localization;
+            using Forma.Framework.Localization.Runtime;
+            using Microsoft.Extensions.DependencyInjection;
 
-            var source = new EmbeddedLocaleSource(typeof(Contoso.App.Widget).Assembly, new Contoso.Backend.LineFormat());
-            foreach (var entry in source.Read("Contoso.App", "Contoso.App.Widget", "he"))
-            {
-                System.Console.WriteLine($"{entry.Key} reads {entry.Value}");
-            }
+            using var services = new ServiceCollection().AddFormaLocalization().BuildServiceProvider();
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("he");
+            var widget = new Contoso.App.Widget(services.GetRequiredService<IStringLocale<Contoso.App.Widget>>());
+            System.Console.WriteLine($"Tomorrow reads {widget.Title}");
             """);
         var answered = $"$localization=SchemaVersion: {LocalizationSchema.CurrentVersion}; Culture: he;\nToday=Hayom\nTomorrow=Machar";
         var file = directory.Write(Path.Combine("App", ".locales", "Widget.he.loc"), answered);

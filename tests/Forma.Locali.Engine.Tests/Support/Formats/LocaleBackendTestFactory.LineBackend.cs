@@ -11,6 +11,7 @@ public static partial class LocaleBackendTestFactory
     /// <param name="declaredType">The type the assembly's attribute declares, as <c>typeof</c> names it.</param>
     /// <param name="reading">A statement run first in reading a file, or none.</param>
     /// <param name="inspecting">A statement run first in inspecting a file, which reading runs too, or none.</param>
+    /// <param name="isDeclaredInSource">Whether the source writes the assembly's attribute, which the build writes instead where the project file declares the format.</param>
     public static string LineBackend(
         string modifiers = "public sealed class LineFormat",
         string constructor = "",
@@ -19,13 +20,14 @@ public static partial class LocaleBackendTestFactory
         string interfaces = "ILocaleFileFormat, ILocaleFileInspector",
         string declaredType = "Contoso.Backend.LineFormat",
         string reading = "",
-        string inspecting = "")
+        string inspecting = "",
+        bool isDeclaredInSource = true)
         => $$"""
             using System.Collections.Generic;
             using System.IO;
             using Forma.Framework.Localization.Files;
 
-            [assembly: LocaleFileFormat(typeof({{declaredType}}), "{{declaredExtension}}")]
+            {{(isDeclaredInSource ? $"[assembly: LocaleFileFormat(typeof({declaredType}), \"{declaredExtension}\")]" : string.Empty)}}
 
             namespace Contoso.Backend;
 

@@ -23,9 +23,15 @@
         <Compile Include="..\Forma.Locali.Engine.Tests\Support\Formats\LocaleBackendTestFactory.LineBackend.cs" Link="Support\Formats\LocaleBackendTestFactory.LineBackend.cs" />
     </ItemGroup>
 
+    <!-- A scratch application ships its locale files through Forma's build, imported from the checkout the tests compile against. -->
+    <ItemGroup>
+        <AssemblyMetadata Include="FormaLocalizationTargets" Value="$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', '..', '..', 'formaui-net', 'src', 'Framework', 'Forma.Framework.Localization', 'build', 'Forma.Framework.Localization.targets'))" />
+    </ItemGroup>
+
     <ItemGroup>
         <ProjectReference Include="..\..\..\formaui-net\src\Framework\Forma.Framework.Localization\Forma.Framework.Localization.csproj" />
         <ProjectReference Include="..\..\..\formaui-net\src\Framework\Forma.Framework.Localization.Json\Forma.Framework.Localization.Json.csproj" />
+        <ProjectReference Include="..\..\..\formaui-net\src\Framework\Forma.Framework.Localization.Runtime\Forma.Framework.Localization.Runtime.csproj" />
         <ProjectReference Include="..\..\src\Forma.Locali.Engine\Forma.Locali.Engine.csproj" />
         <ProjectReference Include="..\..\src\Forma.Locali\Forma.Locali.csproj" />
     </ItemGroup>

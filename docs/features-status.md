@@ -39,15 +39,15 @@ doesn't define, in a project on another version, is inconclusive.
 Each file is read through the formats of the build that reads it, as
 [D14](decisions.md#d14-each-file-read-through-the-formats-of-the-build-that-reads-it) decided: each application reads
 its libraries and packs through its own formats, and a file a format leaves unread is listed, with what it leaves
-inconclusive. A test backend is proved end to end, its application embedding its own files under the names the runtime
-reads, since Forma's build embeds only JSON, and reading them through the core's `EmbeddedLocaleSource`, since Forma's
-localizer reads only JSON.
+inconclusive. A test backend is proved end to end through Forma's build and runtime: its format declares itself in its
+project file, Forma's build embeds an application's files through it, the application answers a lookup through
+`IStringLocale<T>`, and a run reads the same entry.
 
-Forma's `dev` answers [L2](requests.md#l2-a-backends-locale-files-reach-the-application-through-the-build) and
-[L3](requests.md#l3-a-lookup-reads-a-backends-locale-files), for its `1.0.0-preview.32`: an application's build
-records every format reaching it, and its runtime reads each file through the format its extension names. Once Forma's
-release is out, the test backend's application ships its files through Forma's build and answers a lookup through
-`IStringLocale<T>`.
+Forma's `dev`, which Locali builds against, answers
+[L2](requests.md#l2-a-backends-locale-files-reach-the-application-through-the-build) and
+[L3](requests.md#l3-a-lookup-reads-a-backends-locale-files) for its `1.0.0-preview.32`: an application's build records
+every format reaching it, and its runtime reads each file through the format its extension names. Both requests close
+once that release is out and Locali takes it.
 
 ### F# projects
 
