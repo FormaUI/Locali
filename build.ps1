@@ -557,6 +557,12 @@ if ($Part -contains 'Examples') {
             if ($LASTEXITCODE -ne 0) {
                 throw "dotnet build failed for the $($example.Name) example."
             }
+
+            $listing = @(dotnet nuget locals global-packages --list | Select-String -Pattern '^global-packages:\s*(.+)$')
+            $examplePackages = if ($LASTEXITCODE -eq 0 -and $listing.Count -eq 1) { $listing[0].Matches[0].Groups[1].Value.Trim() }
+            if (-not $examplePackages -or -not (Test-Path -LiteralPath $examplePackages)) {
+                throw "The $($example.Name) example's package folder couldn't be found: '$examplePackages'."
+            }
         }
         finally {
             Pop-Location
@@ -569,12 +575,14 @@ if ($Part -contains 'Examples') {
         Test-ExampleReport $example.Name $copy (Join-Path $example.FullName 'locali/expected.json')
 
         # Each misstep starts from the built copy without its build, with the files the misstep changes in place and the
-        # ones its expected report lists under remove deleted.
+        # ones its expected report lists under remove deleted. It restores into the example's package folder, which holds
+        # every package it takes, so its packages sit no deeper than the example's: Windows reads no path past 259
+        # characters without long paths enabled, and the build Locali runs leaves out a reference it can't read.
         foreach ($misstep in @(Get-ChildItem -LiteralPath (Join-Path $example.FullName 'locali/missteps') -Directory | Sort-Object Name)) {
             $label = "$($example.Name)-$($misstep.Name)"
             Start-GateStep "Linting the $($example.Name) example's misstep $($misstep.Name)"
             $misstepCopy = Join-Path $examplesArtifacts $label
-            Copy-ExampleTree $copy $misstepCopy 'bin', 'obj'
+            Copy-ExampleTree $copy $misstepCopy 'bin', 'obj', '.nuget'
 
             $expected = Join-Path $misstep.FullName 'expected.json'
             # Linux takes a folder whose name starts with a dot, such as .locales, for a hidden one.
@@ -593,7 +601,7 @@ if ($Part -contains 'Examples') {
 
             Push-Location $misstepCopy
             try {
-                dotnet restore (Join-Path $misstepCopy (Split-Path $exampleSolution -Leaf)) -nologo -v:q
+                dotnet restore (Join-Path $misstepCopy (Split-Path $exampleSolution -Leaf)) --packages $examplePackages -nologo -v:q
                 if ($LASTEXITCODE -ne 0) {
                     throw "dotnet restore failed for the $label misstep."
                 }
