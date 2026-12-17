@@ -67,8 +67,10 @@ orders it on the roadmap.
 The three examples [D19](decisions.md#d19-examples-that-prove-the-extension-points-held-to-localis-exact-report)
 decided are designed, and YAML is built: its store answers in each culture as its README shows, and the examples gate,
 `./build.ps1 -Part Examples`, part of the full gate, holds Locali's reports over it and its four missteps to the
-expected ones. RESX and F# remain, each in a commit of its own, RESX first, once its applications answer as its README
-shows and Locali's reports over it and its missteps match the expected ones.
+expected ones. RESX and F# remain, each in a commit of its own, once its applications answer as its README shows and
+Locali's reports over it and its missteps match the expected ones. RESX waits for
+[L6](requests.md#l6-a-locale-file-is-embedded-as-written-whatever-its-extension): Forma's build embeds a `.resx` locale
+file as a compiled resource, which no format reads.
 
 YAML found that an application never reads a locale pack it references as a project, since Forma's packaged build
 records only a pack referenced by its package. A run reads an application without the packs its build doesn't

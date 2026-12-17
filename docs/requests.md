@@ -7,7 +7,26 @@ what was needed, never which consumer asked.
 ## Filed with other projects
 
 Each request Locali files keeps its number here until Locali takes the release that answers it, in the commit that
-names that release. The next is L6.
+names that release. The next is L7.
+
+### L6. A locale file is embedded as written, whatever its extension
+
+*Filed with Forma on December 17, 2026*
+
+- **Needed:** Forma's build embeds each locale file as the file is written, so a format reads its own bytes at run
+  time. `EmbedLocaleFiles` adds each file as an `EmbeddedResource` item with `WithCulture="false"`, and the SDK's
+  `GenerateResource` compiles an item whose extension is `.resx` into a binary `.resources` stream, keeping Forma's
+  name for it. The case: a project declaring a `.resx` format, `LocaleFileFormat Include=".resx"`, with
+  `.locales/Greeter.he.resx` embeds `Probe/.locales/Greeter.he.resx`, whose stream starts
+  `System.Resources.ResourceReader`, so the format, reading RESX's XML, reads binary. The same item with
+  `Type="Non-Resx"` embeds the file as written.
+- **Why:** [D19](decisions.md#d19-examples-that-prove-the-extension-points-held-to-localis-exact-report)'s RESX
+  example, which ships with Locali's `1.0.0-preview.30`, proves a format whose extension the SDK claims. Forma's
+  build is the one place that says how its items are embedded, and a format's package could reach them only through
+  the private item `_LocaleFile`, which an example, using public API alone, never names.
+- **Meanwhile:** the RESX example waits for packages built from a Forma commit that answers it.
+- **Done when:** a Forma release embeds a `.resx` locale file as written, and the RESX example's application answers
+  in each culture its README shows.
 
 ### L5. The emoji picker's count renders in Hebrew and Spanish
 
