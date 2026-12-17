@@ -11,7 +11,7 @@ names that release. The next is L7.
 
 ### L6. A locale file is embedded as written, whatever its extension
 
-*Filed with Forma on December 17, 2026*
+*Filed with Forma on December 17, 2026, as Forma's 55*
 
 - **Needed:** Forma's build embeds each locale file as the file is written, so a format reads its own bytes at run
   time. `EmbedLocaleFiles` adds each file as an `EmbeddedResource` item with `WithCulture="false"`, and the SDK's
