@@ -50,8 +50,10 @@ release the maintainer plans to answer it in while it's open, and the release th
 
 ### 4. A run checks each localization package it bundles, not the core alone
 
-*Open. It waits for Dev-Workflows to release the command that reads a release's manifest, and for Forma's first release
-under package versions of their own; the maintainer hasn't planned the release that answers it.*
+*Open. Forma's `1.0.0-preview.32`, its first release under package versions of their own, publishes every package at
+one version, so the core's version holds for it; a package can stay at its version while others move from the release
+after. It waits for Dev-Workflows' `1.0.0-rc.3`, which carries the command that reads a release's manifest; the
+maintainer hasn't planned the release that answers it.*
 
 - **Needed:** Forma's packages will each carry the version of the latest Forma release that changed it, so
   `formaui-net.Framework.Localization.Json` can move while `formaui-net.Framework.Localization` doesn't, and a project
