@@ -721,7 +721,11 @@ an ICU `select` by gender as `[$ [Name] gender; female: …; male: …; other: �
 **Silent where.** The text contains a space, as `{ color: red }` or `{colour, red}` does, and
 isn't an ICU expression: that is prose, rendered as written and meant to be. An ICU expression
 holds spaces, but no prose writes an argument, its kind and a category opening its text in braces.
-LOC0206 is the same rule at a callsite.
+The text is a composite key's, `Total: {0:N2}`, whose key writes a composite placeholder and no hole
+or expression of Forma's, and the shape is a placeholder the key writes: Forma's adapter for
+Microsoft's `IStringLocalizer` fills it with `string.Format`, and a lookup through `IStringLocale`
+reads the key's own placeholder, which LOC0206 reports at its callsite. LOC0206 is the same rule
+at a callsite.
 
 ### LOC0111 — A duplicate key
 

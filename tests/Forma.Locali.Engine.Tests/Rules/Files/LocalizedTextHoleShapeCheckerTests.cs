@@ -19,6 +19,42 @@ public sealed class LocalizedTextHoleShapeCheckerTests
         Assert.Equal([LintingCodes.LocalizedTextHoleShapedText], diagnostics.Codes());
     }
 
+    [Theory]
+    [InlineData("Invoice {0}", "חשבונית {0}")]
+    [InlineData("Total: {0:N2}", "סה״כ: {0:N2}")]
+    [InlineData("{0,8} left of {1}", "נותרו {0,8} מתוך {1}")]
+    public void Should_leave_a_placeholder_its_composite_key_writes_alone(string key, string text)
+    {
+        // Arrange — Forma's adapter for Microsoft's localizer fills a composite key's text with string.Format.
+        var document = LocalizationDocumentTestFactory.Read(
+            LocalizationFileFakeData.HebrewName,
+            LocalizationFileFakeData.WithLocalizationEntry(key, text));
+
+        // Act
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
+
+        // Assert
+        Assert.Empty(diagnostics.Codes());
+    }
+
+    [Theory]
+    [InlineData("Invoice {0}", "חשבונית {1}")]
+    [InlineData("Invoice {0} for {customer}", "חשבונית {0} עבור {customer}")]
+    [InlineData("Invoice {{0}}", "חשבונית {0}")]
+    public void Should_report_a_placeholder_no_composite_key_writes(string key, string text)
+    {
+        // Arrange
+        var document = LocalizationDocumentTestFactory.Read(
+            LocalizationFileFakeData.HebrewName,
+            LocalizationFileFakeData.WithLocalizationEntry(key, text));
+
+        // Act
+        var diagnostics = SchemaLinterTestFactory.Create().Lint(document);
+
+        // Assert
+        Assert.Equal([LintingCodes.LocalizedTextHoleShapedText], diagnostics.Codes());
+    }
+
     [Fact]
     public void Should_report_a_text_inside_a_section()
     {

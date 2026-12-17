@@ -119,6 +119,9 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   key report an ICU MessageFormat expression, `{Count, plural, one {…} other {…}}`, which the runtime renders as
   written, naming Forma's form for it, as
   [D22](docs/decisions.md#d22-an-icu-expression-is-reported-where-its-written) decides.
+- [LOC0110](docs/linting-rules.md#loc0110--a-text-writes-something-shaped-like-a-hole-the-runtime-cannot-read) leaves
+  a composite key's placeholder alone in its text, the `{0}` of `Total: {0:N2}`, which Forma's adapter for Microsoft's
+  `IStringLocalizer` fills with `string.Format`.
 - [LOC0128](docs/linting-rules.md#loc0128--a-locale-pack-the-applications-build-doesnt-record), an error, reports an
   application referencing a locale pack, as a project or a package, that its build doesn't record, which its runtime
   never reads. The run reads the application without the pack, as its runtime does, and lists the pack's files unread

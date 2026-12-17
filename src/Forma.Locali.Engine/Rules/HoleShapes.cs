@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 
 using Forma.Framework.Localization;
+using Forma.Framework.Localization.Parser;
 
 /// <summary>Finds text shaped like a hole that names nothing a value can be read by.</summary>
 internal static partial class HoleShapes
@@ -30,6 +31,41 @@ internal static partial class HoleShapes
         }
 
         return suspect;
+    }
+
+    /// <summary>The indices a composite key's placeholders fill, as Forma's adapter for Microsoft's localizer reads a key writing a composite placeholder and no hole or expression of Forma's; empty for any other key.</summary>
+    /// <param name="key">The key to read.</param>
+    public static HashSet<int> CompositeIndices(string key)
+    {
+        var indices = new HashSet<int>();
+
+        if (key.Contains(LocaleExpressionParser.OpeningDelimiter, StringComparison.Ordinal) || HoleNames.Distinct(key).Count > 0)
+        {
+            return indices;
+        }
+
+        foreach (var run in BraceRuns(key))
+        {
+            if (run.IcuExpression is null && CompositeIndex(key[(run.Open + 1)..run.Close]) is { } index)
+            {
+                indices.Add(index);
+            }
+        }
+
+        return indices;
+    }
+
+    /// <summary>The index a run written as a composite placeholder fills, <c>0</c> of <c>{0:N2}</c>, or null where it's no composite placeholder.</summary>
+    /// <param name="inner">What the run's braces enclose.</param>
+    public static int? CompositeIndex(string inner)
+    {
+        var end = 0;
+        while (end < inner.Length && char.IsAsciiDigit(inner[end]))
+        {
+            end++;
+        }
+
+        return end > 0 && (end == inner.Length || inner[end] is ',' or ':') && int.TryParse(inner.AsSpan(0, end), NumberStyles.None, CultureInfo.InvariantCulture, out var index) ? index : null;
     }
 
     /// <summary>The format with each ICU MessageFormat expression it writes taken out, so a category's text is read as no hole.</summary>

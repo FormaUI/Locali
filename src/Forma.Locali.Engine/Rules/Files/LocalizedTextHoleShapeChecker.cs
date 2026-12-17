@@ -26,8 +26,16 @@ public sealed class LocalizedTextHoleShapeChecker : ILocalizationFileRuleChecker
                 continue;
             }
 
+            // Forma's adapter for Microsoft's localizer fills a composite key's placeholders, in its text too, with string.Format.
+            var compositeIndices = HoleShapes.CompositeIndices(entry.Name);
+
             foreach (var suspect in HoleShapes.Suspect(text))
             {
+                if (suspect.Expression is null && HoleShapes.CompositeIndex(suspect.Text) is { } index && compositeIndices.Contains(index))
+                {
+                    continue;
+                }
+
                 context.Report(
                     Code,
                     entry.ValuePosition,
