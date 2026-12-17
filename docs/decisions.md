@@ -441,6 +441,66 @@ name.*
   project's locale files unread until Locali reads F#; leaving a JSON file no format reads to the findings at its
   lookups.
 
+### D19. Examples that prove the extension points, held to Locali's exact report
+
+*Accepted. December 17, 2026. Decided by the maintainer, who approved the design Locali's session proposed with five
+refinements and one rule of their own. The refinements: F#'s three capabilities told apart, a format reaching an
+application through its library alone, an exact report defined, each example usable alone, and the build's guarantees
+stated as they hold. The rule: the examples consume public API alone. The maintainer had already asked for RESX to stay,
+for adoption, as a format a host builds and Locali diagnoses, never one Forma ships.*
+
+- **Decided:** Locali keeps three examples under `examples/`. Each is a solution a host could ship, and proves an
+  extension point of Forma's localization, that Forma's build and runtime carry it, and that Locali reads it as the
+  runtime does. The [examples design](examples-design.md) sets them out.
+  - **YAML** proves a third party's format: declared once in its own project file, it reaches each project through
+    its package, a library's and a locale pack's files are embedded by Forma's build, and an application reads JSON
+    and YAML together. The format reaches the application through its library alone, never a reference of its own.
+  - **RESX** proves a format whose extension the SDK already claims: its package takes its files back from the SDK in
+    its build file, and existing `IStringLocalizer<T>` code reads them through Forma's adapter.
+  - **F#** proves three things apart: an F# library's locale files are read, and a C# lookup on an F# type is checked
+    against them, both supported; a lookup written in F# is unsupported, and disclosed at the project level, as
+    [D20](#d20-a-project-whose-code-the-run-doesnt-read-is-disclosed) sets out. Removing an entry from the library's
+    file must give LOC0207 at the C# lookup reading it.
+  - **Public API alone.** An example consumes Forma and its format packages through their packages and public API.
+    There's no internal access, no special registration path, no exception in Locali for an example, and no change to
+    Forma that exists only to make an example pass. A limitation an example exposes is a finding: fixed in Locali, or
+    asked of Forma as a request.
+  - **Held to an exact report.** Each example has an expected report for its clean state, and for each misstep its
+    README lists, applied to a copy. A report matches where its diagnostics match in code, severity, file and position
+    and in the values each message must name, its coverage matches in lookups checked and unchecked, and its files
+    read and unread and its projects whose code goes unread match, with nothing beside them. A message's wording isn't
+    compared, and a clean lint alone isn't enough, since an example Locali stopped reading lints clean too.
+  - **Usable alone.** Each example's README says what it demonstrates, its projects and dependencies, how to build and
+    run it, how to run Locali over it, and its missteps with their diagnostics, needing nothing from another example or
+    from Locali's development.
+  - **Built from packages.** An example takes Forma and its format packages as packages. The examples gate packs
+    Forma's from the sibling checkout, as it stands locally and at the pinned commit in CI, into a feed of its own, and
+    restores them with everything else from nuget.org into a packages folder of its own. The restore needs nuget.org,
+    for the framework's packages and the YAML parser.
+  - **Checked in the full gate.** `./build.ps1 -Part Examples` builds each example, runs its applications against their
+    expected answers, and holds Locali to each expected report. It's part of `-Full`, and so of CI's full gate, and
+    stays out of the fast gate, since it takes minutes.
+- **Why:** an extension point nobody exercises breaks without notice, and a format author needs a working reference.
+  Examples that build, run and lint in the full gate are documentation for a host, a reference implementation for a
+  format's author, and a regression test of Forma's build and runtime and of Locali, together.
+- **Turned down:** Forma's packages from nuget.org, which wait for Forma's release and hold the examples to it rather
+  than to the Forma Locali builds against; project references into Forma, which no host uses and which never apply a
+  package's build files; whole messages compared, so a message's rewording would fail an example it doesn't concern;
+  an IStringLocalizer adapter example in RESX's place, since RESX is where a host's existing localization starts.
+
+### D20. A project whose code the run doesn't read is disclosed
+
+*Accepted. December 17, 2026. Decided by the maintainer, in reviewing D19's F# example.*
+
+- **Decided:** a run lists each project whose code it doesn't read, which is an F# project, saying its lookups go
+  unchecked, in the console's summary and in the report. The list is a notice, which never fails a run, as
+  [D13](#d13-only-a-diagnostic-fails-a-run) sets out. The project's locale files are read as
+  [D18](#d18-every-format-a-projects-build-gives-each-file-through-its-own) sets out, and a lookup in C# or Visual
+  Basic on one of its types is checked against them.
+- **Why:** a run that reads a project's locale files and says nothing of its code reads as one that checked the
+  project. Coverage counts the lookups the run finds, so an F# project's lookups go uncounted and unseen.
+- **Turned down:** listing each F# lookup, which takes reading F# code; staying silent, as D18 left it.
+
 ## Open
 
 No decision is open.

@@ -22,6 +22,7 @@ each CI run.
 | Loading projects on the installed SDK's MSBuild and compiler | [Roslyn Is The SDK's Compiler](../README.md#roslyn-is-the-sdks-compiler) | Implemented | None |
 | The console's output, the JSON report and its coverage | [Output](../README.md#output) | Implemented | None |
 | The package and its release | [Releasing](../README.md#releasing) | Implemented | None |
+| Examples of each extension point, held to Locali's report | [Examples design](examples-design.md) | Designed | YAML, RESX and F#, as [below](#examples) |
 
 ## Work that remains
 
@@ -60,6 +61,14 @@ F# project is no application of the run, since placing an application's own file
 **Proposal:** compile F# code through `FSharp.Compiler.Service` from the SDK's FSharp folder, as C# and Visual Basic
 compile on the SDK's Roslyn, so the run finds F# callsites and reads an F# application's own files, once the maintainer
 orders it on the roadmap.
+
+### Examples
+
+The three examples [D19](decisions.md#d19-examples-that-prove-the-extension-points-held-to-localis-exact-report)
+decided are designed and not yet built. Each lands in a commit of its own, YAML first, then RESX, then F#, once its
+applications answer as its README shows and Locali's reports over it and its missteps match the expected ones. The
+examples gate lands with YAML. The disclosure of a project whose code goes unread, which
+[D20](decisions.md#d20-a-project-whose-code-the-run-doesnt-read-is-disclosed) decided, lands before F#.
 
 ## Decisions open
 
