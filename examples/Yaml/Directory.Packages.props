@@ -1,0 +1,16 @@
+<Project>
+
+    <PropertyGroup>
+        <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+        <FormaVersion>1.0.0-preview.32</FormaVersion>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageVersion Include="formaui-net.Framework.Localization" Version="$(FormaVersion)" />
+        <PackageVersion Include="formaui-net.Framework.Localization.Json" Version="$(FormaVersion)" />
+        <PackageVersion Include="formaui-net.Framework.Localization.Runtime" Version="$(FormaVersion)" />
+        <PackageVersion Include="Contoso.Localization.Yaml" Version="1.0.0-preview.1" />
+        <PackageVersion Include="YamlDotNet" Version="18.1.1" />
+    </ItemGroup>
+
+</Project>

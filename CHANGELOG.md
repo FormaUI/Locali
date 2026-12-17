@@ -130,6 +130,10 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   `--verbose`, and under `projectsWithUnreadCode` in the report, as
   [D20](docs/decisions.md#d20-a-project-whose-code-the-run-doesnt-read-is-disclosed) decides. The list never fails a
   run.
+- [Examples](examples/README.md) show the ways Forma's localization extends, each a solution that builds and runs on
+  its own, with Locali's report over it and over each misstep its README describes. The
+  [YAML example](examples/Yaml/README.md) reads a third party's locale file format, reaching a store through its
+  catalog library and a locale pack.
 
 ## `1.0.0-preview.29`
 

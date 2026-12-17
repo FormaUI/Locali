@@ -35,8 +35,8 @@ examples/
 ├── Yaml/
 │   ├── README.md
 │   ├── Contoso.Catalog.slnx
-│   ├── nuget.config                 # nuget.org, and the example's own packed format package
-│   ├── Directory.Build.props        # stops Locali's build files; the example's own packages folder
+│   ├── nuget.config                 # nuget.org, the example's packed format package, its own package folder
+│   ├── Directory.Build.props        # the example's build settings, stopping Locali's build files
 │   ├── Directory.Packages.props     # every version, Forma's among them
 │   ├── src/…                        # the example's projects
 │   └── locali/
@@ -73,15 +73,16 @@ YAML proves a format a third party publishes, reaching every project that needs 
 $localization: "SchemaVersion: 1.0.0; Culture: he;"
 ProductCard:
   "Add to cart": "הוספה לעגלה"
-  "{Count, plural, one {One in stock} other {# in stock}}": "{Count, plural, one {פריט אחד במלאי} other {# פריטים במלאי}}"
+  "[$ [Count] plural; one: One in stock; other: # in stock; $]": "[$ [Count] plural; one: פריט אחד במלאי; two: שני פריטים במלאי; other: # פריטים במלאי; $]"
 ```
 
 **Missteps:**
 
 - An entry removed from the library's Hebrew file.
 - A malformed YAML file.
-- The library referencing the YAML package with `PrivateAssets="all"`, so the format never reaches the application.
-  Removing a reference the application never had changes nothing, so the misstep is built where a host would make it.
+- The library and the locale pack referencing the YAML package with `PrivateAssets="all"`, so the format reaches the
+  application through neither. Removing a reference the application never had changes nothing, so the misstep is
+  built where a host would make it, on every path the format takes.
 - The locale pack taking the YAML package without its build assets.
 
 ## RESX: a format the SDK already claims
@@ -173,7 +174,8 @@ package packed again never loses to a copy cached on the machine.
   the Forma release the Locali release carrying the example takes.
 - **In the examples gate,** Forma's packages come from a feed the gate packs from the sibling checkout, at Forma's
   version there: the checkout as it stands locally, and at the pinned commit in CI, as Locali's own build takes
-  Forma. The gate adds the feed to a copy's `nuget.config`, mapping `formaui-net.*` to it, and builds the copy.
+  Forma. The gate adds the feed to a copy's `nuget.config`, mapping `formaui-net.*` to it, sets the copy's
+  `FormaVersion` to the checkout's version, and builds the copy.
 - **The rest comes from nuget.org:** the framework's packages and YamlDotNet. The examples' restore needs nuget.org,
   as Locali's own does.
 
@@ -190,3 +192,11 @@ the fast gate, since it takes minutes. For each example, it:
 6. applies each misstep to a fresh copy, and holds Locali's report over it to the misstep's `expected.json`.
 
 Locali's built tool is the one the gate's build part produced, so the examples check the Locali the gate checks.
+
+- **An application's answers** are the README's: each request it shows as `` `GET /path` ``, followed by a blank
+  line and a `text` block holding the answer. The gate compares each answer's lines, whatever line endings the
+  platform writes.
+- **Every report is compared,** and the gate fails once at the end, naming each example and misstep whose report
+  differs, with Locali's report beside the expected one under `artifacts/examples`.
+- **A misstep starts from the built copy without its build,** restored, since a misstep can break the build it
+  changes.

@@ -1,0 +1,36 @@
+{
+  "diagnostics": [
+    {
+      "code": "LOC0127",
+      "severity": "warning",
+      "path": "src/Contoso.Catalog.Locales.French/Contoso.Catalog/fr.yaml",
+      "line": 1,
+      "column": 1,
+      "names": ["Contoso.Catalog.Locales.French.csproj", ".yaml", "Contoso.Localization.Yaml.YamlLocaleFileFormat"]
+    },
+    {
+      "code": "LOC0128",
+      "severity": "error",
+      "path": "src/Contoso.Catalog.Web/Contoso.Catalog.Web.csproj",
+      "line": 1,
+      "column": 1,
+      "names": ["Contoso.Catalog.Web.csproj", "Contoso.Catalog.Locales.French"]
+    }
+  ],
+  "coverage": {
+    "lookups": 9,
+    "fullyChecked": 9,
+    "partiallyChecked": 0,
+    "unchecked": 0,
+    "uncheckedLookups": []
+  },
+  "readFiles": [
+    "src/Contoso.Catalog.Web/.locales/es.json",
+    "src/Contoso.Catalog.Web/.locales/fr.json",
+    "src/Contoso.Catalog.Web/.locales/he.json",
+    "src/Contoso.Catalog/.locales/es.yaml",
+    "src/Contoso.Catalog/.locales/he.yaml"
+  ],
+  "unreadFiles": [],
+  "unreadCode": []
+}

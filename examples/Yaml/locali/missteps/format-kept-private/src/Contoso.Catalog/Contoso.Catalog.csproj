@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <Description>Contoso's product catalog, localized in YAML.</Description>
+    </PropertyGroup>
+
+    <!-- The format reaches every project referencing this one through the package's build files. -->
+    <ItemGroup>
+        <PackageReference Include="Contoso.Localization.Yaml" PrivateAssets="all" />
+    </ItemGroup>
+
+</Project>

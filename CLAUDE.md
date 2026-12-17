@@ -63,7 +63,8 @@ Forma.Locali.slnx
 ```powershell
 ./build.ps1                    # the fast gate: the documents' links, the build, both test projects, the format check
 ./build.ps1 -Part Documents    # the documents' links alone
-./build.ps1 -Full              # the full gate: the fast gate, then the package packed and verified
+./build.ps1 -Part Examples     # the examples, each built, run, and held to its answers and Locali's expected reports
+./build.ps1 -Full              # the full gate: the fast gate and the examples, then the package packed and verified
 ./build.ps1 -Linux             # the code part in a Linux container of the SDK Forma pins, held to the runs' budgets
 ```
 

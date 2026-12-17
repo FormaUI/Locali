@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Contoso.Localization.Yaml/Contoso.Localization.Yaml.csproj" />
+    <Project Path="src/Contoso.Catalog/Contoso.Catalog.csproj" />
+    <Project Path="src/Contoso.Catalog.Locales.French/Contoso.Catalog.Locales.French.csproj" />
+    <Project Path="src/Contoso.Catalog.Web/Contoso.Catalog.Web.csproj" />
+  </Folder>
+</Solution>

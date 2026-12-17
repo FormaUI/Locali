@@ -1,0 +1,11 @@
+# The example builds as a host's solution builds, under no editor settings but its own.
+root = true
+
+[*]
+charset = utf-8
+indent_style = space
+indent_size = 4
+insert_final_newline = true
+
+[*.{yaml,json}]
+indent_size = 2

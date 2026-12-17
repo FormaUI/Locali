@@ -1,0 +1,7 @@
+{
+  "$localization": "SchemaVersion: 1.0.0; Culture: fr;",
+  "StorePage": {
+    "Contoso Garden Store": "Jardinerie Contoso",
+    "[$ [Count] plural; one: One product; other: # products; $] in the catalog": "[$ [Count] plural; one: Un produit; other: # produits; $] au catalogue"
+  }
+}

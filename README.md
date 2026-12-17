@@ -512,6 +512,10 @@ either project.
 | Tool | `Projects/` | Binding Roslyn to the SDK's copy |
 | Tool | `Reporting/` | Console and JSON reporters |
 
+The [examples](examples/README.md) are solutions of their own, outside `Forma.Locali.slnx`, each
+with the report Locali gives over it in its `locali` folder, as the
+[examples design](docs/examples-design.md) sets out.
+
 ### Adding a Rule
 
 1. Add a `LintingCode` to `Diagnostics/LintingCodes.cs` and to its `All` list, numbered under
@@ -559,12 +563,17 @@ that every link and anchor the documents give resolves, and `Code` runs the buil
 projects and the format check. The documents' check is Dev-Workflows', run from the machine's
 checkout of the release Locali follows. Each step says how long it took. `-Clean` removes every
 `bin`, `obj` and `artifacts` folder and `.sandbox/tmp` first so they start from nothing.
-`build.ps1 -Full` runs the full gate: the parts, then it packs the tool and verifies the package,
-as [Dev-Workflows](#dev-workflows) sets out. `build.ps1 -Linux` runs the code part, and with
-`-Full` the package steps, in a Linux container of the .NET SDK the sibling Forma's `global.json`
-pins, on a copy of both checkouts as their working trees hold them, so a failure only Linux shows
-is found on the machine. It needs Docker's engine running, builds the copy from nothing, and
-fails where the run needs more memory, or writes more disk, than [its budgets](#dev-workflows).
+`build.ps1 -Full` runs the full gate: the parts and the examples, then it packs the tool and
+verifies the package, as [Dev-Workflows](#dev-workflows) sets out. `-Part Examples` runs the
+examples alone: it packs the Forma packages they take from the sibling checkout, builds each
+[example](examples/README.md) under `artifacts/examples`, holds its application to the answers its
+README shows, and holds Locali's report over it and each of its missteps to the expected one, as
+the [examples design](docs/examples-design.md#the-examples-gate) sets out. `build.ps1 -Linux`
+runs the code part, and with `-Full` the package steps, in a Linux container of the .NET SDK the
+sibling Forma's `global.json` pins, on a copy of both checkouts as their working trees hold them,
+so a failure only Linux shows is found on the machine. It needs Docker's engine running, builds
+the copy from nothing, and fails where the run needs more memory, or writes more disk, than
+[its budgets](#dev-workflows).
 
 Work that belongs to a person rather than to the repository, such as a benchmark, an experiment or a scratch file,
 goes under `.sandbox/`, which git ignores whole. A run's temporary folders live in `.sandbox/tmp/`: the tests write
@@ -592,14 +601,15 @@ work, and leaves Locali to state:
 - **Its version** is declared once, by `Version` in
   [`src/Forma.Locali/Forma.Locali.csproj`](src/Forma.Locali/Forma.Locali.csproj), and the package,
   the release's tag and the [changelog](CHANGELOG.md) repeat it.
-- **Its fast gate** is `./build.ps1`, and **its full gate** `./build.ps1 -Full`, which also packs
-  the tool, checks the package against its inventory, installs it from a local feed into a consumer
-  of its own and runs it over a sample project. `ci.yml` runs the full gate on the occasions CI
-  runs: a push to `candidate`, to an `integration/` branch or to a long-term line's `release/`
-  branch, each night `dev` moved, and a run dispatched with its reason. Its checks are
-  `checks.yml`'s, which the nightly run takes from `dev`: they check the documents, build and test
-  the code on Linux and Windows with a lint of Forma at the commit Locali pins, and pack and verify
-  the package on Linux. `ci.yml`'s `Gate` job gives the run's one status. An outside
+- **Its fast gate** is `./build.ps1`, and **its full gate** `./build.ps1 -Full`, which also builds
+  the examples and holds them to their answers and Locali's reports, packs the tool, checks the
+  package against its inventory, installs it from a local feed into a consumer of its own and runs
+  it over a sample project. `ci.yml` runs the full gate on the occasions CI runs: a push to
+  `candidate`, to an `integration/` branch or to a long-term line's `release/` branch, each night
+  `dev` moved, and a run dispatched with its reason. Its checks are `checks.yml`'s, which the
+  nightly run takes from `dev`: they check the documents, build and test the code on Linux and
+  Windows with a lint of Forma at the commit Locali pins, and pack and verify the package on Linux.
+  `ci.yml`'s `Gate` job gives the run's one status. An outside
   contributor's pull request runs the fast gate. The CI watcher reports a nightly run that failed,
   and a commit the nightly run failed on runs once. A push to `candidate` or to a `release/` branch
   keeps the verified package as the artifact `packages`, and the record of the commit the gate
@@ -621,7 +631,8 @@ work, and leaves Locali to state:
   source, the tests or the build runs `./build.ps1`, and a change to what the package holds or how
   it's packed, the tool's project file and `package-files.txt` among it, runs `./build.ps1 -Full`.
   A change to what a rule reports, or to how a project loads, also runs the tool over the sibling
-  Forma, which lints clean. A change to what can differ by platform, a path, a process, or how the
+  Forma, which lints clean, and runs `./build.ps1 -Part Examples`, which a change to an example
+  runs alone. A change to what can differ by platform, a path, a process, or how the
   SDK, MSBuild and the compiler are found, also runs its gate with `-Linux`.
 - **Its platforms** are Windows and Linux. CI runs the code on both, and packs and verifies the
   package on Linux. Locali is developed on Windows, and its Linux tier runs on the machine as

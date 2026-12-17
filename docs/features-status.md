@@ -22,7 +22,7 @@ each CI run.
 | Loading projects on the installed SDK's MSBuild and compiler | [Roslyn Is The SDK's Compiler](../README.md#roslyn-is-the-sdks-compiler) | Implemented | None |
 | The console's output, the JSON report and its coverage | [Output](../README.md#output) | Implemented | None |
 | The package and its release | [Releasing](../README.md#releasing) | Implemented | None |
-| Examples of each extension point, held to Locali's report | [Examples design](examples-design.md) | Designed | YAML, RESX and F#, as [below](#examples) |
+| Examples of each extension point, held to Locali's report | [Examples design](examples-design.md) | YAML built | RESX and F#, as [below](#examples) |
 
 ## Work that remains
 
@@ -65,15 +65,18 @@ orders it on the roadmap.
 ### Examples
 
 The three examples [D19](decisions.md#d19-examples-that-prove-the-extension-points-held-to-localis-exact-report)
-decided are designed and not yet built. Each lands in a commit of its own, YAML first, then RESX, then F#, once its
-applications answer as its README shows and Locali's reports over it and its missteps match the expected ones. The
-examples gate lands with YAML.
+decided are designed, and YAML is built: its store answers in each culture as its README shows, and the examples gate,
+`./build.ps1 -Part Examples`, part of the full gate, holds Locali's reports over it and its four missteps to the
+expected ones. RESX and F# remain, each in a commit of its own, RESX first, once its applications answer as its README
+shows and Locali's reports over it and its missteps match the expected ones.
 
 YAML found that an application never reads a locale pack it references as a project, since Forma's packaged build
 records only a pack referenced by its package. A run reads an application without the packs its build doesn't
 record, and reports each under LOC0128, as [D21](decisions.md#d21-an-application-reads-the-locale-packs-its-build-records)
 decided. Forma's `dev` answers [L4](requests.md#l4-an-application-reads-a-locale-pack-it-references-as-a-project)
-from `8efb6c5b`, and YAML waits for packages built from it.
+from `8efb6c5b`, which the gate packs Forma from on the machine. CI packs it at the commit `forma-commit.txt` pins,
+which records no such pack until it moves to Forma's `1.0.0-preview.32`, before Locali's next release and its full
+gate in CI.
 
 ### Each localization package's version
 

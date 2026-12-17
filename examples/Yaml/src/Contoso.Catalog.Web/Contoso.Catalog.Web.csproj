@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+    <PropertyGroup>
+        <Description>Contoso's store, whose own texts are JSON while its catalog's are YAML.</Description>
+    </PropertyGroup>
+
+    <!-- The YAML format reaches the store through the catalog alone; the store names JSON for its own texts. -->
+    <ItemGroup>
+        <PackageReference Include="formaui-net.Framework.Localization.Json" />
+        <PackageReference Include="formaui-net.Framework.Localization.Runtime" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Contoso.Catalog\Contoso.Catalog.csproj" />
+        <ProjectReference Include="..\Contoso.Catalog.Locales.French\Contoso.Catalog.Locales.French.csproj" />
+    </ItemGroup>
+
+</Project>

@@ -1,0 +1,11 @@
+$localization: "SchemaVersion: 1.0.0; Culture: he;"
+$shared:
+  Checkout: "לתשלום"
+ProductCard:
+  "{Price} each": "{Price} ליחידה"
+  "Out of stock": "אזל מהמלאי"
+  "[$ [Count] plural; one: One in stock; other: # in stock; $]": "[$ [Count] plural; one: פריט אחד במלאי; two: שני פריטים במלאי; other: # פריטים במלאי; $]"
+  "Add to cart": "הוספה לעגלה"
+CartSummary:
+  "Your cart is empty": "העגלה שלך ריקה"
+  "[$ [Count] plural; one: One item; other: # items; $] in your cart": "[$ [Count] plural; one: פריט אחד; two: שני פריטים; other: # פריטים; $] בעגלה שלך"

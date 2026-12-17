@@ -1,0 +1,20 @@
+{
+  "diagnostics": [],
+  "coverage": {
+    "lookups": 9,
+    "fullyChecked": 9,
+    "partiallyChecked": 0,
+    "unchecked": 0,
+    "uncheckedLookups": []
+  },
+  "readFiles": [
+    "src/Contoso.Catalog.Locales.French/Contoso.Catalog/fr.yaml",
+    "src/Contoso.Catalog.Web/.locales/es.json",
+    "src/Contoso.Catalog.Web/.locales/fr.json",
+    "src/Contoso.Catalog.Web/.locales/he.json",
+    "src/Contoso.Catalog/.locales/es.yaml",
+    "src/Contoso.Catalog/.locales/he.yaml"
+  ],
+  "unreadFiles": [],
+  "unreadCode": []
+}

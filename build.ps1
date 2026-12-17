@@ -8,14 +8,17 @@ how long it took.
 The parts of the fast gate it runs, every part unless named: Documents, that every link and anchor the repository's
 documents give resolves, and Code, the build, the tests and the format check. Release, which runs only where named,
 holds a release to the Forma release it records: forma-targets.json's last line must name Locali's version, and
-forma-commit.txt the commit of Forma's tag for the version that line names.
+forma-commit.txt the commit of Forma's tag for the version that line names. Examples, which runs where named and with
+-Full, builds each example under examples against Forma's packages packed from the sibling checkout, holds its
+application to the answers its README shows, and holds Locali's report over it, and over each of its missteps, to the
+report its locali folder expects.
 
 .PARAMETER Clean
 Removes every build output first, and the temporary folders runs left in .sandbox/tmp, so the build starts from
 nothing.
 
 .PARAMETER Full
-After the parts, packs the tool into artifacts/packages, checks the package against src/Forma.Locali/package-files.txt
+Runs the Examples part with the parts named. After them, packs the tool into artifacts/packages, checks the package against src/Forma.Locali/package-files.txt
 and its symbol package against the .pdb files listed there, installs it from a local feed into a folder of its own
 under .sandbox/tmp, and runs it over a sample project, clean and with a diagnostic.
 
@@ -32,6 +35,9 @@ states. The documents part runs on the machine.
 ./build.ps1 -Part Release
 
 .EXAMPLE
+./build.ps1 -Part Examples
+
+.EXAMPLE
 ./build.ps1 -Clean
 
 .EXAMPLE
@@ -45,7 +51,7 @@ states. The documents part runs on the machine.
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('Documents', 'Code', 'Release')] [string[]] $Part = @('Documents', 'Code'),
+    [ValidateSet('Documents', 'Code', 'Release', 'Examples')] [string[]] $Part = @('Documents', 'Code'),
     [switch] $Clean,
     [switch] $Full,
     [switch] $Linux
@@ -53,6 +59,10 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+
+if ($Full -and $Part -notcontains 'Examples') {
+    $Part += 'Examples'
+}
 
 $root = $PSScriptRoot
 $solution = Join-Path $root 'Forma.Locali.slnx'
@@ -229,9 +239,349 @@ if ($Part -contains 'Code') {
     }
 }
 
+if ($Part -contains 'Examples') {
+    $forma = Join-Path (Split-Path $root -Parent) 'formaui-net'
+    $locali = Join-Path $root 'src/Forma.Locali'
+    $examplesArtifacts = Join-Path $artifacts 'examples'
+    $formaFeed = Join-Path $examplesArtifacts 'feed'
+    $examples = @(Get-ChildItem -LiteralPath (Join-Path $root 'examples') -Directory | Sort-Object Name)
+
+    # Each report that isn't the one expected, so one run says every example and misstep whose report differs.
+    $reportFailures = [System.Collections.Generic.List[string]]::new()
+
+    # The values in the ordinal order of the keys the script block gives, so a list sorts alike under every culture.
+    function Get-OrdinalOrder([object[]] $Values, [scriptblock] $Key = { $_ }) {
+        if ($null -eq $Values -or $Values.Count -eq 0) {
+            return
+        }
+
+        $items = [object[]] $Values.Clone()
+        $keys = [string[]] @($Values | ForEach-Object $Key)
+        [Array]::Sort($keys, $items, [StringComparer]::Ordinal)
+        $items
+    }
+
+    # Where a diagnostic or an unchecked lookup is, as one key, which an expected report and Locali's are put in order by.
+    $position = { '{0}|{1:D6}|{2:D6}|{3}' -f $_.path, $_.line, $_.column, $_.code }
+    $lookupPosition = { '{0}|{1:D6}|{2:D6}' -f $_.path, $_.line, $_.column }
+
+    # A folder's tree, without the folders named, and with a package folder copied whole.
+    function Copy-ExampleTree([string] $From, [string] $To, [string[]] $Excluded) {
+        New-Item -ItemType Directory -Force -Path $To | Out-Null
+        foreach ($item in Get-ChildItem -LiteralPath $From -Force) {
+            if (-not $item.PSIsContainer) {
+                Copy-Item -LiteralPath $item.FullName -Destination $To
+            }
+            elseif ($item.Name -in $Excluded) {
+                continue
+            }
+            elseif ($item.Name -in 'packages', '.nuget') {
+                Copy-Item -LiteralPath $item.FullName -Destination $To -Recurse
+            }
+            else {
+                Copy-ExampleTree $item.FullName (Join-Path $To $item.Name) $Excluded
+            }
+        }
+    }
+
+    # What Locali's report says that an example's expected report holds it to, with paths relative to the example's
+    # folder. Each diagnostic keeps its message, which the values its expected one names are looked for in.
+    function Get-ExampleReport([string] $Path, [string] $Copy) {
+        $report = Get-Content -Raw -LiteralPath $Path | ConvertFrom-Json
+        $relative = { param([string] $File) [IO.Path]::GetRelativePath($Copy, $File).Replace('\', '/') }
+        $readings = @($report.formats | ForEach-Object { $_.readings })
+        [pscustomobject] [ordered] @{
+            diagnostics = @($report.diagnostics | ForEach-Object {
+                    [pscustomobject] [ordered] @{
+                        code = $_.code; severity = $_.severity; path = & $relative $_.path; line = $_.line; column = $_.column
+                        names = @(); message = $_.message
+                    }
+                })
+            coverage = [pscustomobject] [ordered] @{
+                lookups = $report.coverage.lookups
+                fullyChecked = $report.coverage.fullyChecked
+                partiallyChecked = $report.coverage.partiallyChecked
+                unchecked = $report.coverage.unchecked
+                uncheckedLookups = @($report.coverage.uncheckedLookups | ForEach-Object {
+                        [pscustomobject] [ordered] @{ path = & $relative $_.path; line = $_.line; column = $_.column; reasons = @($_.reasons) }
+                    })
+            }
+            readFiles = @($readings | ForEach-Object { $_.readFiles } | ForEach-Object { & $relative $_ })
+            unreadFiles = @($readings | ForEach-Object { $_.unreadFiles } | ForEach-Object { & $relative $_.path })
+            unreadCode = @($report.projectsWithUnreadCode | ForEach-Object { & $relative $_ })
+        }
+    }
+
+    # A report's JSON in one order, which an expected report and Locali's compare in.
+    function ConvertTo-ExampleReportJson($Report) {
+        [ordered] @{
+            diagnostics = @(Get-OrdinalOrder $Report.diagnostics $position | ForEach-Object {
+                    [ordered] @{
+                        code = $_.code; severity = $_.severity; path = $_.path; line = $_.line; column = $_.column
+                        names = @($_.PSObject.Properties['names'] | ForEach-Object { $_.Value })
+                    }
+                })
+            coverage = [ordered] @{
+                lookups = $Report.coverage.lookups
+                fullyChecked = $Report.coverage.fullyChecked
+                partiallyChecked = $Report.coverage.partiallyChecked
+                unchecked = $Report.coverage.unchecked
+                uncheckedLookups = @(Get-OrdinalOrder $Report.coverage.uncheckedLookups $lookupPosition | ForEach-Object {
+                        [ordered] @{ path = $_.path; line = $_.line; column = $_.column; reasons = @($_.reasons) }
+                    })
+            }
+            readFiles = @(Get-OrdinalOrder @($Report.readFiles | Select-Object -Unique))
+            unreadFiles = @(Get-OrdinalOrder @($Report.unreadFiles | Select-Object -Unique))
+            unreadCode = @(Get-OrdinalOrder $Report.unreadCode)
+        } | ConvertTo-Json -Depth 8
+    }
+
+    # Runs the built Locali over an example's copy, and holds its report to the expected one: each field exactly, and each
+    # diagnostic's message to the values the expected one names.
+    function Test-ExampleReport([string] $Label, [string] $Copy, [string] $Expected) {
+        if (-not (Test-Path -LiteralPath $Expected)) {
+            $reportFailures.Add("The $Label example has no expected report at $Expected.")
+            return
+        }
+
+        $reportPath = Join-Path $examplesArtifacts "$Label.report.json"
+        $solution = @(Get-ChildItem -LiteralPath $Copy -Filter '*.slnx')[0].FullName
+        $output = dotnet run --project $locali --no-build -- --path $solution --severity warning --report $reportPath 2>&1 | Out-String
+        if ($LASTEXITCODE -notin 0, 1 -or -not (Test-Path -LiteralPath $reportPath)) {
+            throw "Locali exited $LASTEXITCODE over the $Label example without a report: $output"
+        }
+
+        # A diagnostic takes the names its expected one gives where it's at the same place and its message names each.
+        $actual = Get-ExampleReport $reportPath $Copy
+        $wanted = Get-Content -Raw -LiteralPath $Expected | ConvertFrom-Json
+        $reported = @(Get-OrdinalOrder $actual.diagnostics $position)
+        $named = @(Get-OrdinalOrder $wanted.diagnostics $position)
+        for ($index = 0; $index -lt [Math]::Min($reported.Count, $named.Count); $index++) {
+            $diagnostic = $reported[$index]
+            $names = @($named[$index].PSObject.Properties['names'] | ForEach-Object { $_.Value })
+            $samePlace = ($diagnostic | ForEach-Object $position) -ceq ($named[$index] | ForEach-Object $position)
+            if ($samePlace -and @($names | Where-Object { -not $diagnostic.message.Contains("'$_'") }).Count -eq 0) {
+                $diagnostic.names = $names
+            }
+        }
+
+        $actualJson = ConvertTo-ExampleReportJson $actual
+        if ($actualJson -cne (ConvertTo-ExampleReportJson $wanted)) {
+            $actualPath = Join-Path $examplesArtifacts "$Label.actual.json"
+            Set-Content -LiteralPath $actualPath -Value $actualJson
+            $messages = @($reported | ForEach-Object { "  $($_.code) $($_.path)($($_.line),$($_.column)): $($_.message)" })
+            $reportFailures.Add("Locali's report over the $Label example isn't the one $Expected expects; it's $actualPath, whose diagnostics say:`n$($messages -join "`n")")
+        }
+    }
+
+    # Runs an example's web application, and holds its answer to each request its README shows to the answer shown there.
+    function Test-ExampleAnswer([string] $Name, [string] $Example, [string] $Copy) {
+        $readme = (Get-Content -Raw -LiteralPath (Join-Path $Example 'README.md')).Replace("`r`n", "`n")
+        $answers = @([regex]::Matches($readme, '`GET (?<path>/[^`\s]*)`[^\n]*\n\n```text\n(?<answer>.*?)\n```', 'Singleline'))
+        $applications = @(Get-ChildItem -LiteralPath (Join-Path $Copy 'src') -Recurse -Filter '*.csproj' |
+                Where-Object { (Get-Content -Raw -LiteralPath $_.FullName) -match 'Sdk="Microsoft\.NET\.Sdk\.Web"' })
+        if ($answers.Count -eq 0 -or $applications.Count -ne 1) {
+            throw "The $Name example has $($applications.Count) web application(s) and its README shows $($answers.Count) answer(s), where the gate runs one application against the answers its README shows."
+        }
+
+        $assembly = "$(dotnet msbuild $applications[0].FullName -getProperty:TargetPath)".Trim()
+        $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
+        $listener.Start()
+        $address = "http://127.0.0.1:$($listener.LocalEndpoint.Port)"
+        $listener.Stop()
+
+        $log = Join-Path $examplesArtifacts "$Name.application.log"
+        $application = Start-Process dotnet -ArgumentList "`"$assembly`"", '--urls', $address -WorkingDirectory (Split-Path $assembly) `
+            -RedirectStandardOutput $log -RedirectStandardError "$log.errors" -NoNewWindow -PassThru
+        try {
+            # The application answers once it's listening; until then a request finds nothing listening.
+            $clock = [System.Diagnostics.Stopwatch]::StartNew()
+            while ($true) {
+                if ($application.HasExited) {
+                    throw "The $Name example's application exited with $($application.ExitCode) before it answered; $log and $log.errors hold what it wrote."
+                }
+
+                try {
+                    Invoke-WebRequest "$address/" -TimeoutSec 5 | Out-Null
+                    break
+                }
+                catch {
+                    if ($clock.Elapsed.TotalSeconds -gt 60) {
+                        throw "The $Name example's application didn't answer within a minute: $($_.Exception.Message)"
+                    }
+
+                    Start-Sleep -Milliseconds 500
+                }
+            }
+
+            foreach ($answer in $answers) {
+                $request = $answer.Groups['path'].Value
+                $given = (Invoke-WebRequest "$address$request" -TimeoutSec 30).Content.Replace("`r`n", "`n").TrimEnd()
+                $shown = $answer.Groups['answer'].Value.TrimEnd()
+                if ($given -cne $shown) {
+                    throw "The $Name example's application answered GET $request with:`n$given`nwhere its README shows:`n$shown"
+                }
+            }
+        }
+        finally {
+            if (-not $application.HasExited) {
+                $application.Kill($true)
+                $application.WaitForExit()
+            }
+        }
+    }
+
+    if ($Part -notcontains 'Code') {
+        Start-GateStep 'Building Locali'
+        dotnet build $locali -nologo -v:q
+        if ($LASTEXITCODE -ne 0) {
+            throw 'dotnet build failed for Locali.'
+        }
+    }
+
+    # Forma's packages the examples take, each packed from the sibling checkout with each package it depends on, which a
+    # project referencing another packs as one. The packing builds under artifacts, so the checkout keeps no output of it.
+    Start-GateStep 'Packing Forma''s packages from the sibling checkout'
+    foreach ($folder in @(Get-ChildItem -LiteralPath $examplesArtifacts -ErrorAction Ignore | Where-Object Name -ne 'forma')) {
+        Remove-Item -LiteralPath $folder.FullName -Recurse -Force
+    }
+
+    $formaProjects = @{}
+    foreach ($path in ([xml] (Get-Content -Raw -LiteralPath (Join-Path $forma 'Forma.slnx'))).SelectNodes('//Project/@Path') | ForEach-Object Value) {
+        $formaProjects[[IO.Path]::GetFileNameWithoutExtension($path)] = [IO.Path]::GetFullPath((Join-Path $forma $path.Replace('\', '/')))
+    }
+
+    $pending = [System.Collections.Generic.Queue[string]]::new()
+    foreach ($example in $examples) {
+        foreach ($id in ([xml] (Get-Content -Raw -LiteralPath (Join-Path $example.FullName 'Directory.Packages.props'))).SelectNodes('//PackageVersion/@Include') | ForEach-Object Value) {
+            if ($id -like 'formaui-net.*') {
+                $project = $formaProjects['Forma.' + $id.Substring('formaui-net.'.Length)]
+                if (-not $project) {
+                    throw "No project of Forma.slnx packs $id, which the $($example.Name) example takes."
+                }
+
+                $pending.Enqueue($project)
+            }
+        }
+    }
+
+    $packed = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    while ($pending.Count -gt 0) {
+        $project = $pending.Dequeue()
+        if ($packed.Add($project)) {
+            dotnet pack $project -c Release -nologo -v:q --artifacts-path (Join-Path $examplesArtifacts 'forma') -o $formaFeed
+            if ($LASTEXITCODE -ne 0) {
+                throw "dotnet pack failed for $project."
+            }
+
+            foreach ($reference in ([xml] (Get-Content -Raw -LiteralPath $project)).SelectNodes('//ProjectReference/@Include') | ForEach-Object Value) {
+                $pending.Enqueue([IO.Path]::GetFullPath((Join-Path (Split-Path $project) $reference.Replace('\', '/'))))
+            }
+        }
+    }
+
+    $formaVersion = "$(dotnet msbuild @($packed)[0] -getProperty:Version)".Trim()
+
+    foreach ($example in $examples) {
+        # The example as a reader gets it, taking Forma's packages from the feed at the checkout's version, with its format
+        # packed into its own package folder as its README says.
+        Start-GateStep "Building the $($example.Name) example"
+        $copy = Join-Path $examplesArtifacts $example.Name
+        Copy-ExampleTree $example.FullName $copy 'bin', 'obj', 'packages', '.nuget', 'locali'
+
+        $configPath = Join-Path $copy 'nuget.config'
+        [xml] $config = Get-Content -Raw -LiteralPath $configPath
+        $source = $config.CreateElement('add')
+        $source.SetAttribute('key', 'forma')
+        $source.SetAttribute('value', $formaFeed)
+        [void] $config.configuration.packageSources.AppendChild($source)
+        $mapping = $config.CreateElement('packageSource')
+        $mapping.SetAttribute('key', 'forma')
+        $pattern = $config.CreateElement('package')
+        $pattern.SetAttribute('pattern', 'formaui-net.*')
+        [void] $mapping.AppendChild($pattern)
+        [void] $config.configuration.packageSourceMapping.AppendChild($mapping)
+        $config.Save($configPath)
+
+        $versionsPath = Join-Path $copy 'Directory.Packages.props'
+        [xml] $versions = Get-Content -Raw -LiteralPath $versionsPath
+        $versions.SelectSingleNode('//PropertyGroup/FormaVersion').InnerText = $formaVersion
+        $versions.Save($versionsPath)
+
+        $solution = @(Get-ChildItem -LiteralPath $copy -Filter '*.slnx')[0].FullName
+        Push-Location $copy
+        try {
+            foreach ($format in @(Get-ChildItem -LiteralPath (Join-Path $copy 'src') -Recurse -Filter '*.*proj' |
+                        Where-Object { (Get-Content -Raw -LiteralPath $_.FullName) -match '<LocaleFileFormat\s' })) {
+                dotnet pack $format.FullName -c Release -nologo -v:q -o (Join-Path $copy 'packages')
+                if ($LASTEXITCODE -ne 0) {
+                    throw "dotnet pack failed for the $($example.Name) example's $($format.Name)."
+                }
+            }
+
+            dotnet build $solution -nologo -v:q
+            if ($LASTEXITCODE -ne 0) {
+                throw "dotnet build failed for the $($example.Name) example."
+            }
+        }
+        finally {
+            Pop-Location
+        }
+
+        Start-GateStep "Running the $($example.Name) example's application"
+        Test-ExampleAnswer $example.Name $example.FullName $copy
+
+        Start-GateStep "Linting the $($example.Name) example"
+        Test-ExampleReport $example.Name $copy (Join-Path $example.FullName 'locali/expected.json')
+
+        # Each misstep starts from the built copy without its build, with the files the misstep changes in place and the
+        # ones its expected report lists under remove deleted.
+        foreach ($misstep in @(Get-ChildItem -LiteralPath (Join-Path $example.FullName 'locali/missteps') -Directory | Sort-Object Name)) {
+            $label = "$($example.Name)-$($misstep.Name)"
+            Start-GateStep "Linting the $($example.Name) example's misstep $($misstep.Name)"
+            $misstepCopy = Join-Path $examplesArtifacts $label
+            Copy-ExampleTree $copy $misstepCopy 'bin', 'obj'
+
+            $expected = Join-Path $misstep.FullName 'expected.json'
+            foreach ($file in Get-ChildItem -LiteralPath $misstep.FullName -Recurse -File | Where-Object FullName -ne $expected) {
+                $target = Join-Path $misstepCopy ([IO.Path]::GetRelativePath($misstep.FullName, $file.FullName))
+                New-Item -ItemType Directory -Force -Path (Split-Path $target) | Out-Null
+                Copy-Item -LiteralPath $file.FullName -Destination $target -Force
+            }
+
+            $removed = if (Test-Path -LiteralPath $expected) { (Get-Content -Raw -LiteralPath $expected | ConvertFrom-Json).PSObject.Properties['remove'] }
+            if ($removed) {
+                foreach ($file in @($removed.Value)) {
+                    Remove-Item -LiteralPath (Join-Path $misstepCopy $file) -Recurse -Force
+                }
+            }
+
+            Push-Location $misstepCopy
+            try {
+                dotnet restore (Join-Path $misstepCopy (Split-Path $solution -Leaf)) -nologo -v:q
+                if ($LASTEXITCODE -ne 0) {
+                    throw "dotnet restore failed for the $label misstep."
+                }
+            }
+            finally {
+                Pop-Location
+            }
+
+            Test-ExampleReport $label $misstepCopy $expected
+        }
+    }
+
+    if ($reportFailures.Count -gt 0) {
+        throw "Locali's reports over $($reportFailures.Count) example(s) or misstep(s) aren't the ones expected:`n`n$($reportFailures -join "`n`n")"
+    }
+}
+
 if (-not $Full) {
     Complete-GateStep
-    return
+
+    # Each part held its commands to their exit codes, and a run of Locali over a misstep it reports left its exit code of 1
+    # as the last one, which would otherwise be the script's.
+    exit 0
 }
 
 $tool = Join-Path $root 'src/Forma.Locali/Forma.Locali.csproj'

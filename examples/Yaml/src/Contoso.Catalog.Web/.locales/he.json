@@ -1,0 +1,7 @@
+{
+  "$localization": "SchemaVersion: 1.0.0; Culture: he;",
+  "StorePage": {
+    "Contoso Garden Store": "חנות הגינה של קונטוסו",
+    "[$ [Count] plural; one: One product; other: # products; $] in the catalog": "[$ [Count] plural; one: מוצר אחד; two: שני מוצרים; other: # מוצרים; $] בקטלוג"
+  }
+}

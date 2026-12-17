@@ -1,0 +1,11 @@
+$localization: "SchemaVersion: 1.0.0; Culture: es;"
+$shared:
+  Checkout: "Pagar"
+ProductCard:
+  "{Price} each": "{Price} cada uno"
+  "Out of stock": "Agotado"
+  "[$ [Count] plural; one: One in stock; other: # in stock; $]": "[$ [Count] plural; one: Uno en existencia; other: # en existencia; $]"
+  "Add to cart": "Añadir al carrito"
+CartSummary:
+  "Your cart is empty": "Tu carrito está vacío"
+  "[$ [Count] plural; one: One item; other: # items; $] in your cart": "[$ [Count] plural; one: Un artículo; other: # artículos; $] en tu carrito"

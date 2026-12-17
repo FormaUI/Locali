@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- French for Contoso.Catalog's types, as a locale pack an application references beside the library. -->
+    <PropertyGroup>
+        <Description>French for Contoso's product catalog.</Description>
+        <IsLocalePack>true</IsLocalePack>
+        <LocalePackCulture>fr</LocalePackCulture>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Contoso.Localization.Yaml" PrivateAssets="all" />
+    </ItemGroup>
+
+</Project>
