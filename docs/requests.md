@@ -11,7 +11,7 @@ names that release. The next is L6.
 
 ### L5. The emoji picker's count renders in Hebrew and Spanish
 
-*Filed with Forma on December 17, 2026*
+*Filed with Forma on December 17, 2026, as Forma's 54*
 
 - **Needed:** the Hebrew and Spanish Blazor packs write the text of `{Count} emoji found.` in Forma's plural form,
   `[$ [Count] plural; one: …; other: …; $]`. Both write it as an ICU MessageFormat plural,
