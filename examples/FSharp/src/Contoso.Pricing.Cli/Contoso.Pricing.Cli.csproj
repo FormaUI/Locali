@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <Description>Contoso's quote printer, written in C# against the pricing library's texts.</Description>
+    </PropertyGroup>
+
+    <!-- The YAML format reaches the printer through the pricing library alone. -->
+    <ItemGroup>
+        <PackageReference Include="formaui-net.Framework.Localization.Runtime" />
+        <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Contoso.Pricing\Contoso.Pricing.fsproj" />
+    </ItemGroup>
+
+</Project>

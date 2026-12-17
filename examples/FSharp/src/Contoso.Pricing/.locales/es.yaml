@@ -1,0 +1,11 @@
+$localization: "SchemaVersion: 1.0.0; Culture: es;"
+QuoteWriter:
+  "{Quantity} × {Product} at {Price}": "{Quantity} × {Product} a {Price}"
+  "Subtotal: {Amount}": "Subtotal: {Amount}"
+  "{Percent}% off: -{Amount}": "{Percent}% de descuento: -{Amount}"
+  "Shipping: {Amount}": "Envío: {Amount}"
+  "Total: {Amount}": "Total: {Amount}"
+ShippingPolicy:
+  "Free shipping": "Envío gratis"
+  "Free shipping from {Amount}": "Envío gratis desde {Amount}"
+  "Arrives in [$ [Days] plural; one: one day; other: # days; $]": "Llega en [$ [Days] plural; one: un día; other: # días; $]"

@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Contoso.Localization.Yaml/Contoso.Localization.Yaml.csproj" />
+    <Project Path="src/Contoso.Pricing/Contoso.Pricing.fsproj" />
+    <Project Path="src/Contoso.Pricing.Cli/Contoso.Pricing.Cli.csproj" />
+  </Folder>
+</Solution>

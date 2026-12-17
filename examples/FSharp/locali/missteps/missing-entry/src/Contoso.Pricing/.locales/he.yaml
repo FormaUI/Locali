@@ -1,0 +1,10 @@
+$localization: "SchemaVersion: 1.0.0; Culture: he;"
+QuoteWriter:
+  "{Quantity} × {Product} at {Price}": "{Quantity} × {Product} ב-{Price}"
+  "Subtotal: {Amount}": "סכום ביניים: {Amount}"
+  "{Percent}% off: -{Amount}": "הנחה של {Percent}%: -{Amount}"
+  "Shipping: {Amount}": "משלוח: {Amount}"
+  "Total: {Amount}": "סה״כ: {Amount}"
+ShippingPolicy:
+  "Free shipping from {Amount}": "משלוח חינם מ-{Amount}"
+  "Arrives in [$ [Days] plural; one: one day; other: # days; $]": "יגיע בתוך [$ [Days] plural; one: יום אחד; two: יומיים; other: # ימים; $]"

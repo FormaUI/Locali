@@ -22,7 +22,7 @@ each CI run.
 | Loading projects on the installed SDK's MSBuild and compiler | [Roslyn Is The SDK's Compiler](../README.md#roslyn-is-the-sdks-compiler) | Implemented | None |
 | The console's output, the JSON report and its coverage | [Output](../README.md#output) | Implemented | None |
 | The package and its release | [Releasing](../README.md#releasing) | Implemented | None |
-| Examples of each extension point, held to Locali's report | [Examples design](examples-design.md) | YAML and RESX built | F#, as [below](#examples) |
+| Examples of each extension point, held to Locali's report | [Examples design](examples-design.md) | YAML, RESX and F# built | CI's pin, as [below](#examples) |
 
 ## Work that remains
 
@@ -68,10 +68,9 @@ orders it on the roadmap.
 ### Examples
 
 The three examples [D19](decisions.md#d19-examples-that-prove-the-extension-points-held-to-localis-exact-report)
-decided are designed, and YAML and RESX are built: each application answers in each culture as its README shows, and
-the examples gate, `./build.ps1 -Part Examples`, part of the full gate, holds Locali's reports over each example and
-its missteps to the expected ones. F# remains, in a commit of its own, once its applications answer as its README shows
-and Locali's reports over it and its missteps match the expected ones.
+are built: each application answers in each culture as its README shows, and the examples gate,
+`./build.ps1 -Part Examples`, part of the full gate, holds Locali's reports over each example and its missteps to the
+expected ones.
 
 The examples gate packs Forma from the sibling checkout, whose `dev` answers what each example needs of Forma: YAML's
 application reads a locale pack it references as a project, as

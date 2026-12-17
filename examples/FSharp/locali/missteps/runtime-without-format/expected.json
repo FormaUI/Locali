@@ -1,0 +1,32 @@
+{
+  "diagnostics": [
+    {
+      "code": "LOC0127",
+      "severity": "warning",
+      "path": "src/Contoso.Pricing/.locales/es.yaml",
+      "line": 1,
+      "column": 1,
+      "names": ["Contoso.Pricing.fsproj", ".yaml", "Contoso.Localization.Yaml.YamlLocaleFileFormat"]
+    },
+    {
+      "code": "LOC0127",
+      "severity": "warning",
+      "path": "src/Contoso.Pricing/.locales/he.yaml",
+      "line": 1,
+      "column": 1,
+      "names": ["Contoso.Pricing.fsproj", ".yaml", "Contoso.Localization.Yaml.YamlLocaleFileFormat"]
+    }
+  ],
+  "coverage": {
+    "lookups": 3,
+    "fullyChecked": 3,
+    "partiallyChecked": 0,
+    "unchecked": 0,
+    "uncheckedLookups": []
+  },
+  "readFiles": [],
+  "unreadFiles": [],
+  "unreadCode": [
+    "src/Contoso.Pricing/Contoso.Pricing.fsproj"
+  ]
+}

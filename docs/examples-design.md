@@ -196,8 +196,9 @@ the fast gate, since it takes minutes. For each example, it:
 
 Locali's built tool is the one the gate's build part produced, so the examples check the Locali the gate checks.
 
-- **An application's answers** are the README's: each request it shows as `` `GET /path` ``, followed by a blank
-  line and a `text` block holding the answer. The gate compares each answer's lines, whatever line endings the
+- **An application's answers** are the README's: each request to a web application it shows as `` `GET /path` ``, and
+  each run of a console application it shows as `` `dotnet run --project <project> -- <arguments>` ``, followed by a
+  blank line and a `text` block holding the answer. The gate compares each answer's lines, whatever line endings the
   platform writes.
 - **Every report is compared,** and the gate fails once at the end, naming each example and misstep whose report
   differs, with Locali's report beside the expected one under `artifacts/examples`.

@@ -1,0 +1,18 @@
+{
+  "diagnostics": [],
+  "coverage": {
+    "lookups": 3,
+    "fullyChecked": 3,
+    "partiallyChecked": 0,
+    "unchecked": 0,
+    "uncheckedLookups": []
+  },
+  "readFiles": [
+    "src/Contoso.Pricing/.locales/es.yaml",
+    "src/Contoso.Pricing/.locales/he.yaml"
+  ],
+  "unreadFiles": [],
+  "unreadCode": [
+    "src/Contoso.Pricing/Contoso.Pricing.fsproj"
+  ]
+}

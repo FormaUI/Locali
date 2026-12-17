@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <Description>Contoso's pricing, written in F# and localized in YAML.</Description>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <Compile Include="Quote.fs" />
+        <Compile Include="ShippingPolicy.fs" />
+        <Compile Include="QuoteWriter.fs" />
+    </ItemGroup>
+
+    <!--
+        Central package management leaves FSharp.Core to the project, and it reaches every project referencing this one.
+    -->
+    <ItemGroup>
+        <PackageReference Include="FSharp.Core" />
+        <PackageReference Include="formaui-net.Framework.Localization" />
+    </ItemGroup>
+
+</Project>

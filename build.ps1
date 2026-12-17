@@ -395,20 +395,80 @@ if ($Part -contains 'Examples') {
         }
     }
 
-    # Runs an example's web application, and holds its answer to each request its README shows to the answer shown there.
-    function Test-ExampleAnswer([string] $Name, [string] $Example, [string] $Copy) {
-        $readme = (Get-Content -Raw -LiteralPath (Join-Path $Example 'README.md')).Replace("`r`n", "`n")
-        $answers = @([regex]::Matches($readme, '`GET (?<path>/[^`\s]*)`[^\n]*\n\n```text\n(?<answer>.*?)\n```', 'Singleline'))
-        $applications = @(Get-ChildItem -LiteralPath (Join-Path $Copy 'src') -Recurse -Filter '*.csproj' |
-                Where-Object { (Get-Content -Raw -LiteralPath $_.FullName) -match 'Sdk="Microsoft\.NET\.Sdk\.Web"' })
-        if ($answers.Count -eq 0 -or $applications.Count -ne 1) {
-            throw "The $Name example has $($applications.Count) web application(s) and its README shows $($answers.Count) answer(s), where the gate runs one application against the answers its README shows."
+    # The assembly a project of an example's copy builds to.
+    function Get-ExampleAssembly([string] $Name, [string] $Project) {
+        $assembly = "$(dotnet msbuild $Project -getProperty:TargetPath)".Trim()
+        if ($LASTEXITCODE -ne 0) {
+            throw "dotnet msbuild couldn't read where the $Name example's $(Split-Path $Project -Leaf) builds to: $assembly"
         }
 
-        $assembly = "$(dotnet msbuild $applications[0].FullName -getProperty:TargetPath)".Trim()
-        if ($LASTEXITCODE -ne 0) {
-            throw "dotnet msbuild couldn't read where the $Name example's application builds to: $assembly"
+        $assembly
+    }
+
+    # Runs an example's applications, and holds each answer its README shows to the one the application gives: a web
+    # application's to each request shown as `GET /path`, and a console application's to each command shown as
+    # `dotnet run --project <project> -- <arguments>`.
+    function Test-ExampleAnswer([string] $Name, [string] $Example, [string] $Copy) {
+        $readme = (Get-Content -Raw -LiteralPath (Join-Path $Example 'README.md')).Replace("`r`n", "`n")
+        $requests = @([regex]::Matches($readme, '`GET (?<path>/[^`\s]*)`[^\n]*\n\n```text\n(?<answer>.*?)\n```', 'Singleline'))
+        $runs = @([regex]::Matches($readme, '`dotnet run --project (?<project>[^`\s]+)(?: -- (?<arguments>[^`]*))?`[^\n]*\n\n```text\n(?<answer>.*?)\n```', 'Singleline'))
+        if ($requests.Count + $runs.Count -eq 0) {
+            throw "The $Name example's README shows no answer, where the gate runs its applications against the answers its README shows."
         }
+
+        foreach ($run in $runs) {
+            $command = "dotnet run --project $($run.Groups['project'].Value) -- $($run.Groups['arguments'].Value)".TrimEnd(' ', '-')
+            $assembly = Get-ExampleAssembly $Name (Join-Path $Copy $run.Groups['project'].Value)
+            $start = [System.Diagnostics.ProcessStartInfo]::new('dotnet')
+            $start.ArgumentList.Add($assembly)
+            foreach ($argument in @($run.Groups['arguments'].Value -split ' ' | Where-Object { $_ })) {
+                $start.ArgumentList.Add($argument)
+            }
+
+            $start.WorkingDirectory = Split-Path $assembly
+            $start.RedirectStandardOutput = $true
+            $start.RedirectStandardError = $true
+            $start.StandardOutputEncoding = [System.Text.Encoding]::UTF8
+            $start.StandardErrorEncoding = [System.Text.Encoding]::UTF8
+            $application = [System.Diagnostics.Process]::Start($start)
+            try {
+                $output = $application.StandardOutput.ReadToEndAsync()
+                $errors = $application.StandardError.ReadToEndAsync()
+                if (-not $application.WaitForExit(60000)) {
+                    throw "The $Name example's application didn't exit within a minute of $command."
+                }
+
+                if ($application.ExitCode -ne 0) {
+                    throw "The $Name example's application exited with $($application.ExitCode) on ${command}:`n$($errors.Result)"
+                }
+
+                $given = $output.Result.Replace("`r`n", "`n").TrimEnd()
+                $shown = $run.Groups['answer'].Value.TrimEnd()
+                if ($given -cne $shown) {
+                    throw "The $Name example's application answered $command with:`n$given`nwhere its README shows:`n$shown"
+                }
+            }
+            finally {
+                if (-not $application.HasExited) {
+                    $application.Kill($true)
+                    $application.WaitForExit()
+                }
+
+                $application.Dispose()
+            }
+        }
+
+        if ($requests.Count -eq 0) {
+            return
+        }
+
+        $applications = @(Get-ChildItem -LiteralPath (Join-Path $Copy 'src') -Recurse -Filter '*.csproj' |
+                Where-Object { (Get-Content -Raw -LiteralPath $_.FullName) -match 'Sdk="Microsoft\.NET\.Sdk\.Web"' })
+        if ($applications.Count -ne 1) {
+            throw "The $Name example has $($applications.Count) web application(s), where the gate runs one against the requests its README shows."
+        }
+
+        $assembly = Get-ExampleAssembly $Name $applications[0].FullName
 
         # The application listens on a port the system picks, and writes which once it's listening.
         $log = Join-Path $examplesArtifacts "$Name.application.log"
@@ -437,7 +497,7 @@ if ($Part -contains 'Examples') {
                 }
             }
 
-            foreach ($answer in $answers) {
+            foreach ($answer in $requests) {
                 $request = $answer.Groups['path'].Value
                 $given = (Invoke-WebRequest "$address$request" -TimeoutSec 30).Content.Replace("`r`n", "`n").TrimEnd()
                 $shown = $answer.Groups['answer'].Value.TrimEnd()
