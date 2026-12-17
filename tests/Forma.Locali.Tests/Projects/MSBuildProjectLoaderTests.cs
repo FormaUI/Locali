@@ -21,7 +21,7 @@ public sealed class MSBuildProjectLoaderTests
     private const string Project = """
         <Project Sdk="Microsoft.NET.Sdk">
           <PropertyGroup>
-            <TargetFramework>net10.0</TargetFramework>
+            <TargetFramework>net11.0</TargetFramework>
           </PropertyGroup>
           <ItemGroup>
             <EmbeddedResource Include="Shipped\.locales\*.json" WithCulture="false" Condition="'$(Configuration)' == 'Release'" />
@@ -33,7 +33,7 @@ public sealed class MSBuildProjectLoaderTests
     private const string LocalePack = """
         <Project Sdk="Microsoft.NET.Sdk">
           <PropertyGroup>
-            <TargetFramework>net10.0</TargetFramework>
+            <TargetFramework>net11.0</TargetFramework>
             <IsLocalePack>true</IsLocalePack>
             <LocalePackCulture>he</LocalePackCulture>
             <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
@@ -52,7 +52,7 @@ public sealed class MSBuildProjectLoaderTests
         var project = directory.Write("Contoso.Host.csproj", """
             <Project Sdk="Microsoft.NET.Sdk">
               <PropertyGroup>
-                <TargetFramework>net10.0</TargetFramework>
+                <TargetFramework>net11.0</TargetFramework>
                 <OutputType>Exe</OutputType>
               </PropertyGroup>
               <ItemGroup>
@@ -80,7 +80,7 @@ public sealed class MSBuildProjectLoaderTests
         var project = directory.Write("Contoso.Widgets.csproj", """
             <Project Sdk="Microsoft.NET.Sdk">
               <PropertyGroup>
-                <TargetFramework>net10.0</TargetFramework>
+                <TargetFramework>net11.0</TargetFramework>
               </PropertyGroup>
               <ItemGroup>
                 <EmbeddedResource Include=".locales\es\Gadget.he.json" LogicalName="Contoso.Widgets/.locales/es/Gadget.he.json" />
@@ -169,7 +169,7 @@ public sealed class MSBuildProjectLoaderTests
         directory.Write(Path.Combine("Widgets", "Contoso.Widgets.csproj"), """
             <Project Sdk="Microsoft.NET.Sdk">
               <PropertyGroup>
-                <TargetFramework>net10.0</TargetFramework>
+                <TargetFramework>net11.0</TargetFramework>
               </PropertyGroup>
             </Project>
             """);
@@ -177,7 +177,7 @@ public sealed class MSBuildProjectLoaderTests
         directory.Write(Path.Combine("Packs", "Contoso.Widgets.Locales.Hebrew.csproj"), """
             <Project Sdk="Microsoft.NET.Sdk">
               <PropertyGroup>
-                <TargetFramework>net10.0</TargetFramework>
+                <TargetFramework>net11.0</TargetFramework>
                 <IsLocalePack>true</IsLocalePack>
                 <LocalePackCulture>he</LocalePackCulture>
                 <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
@@ -258,7 +258,7 @@ public sealed class MSBuildProjectLoaderTests
         var project = directory.Write("Scratch.vbproj", """
             <Project Sdk="Microsoft.NET.Sdk">
               <PropertyGroup>
-                <TargetFramework>net10.0</TargetFramework>
+                <TargetFramework>net11.0</TargetFramework>
               </PropertyGroup>
               <ItemGroup>
                 <EmbeddedResource Include="Shipped\.locales\*.json" WithCulture="false" />
@@ -476,7 +476,7 @@ public sealed class MSBuildProjectLoaderTests
         var project = directory.Write("Scratch.csproj", $"""
             <Project Sdk="Microsoft.NET.Sdk">
               <PropertyGroup>
-                <TargetFramework>net10.0</TargetFramework>
+                <TargetFramework>net11.0</TargetFramework>
               </PropertyGroup>
               <ItemGroup>
                 <Reference Include="Forma.Framework.Localization" HintPath="{typeof(IStringLocale).Assembly.Location}" />
@@ -511,7 +511,7 @@ public sealed class MSBuildProjectLoaderTests
         var project = directory.Write("Scratch.csproj", $"""
             <Project Sdk="Microsoft.NET.Sdk">
               <PropertyGroup>
-                <TargetFramework>net10.0</TargetFramework>
+                <TargetFramework>net11.0</TargetFramework>
               </PropertyGroup>
               <ItemGroup>
                 <Reference Include="Forma.Framework.Localization" HintPath="{typeof(IStringLocale).Assembly.Location}" />
@@ -548,7 +548,7 @@ public sealed class MSBuildProjectLoaderTests
         var project = directory.Write("Scratch.vbproj", $"""
             <Project Sdk="Microsoft.NET.Sdk">
               <PropertyGroup>
-                <TargetFramework>net10.0</TargetFramework>
+                <TargetFramework>net11.0</TargetFramework>
               </PropertyGroup>
               <ItemGroup>
                 <Reference Include="Forma.Framework.Localization" HintPath="{typeof(IStringLocale).Assembly.Location}" />
@@ -582,7 +582,7 @@ public sealed class MSBuildProjectLoaderTests
         var project = directory.Write("Scratch.fsproj", $"""
             <Project Sdk="Microsoft.NET.Sdk">
               <PropertyGroup>
-                <TargetFramework>net10.0</TargetFramework>
+                <TargetFramework>net11.0</TargetFramework>
                 <DisableImplicitFSharpCoreReference>true</DisableImplicitFSharpCoreReference>
               </PropertyGroup>
               <ItemGroup>
@@ -623,7 +623,7 @@ public sealed class MSBuildProjectLoaderTests
         var project = directory.Write("Scratch.fsproj", """
             <Project Sdk="Microsoft.NET.Sdk">
               <PropertyGroup>
-                <TargetFramework>net10.0</TargetFramework>
+                <TargetFramework>net11.0</TargetFramework>
                 <DisableImplicitFSharpCoreReference>true</DisableImplicitFSharpCoreReference>
               </PropertyGroup>
               <ItemGroup>
