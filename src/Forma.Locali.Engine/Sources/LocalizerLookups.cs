@@ -17,6 +17,9 @@ public sealed record LocalizerLookups(
     /// <summary>The lookups the compilation can't bind.</summary>
     public IReadOnlyList<UncompiledLookup> UncompiledLookups { get; init; } = [];
 
+    /// <summary>Where a lookup through Microsoft's <c>IStringLocalizer</c> writes its key as anything but text, which no rule reads.</summary>
+    public IReadOnlyList<FileLinePositionSpan> UnreadStringLocalizerKeys { get; init; } = [];
+
     /// <summary>A tree that looks nothing up.</summary>
     public static LocalizerLookups Empty { get; } = new([], [], []);
 }

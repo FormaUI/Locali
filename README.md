@@ -396,10 +396,11 @@ or lambda deciding whether it runs.
 Such a lookup's key is held to the entries of the type `IStringLocalizer<T>` names, and to
 nothing else, since the localizer fills a composite key, `Total: {0:C}`, with `string.Format`,
 which no rule of Forma's reads; elsewhere the localizer reads its own resources and the lookup
-is left alone. Where the run can't tell whether the adapter answers, the lookup counts as
-unchecked under `adapterUnknown`, naming why: the two calls sit in different methods, one may
-not run, a call between them removes or replaces a registration, or the call registering the
-adapter doesn't compile in the run.
+is left alone. A key written as anything but text counts as unchecked under `keyNotWritten`.
+Where the run can't tell whether the adapter answers, the lookup counts as unchecked under
+`adapterUnknown`, naming why: the two calls sit in different methods, one may not run, a call
+between them removes or replaces a registration, or the call registering the adapter doesn't
+compile in the run.
 
 A lookup's type is found on the semantic path by following its receiver back to where the
 localization runtime decided it: a locale the factory the host registers creates for a type,

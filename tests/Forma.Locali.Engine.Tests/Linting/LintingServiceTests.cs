@@ -2886,6 +2886,41 @@ public sealed class LintingServiceTests
     }
 
     [Fact]
+    public async Task Should_count_a_lookup_through_Microsofts_localizer_whose_key_is_no_text_as_unchecked_where_Formas_adapter_answers_it()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var loader = new StubProjectLoader(Localized(directory, "Checkout", """
+                public static void Register(IServiceCollection services) => Forma.Framework.Localization.StringLocalizerAdapter.ServiceCollectionExtensions.AddFormaStringLocalizerAdapter(services);
+            """, "localizer[Column]"));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        var coverage = result.Coverage;
+        Assert.Multiple(
+            () => Assert.Equal((1, 1), (coverage.Lookups, coverage.Unchecked)),
+            () => Assert.Equal(new Dictionary<string, int> { ["keyNotWritten"] = 1 }, coverage.Reasons));
+    }
+
+    [Fact]
+    public async Task Should_leave_out_a_lookup_through_Microsofts_localizer_whose_key_is_no_text_where_Microsofts_localizer_answers_it()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var loader = new StubProjectLoader(Localized(directory, "Checkout", """
+                public static void Register(IServiceCollection services) => services.AddLocalization();
+            """, "localizer[Column]"));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal(0, result.Coverage.Lookups);
+    }
+
+    [Fact]
     public async Task Should_tell_how_a_hint_lets_consumers_check_a_public_library_methods_key()
     {
         // Arrange — the library's own run makes no call writing the key, which its consumers write outside the run.

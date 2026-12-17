@@ -93,6 +93,7 @@ public sealed class SourceLinter(
             ForwardedKeys = lookups.ForwardedKeys,
             UnreadKeys = lookups.UnreadableKeys,
             UncompiledLookups = lookups.UncompiledLookups,
+            UnreadStringLocalizerKeys = lookups.UnreadStringLocalizerKeys,
         };
     }
 
@@ -136,6 +137,7 @@ public sealed class SourceLinter(
         {
             ForwardedKeys = [.. found.SelectMany(lookups => lookups.ForwardedKeys)],
             UncompiledLookups = [.. found.SelectMany(lookups => lookups.UncompiledLookups).Where(lookup => Wanted(lookup.Location, files))],
+            UnreadStringLocalizerKeys = [.. found.SelectMany(lookups => lookups.UnreadStringLocalizerKeys).Where(location => Wanted(location, files))],
         };
     }
 

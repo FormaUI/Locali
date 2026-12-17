@@ -38,7 +38,7 @@ public sealed class SemanticCallsiteFinder : ILocalizerCallsiteFinder
         var generic = compilation.GetTypeByMetadataName(LocalizerContract.GenericMetadataName);
         var stringLocalizer = new StringLocalizerTypes(compilation.GetTypeByMetadataName(LocalizerContract.StringLocalizerMetadataName), compilation.GetTypeByMetadataName(LocalizerContract.StringLocalizerGenericMetadataName));
 
-        return Walk(compilation, tree, contract, Candidates(compilation, tree), operation => Lookup(operation, contract, generic, stringLocalizer), member => LookupMember(member, contract, stringLocalizer));
+        return Walk(compilation, tree, contract, stringLocalizer.Contract, Candidates(compilation, tree), operation => Lookup(operation, contract, generic, stringLocalizer), member => LookupMember(member, contract, stringLocalizer));
     }
 
     /// <inheritdoc />
@@ -58,6 +58,7 @@ public sealed class SemanticCallsiteFinder : ILocalizerCallsiteFinder
             compilation,
             tree,
             contract,
+            null,
             KeyedCandidates(compilation, tree, keyed.Names),
             operation => operation is IInvocationOperation invocation && keyed.KeyOrdinal(invocation.TargetMethod) is { } ordinal
                 ? new BoundLookup(invocation.Arguments, ordinal, ([], invocation.Syntax), KeyedMethod: invocation.TargetMethod, IsHinted: true)
@@ -96,7 +97,7 @@ public sealed class SemanticCallsiteFinder : ILocalizerCallsiteFinder
             _ => null,
         };
 
-    private static LocalizerLookups Walk(Compilation compilation, SyntaxTree tree, INamedTypeSymbol contract, IEnumerable<SyntaxNode> candidates, Func<IOperation, BoundLookup?> bind, Func<ISymbol, bool?> member)
+    private static LocalizerLookups Walk(Compilation compilation, SyntaxTree tree, INamedTypeSymbol contract, INamedTypeSymbol? stringLocalizer, IEnumerable<SyntaxNode> candidates, Func<IOperation, BoundLookup?> bind, Func<ISymbol, bool?> member)
     {
         var model = compilation.GetSemanticModel(tree);
         var lookups = new List<LocalizerLookup>();
@@ -104,6 +105,7 @@ public sealed class SemanticCallsiteFinder : ILocalizerCallsiteFinder
         var interpolated = new List<FileLinePositionSpan>();
         var forwarded = new List<ForwardedKey>();
         var uncompiled = new List<UncompiledLookup>();
+        var unreadStringLocalizerKeys = new List<FileLinePositionSpan>();
 
         foreach (var node in candidates)
         {
@@ -119,7 +121,7 @@ public sealed class SemanticCallsiteFinder : ILocalizerCallsiteFinder
                 if (operation is IInvalidOperation
                     && model.GetSymbolInfo(node).CandidateSymbols.Select(member).FirstOrDefault(found => found is not null) is { } usesStringLocalizer)
                 {
-                    uncompiled.Add(new UncompiledLookup(node.GetLocation().GetLineSpan(), FirstError(model, node), usesStringLocalizer));
+                    uncompiled.Add(new UncompiledLookup(node.GetLocation().GetMappedLineSpan(), FirstError(model, node), usesStringLocalizer));
                 }
 
                 continue;
@@ -134,8 +136,16 @@ public sealed class SemanticCallsiteFinder : ILocalizerCallsiteFinder
                     : resolved);
             }
             // Microsoft's localizer reads its key as its own contract defines, so only a literal one is read for an entry.
-            else if (!lookup.UsesStringLocalizer
-                && !LocalizerContract.InsideLocalizer(model.GetEnclosingSymbol(node.SpanStart), contract))
+            else if (lookup.UsesStringLocalizer)
+            {
+                if (stringLocalizer is not null
+                    && !LocalizerContract.InsideLocalizer(model.GetEnclosingSymbol(node.SpanStart), stringLocalizer)
+                    && SemanticCallsiteReader.UnreadableKey(lookup.Arguments, lookup.KeyOrdinal) is { } location)
+                {
+                    unreadStringLocalizerKeys.Add(location);
+                }
+            }
+            else if (!LocalizerContract.InsideLocalizer(model.GetEnclosingSymbol(node.SpanStart), contract))
             {
                 // A key passed through a parameter is the calls' to write, which are read once every project of the run is loaded.
                 if (SemanticCallsiteReader.ForwardedKey(operation, lookup.Arguments, lookup.KeyOrdinal) is { } forwardedKey)
@@ -153,7 +163,7 @@ public sealed class SemanticCallsiteFinder : ILocalizerCallsiteFinder
             }
         }
 
-        return new LocalizerLookups(lookups, unreadable, interpolated) { ForwardedKeys = forwarded, UncompiledLookups = uncompiled };
+        return new LocalizerLookups(lookups, unreadable, interpolated) { ForwardedKeys = forwarded, UncompiledLookups = uncompiled, UnreadStringLocalizerKeys = unreadStringLocalizerKeys };
     }
 
     private static string? FirstError(SemanticModel model, SyntaxNode node)

@@ -17,4 +17,7 @@ public sealed record SourceLintResult(IReadOnlyList<LintingDiagnostic> Diagnosti
 
     /// <summary>The lookups in the files the run named that the compilation can't bind, which no rule reads.</summary>
     public IReadOnlyList<UncompiledLookup> UncompiledLookups { get; init; } = [];
+
+    /// <summary>Where a lookup through Microsoft's <c>IStringLocalizer</c> in the files the run named writes its key as anything but text, which no rule reads.</summary>
+    public IReadOnlyList<FileLinePositionSpan> UnreadStringLocalizerKeys { get; init; } = [];
 }

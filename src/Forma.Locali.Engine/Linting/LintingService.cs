@@ -479,6 +479,7 @@ public sealed class LintingService(
                     ForwardedKeys = [.. sources.ForwardedKeys, .. keyed.ForwardedKeys],
                     UnreadKeys = [.. sources.UnreadKeys, .. keyed.UnreadKeys],
                     UncompiledLookups = [.. sources.UncompiledLookups, .. keyed.UncompiledLookups],
+                    UnreadStringLocalizerKeys = [.. sources.UnreadStringLocalizerKeys, .. keyed.UnreadStringLocalizerKeys],
                 });
             }
         }
@@ -549,17 +550,17 @@ public sealed class LintingService(
         // unchecked for that alone where the run can't tell whether one does.
         (bool? Answers, string? Unknown)[] answers =
         [
-            .. linted.Select(entry => entry.Sources.Callsites.Any(lookup => lookup.UsesStringLocalizer) || entry.Sources.UncompiledLookups.Any(lookup => lookup.UsesStringLocalizer)
+            .. linted.Select(entry => entry.Sources.Callsites.Any(lookup => lookup.UsesStringLocalizer) || entry.Sources.UnreadStringLocalizerKeys.Count > 0 || entry.Sources.UncompiledLookups.Any(lookup => lookup.UsesStringLocalizer)
                 ? (flow.AdapterAnswersStringLocalizer(entry.Project), flow.AdapterAnswerUnknown(entry.Project))
                 : (false, null)),
         ];
         var coverage = LookupCoverages.Of(
             [.. checkedProjects.SelectMany((entry, index) => entry.Callsites.Select(lookup => (lookup, (IReadOnlyList<RunLocalizations>)checkedAgainst[index], entry.Project.Compilation?.AssemblyName)))],
-            [.. linted.SelectMany(entry => entry.Sources.UnreadKeys)],
+            [.. linted.SelectMany((entry, index) => answers[index].Answers == true ? [.. entry.Sources.UnreadKeys, .. entry.Sources.UnreadStringLocalizerKeys] : entry.Sources.UnreadKeys)],
             [.. forwarded.Unforwarded.Where(key => wanted.Contains(key.Key.Path))],
             [.. linted.SelectMany((entry, index) => entry.Sources.UncompiledLookups.Where(lookup => !lookup.UsesStringLocalizer || answers[index].Answers != false))],
             [.. linted.SelectMany((entry, index) => answers[index].Unknown is { } why
-                ? entry.Sources.Callsites.Where(lookup => lookup.UsesStringLocalizer).Select(lookup => (lookup.Key.Location, why))
+                ? entry.Sources.Callsites.Where(lookup => lookup.UsesStringLocalizer).Select(lookup => lookup.Key.Location).Concat(entry.Sources.UnreadStringLocalizerKeys).Select(key => (key, why))
                 : [])]);
 
         return (diagnostics, coverage, formatReports);

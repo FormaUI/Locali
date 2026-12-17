@@ -39,6 +39,28 @@ public sealed class SourceLinterTests
     }
 
     [Fact]
+    public void Should_place_a_lookup_its_compilation_cannot_bind_in_the_file_its_line_maps_to()
+    {
+        // Arrange — Razor's generated code maps each line it writes for the markup to the markup's file.
+        var compilation = Compile("""
+            public void Show()
+            {
+            #line 12 "Pages/Index.razor"
+                _ = L["Questions? Write to {Address}.", Missing.Address];
+            #line default
+            }
+            """);
+
+        // Act
+        var result = new SourceLinter(SourceLinterTestFactory.Finders(), SourceLinterTestFactory.Checkers())
+            .Lint(new LoadedProject("Scratch.csproj", compilation, HasGeneratedSources: false, HasRazorMarkup: true), ["Pages/Index.razor"], TestContext.Current.CancellationToken);
+
+        // Assert
+        var uncompiled = Assert.Single(result.UncompiledLookups);
+        Assert.Equal(("Pages/Index.razor", 11), (uncompiled.Location.Path, uncompiled.Location.StartLinePosition.Line));
+    }
+
+    [Fact]
     public void Should_list_a_resolve_its_compilation_cannot_bind()
     {
         // Act
@@ -164,6 +186,54 @@ public sealed class SourceLinterTests
         Assert.Multiple(
             () => Assert.Empty(result.Diagnostics),
             () => Assert.True(Assert.Single(result.Callsites).UsesStringLocalizer));
+    }
+
+    [Fact]
+    public void Should_list_a_lookup_through_Microsofts_localizer_whose_key_is_no_text()
+    {
+        // Arrange
+        var compilation = CompilationTestFactory.Referenced(StringLocalizerFakeData.Declarations + """
+            namespace Scratch
+            {
+                public sealed class Checkout(Microsoft.Extensions.Localization.IStringLocalizer<Checkout> localizer)
+                {
+                    public string Stored(int count) => localizer[$"Stored {count}."].Value;
+
+                    public string Column(string column) => localizer[column].Value;
+                }
+            }
+            """);
+
+        // Act
+        var result = Result(compilation);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Equal(2, result.UnreadStringLocalizerKeys.Count),
+            () => Assert.Empty(result.UnreadKeys));
+    }
+
+    [Fact]
+    public void Should_leave_a_lookup_through_Microsofts_localizer_inside_a_localizer_of_its_own_alone()
+    {
+        // Arrange — a localizer handing its key to another reads nothing of its own.
+        var compilation = CompilationTestFactory.Referenced(StringLocalizerFakeData.Declarations + """
+            namespace Scratch
+            {
+                public sealed class Logged(Microsoft.Extensions.Localization.IStringLocalizer inner) : Microsoft.Extensions.Localization.IStringLocalizer
+                {
+                    public Microsoft.Extensions.Localization.LocalizedString this[string name] => inner[name];
+
+                    public Microsoft.Extensions.Localization.LocalizedString this[string name, params object[] arguments] => inner[name, arguments];
+                }
+            }
+            """);
+
+        // Act
+        var result = Result(compilation);
+
+        // Assert
+        Assert.Empty(result.UnreadStringLocalizerKeys);
     }
 
     [Fact]
