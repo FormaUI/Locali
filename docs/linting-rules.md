@@ -999,8 +999,8 @@ out.
 **Reports.** A file of a format the run knows, carrying `$localization`, in a project whose
 runtime reads only the formats its build records and whose build gives no format for the file's
 extension, where the build would embed the file were the format one of its own. The run knows
-Forma's JSON format, and each format a build of the run gives, by the extension and the marker its
-`LocaleFileFormat` item writes. A file is the format's where its name ends with the format's
+Forma's JSON format, and each format a build of the run gives, by the extension, the marker and
+the assembly its `LocaleFileFormat` item writes. A file is the format's where its name ends with the format's
 extension and the format's marker finds the metadata entry in it. Such a runtime is one later than
 `1.0.0-preview.31`, or one whose version can't be read where the build answers Forma's
 `GetLocaleFileFormats`. Once per file, at the file, naming the project, the format and the
@@ -1013,8 +1013,8 @@ without the build assets that carry the format, leaves every file of the format 
 lookups render the source text with nothing pointing at why.
 
 **What fixes it.** Reference the format's package with its build assets:
-`Forma.Framework.Localization.Json` for a `.json` file, or the package of the format the message
-names.
+`formaui-net.Framework.Localization.Json` for a `.json` file, or the package carrying the assembly
+the message names.
 
 **Silent where.**
 
@@ -1025,7 +1025,8 @@ names.
   project, whose files its tests may read themselves.
 - The file is the project's `.locale.json`, or no marker of a format the run knows for its
   extension finds the metadata entry in it. Forma's JSON format declares `"$localization"`
-  followed by a colon. A format no build of the run gives is one the run doesn't know.
+  followed by a colon. A format no build of the run gives, or whose item names no assembly, as
+Forma's builds up to `1.0.0-preview.31` name none, is one the run doesn't know.
 - A build hands the file over all the same: the project, or another project of the run, embeds
   it by name or copies it beside its output or its published output, where an application or a
   host's folder may read it through a format of its own. A project of the run whose items the run

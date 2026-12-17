@@ -545,9 +545,10 @@ format.*
 - **Decided:** LOC0127, renamed "A locale file no format reads", reports a file of any format the run knows, in a
   project on a later runtime than `1.0.0-preview.31` whose build gives no format for the file's extension, where the
   build would embed the file were the format one of its own. The run knows Forma's JSON format, and each format a
-  build of the run gives, by the extension and the marker its `LocaleFileFormat` item writes, as Forma's build
-  matches a file to a format. The report names the format and the assembly implementing it. The rule stays silent
-  where D18 sets out for a JSON file, and on a format no build of the run gives.
+  build of the run gives, by the extension, the marker and the assembly its `LocaleFileFormat` item writes, as
+  Forma's build matches a file to a format. The report names the format and the assembly implementing it. The rule
+  stays silent where D18 sets out for a JSON file, and on a format no build of the run gives or whose item names no
+  assembly.
 - **Why:** a format reaches a project only through its package's build files or a referenced project's answer, so a
   reference that excludes the build assets drops the format, and with it every file the format would have embedded.
   The run knew the format from the other projects it read, and reported only what followed at the application.
