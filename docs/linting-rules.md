@@ -51,6 +51,8 @@ or its project reference, and Forma's JSON backend, `Forma.Framework.Localizatio
 the format for `.json`. The localization core's `LocaleFileFormat` attribute, read from the
 metadata of the assemblies the project references, says which of them holds each implementation.
 An F# project's build is asked too, so its locale files are read while its callsites go unread.
+The run lists such a project as one whose code went unread, in the console after the summary and
+in the report, which never fails a run.
 An F# library is read in the reading of each application referencing it, and an F# project is no
 application of the run, since placing an application's own files takes its code.
 

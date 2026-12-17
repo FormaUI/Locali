@@ -67,8 +67,7 @@ orders it on the roadmap.
 The three examples [D19](decisions.md#d19-examples-that-prove-the-extension-points-held-to-localis-exact-report)
 decided are designed and not yet built. Each lands in a commit of its own, YAML first, then RESX, then F#, once its
 applications answer as its README shows and Locali's reports over it and its missteps match the expected ones. The
-examples gate lands with YAML. The disclosure of a project whose code goes unread, which
-[D20](decisions.md#d20-a-project-whose-code-the-run-doesnt-read-is-disclosed) decided, lands before F#.
+examples gate lands with YAML.
 
 YAML found that an application never reads a locale pack it references as a project, since Forma's packaged build
 records only a pack referenced by its package. A run reads an application without the packs its build doesn't

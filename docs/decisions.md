@@ -490,7 +490,7 @@ for adoption, as a format a host builds and Locali diagnoses, never one Forma sh
 
 ### D20. A project whose code the run doesn't read is disclosed
 
-*Accepted. December 17, 2026. Decided by the maintainer, in reviewing D19's F# example.*
+*Implemented. December 17, 2026. Decided by the maintainer, in reviewing D19's F# example.*
 
 - **Decided:** a run lists each project whose code it doesn't read, which is an F# project, saying its lookups go
   unchecked, in the console's summary and in the report. The list is a notice, which never fails a run, as

@@ -2146,6 +2146,25 @@ public sealed class LintingServiceTests
     }
 
     [Fact]
+    public async Task Should_list_each_project_whose_code_the_run_does_not_read()
+    {
+        // Arrange — the run builds the F# project for its formats, its items and its references, compiling none of its code.
+        using var directory = new TempDirectory();
+        var solution = directory.Write("Scratch.slnx", "<Solution />");
+        var pricing = directory.Write(Path.Combine("Pricing", "Contoso.Pricing.fsproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var app = directory.Write(Path.Combine("App", "Contoso.App.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var loader = new StubProjectLoader(
+            new LoadedProject(pricing, null, false, false) { ReferenceCompilation = CompilationTestFactory.Building("Contoso.Pricing") },
+            new LoadedProject(app, CompilationTestFactory.Building("Contoso.App"), false, false));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(solution, projectLoader: loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal([pricing], result.ProjectsWithUnreadCode);
+    }
+
+    [Fact]
     public async Task Should_list_the_runtime_each_project_compiles_against_by_project()
     {
         // Arrange — the core's own project compiles against no core, so it goes unlisted.

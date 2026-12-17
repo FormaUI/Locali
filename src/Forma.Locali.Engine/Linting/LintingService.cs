@@ -306,6 +306,14 @@ public sealed class LintingService(
             Coverage = coverage,
             ReferencesReadFromBuiltAssembly = ReferencedProjects(linted, project => project.ReferencesReadFromBuiltAssembly),
             ReferencesCompiledFromSource = ReferencedProjects(linted, project => project.ReferencesCompiledFromSource),
+            ProjectsWithUnreadCode =
+            [
+                .. linted
+                    .Where(entry => entry.Project.ReferenceCompilation is not null)
+                    .Select(entry => Path.GetFullPath(entry.Project.Path))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Order(StringComparer.Ordinal),
+            ],
             RuntimeCompatibility = compatibility,
             Formats = [.. formatReports.OrderBy(report => report.Project, StringComparer.Ordinal).ThenBy(report => string.Join('|', report.Applications), StringComparer.Ordinal)],
             Obsolete = _lintingConfiguration.GetObsoleteNotices(),

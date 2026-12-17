@@ -122,6 +122,10 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   in its reading, as [D21](docs/decisions.md#d21-an-application-reads-the-locale-packs-its-build-records) decides. A
   pack's package records the pack through its build file. For a pack referenced as a project, the application's build
   writes the `LocalePack` attribute itself until Forma's build does.
+- A run lists each project whose code it doesn't read, an F# project, as one whose lookups went unfound and unchecked:
+  counted after the console's summary, each listed under `--verbose`, and under `projectsWithUnreadCode` in the
+  report, as [D20](docs/decisions.md#d20-a-project-whose-code-the-run-doesnt-read-is-disclosed) decides. The list
+  never fails a run.
 
 ## `1.0.0-preview.29`
 

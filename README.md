@@ -231,16 +231,18 @@ unread, whatever left it so, as [Rules](docs/linting-rules.md#each-projects-form
 4 locale file(s) went unread; pass --verbose or --report to list each and why.
 ```
 
-A line after the summary counting lookups, referenced projects, unverified projects, findings,
-projects reading through formats the run can't use or tell, or unread files says where each is
-listed. `--verbose` lists them before the summary, with each project on another version of the
-runtime, in the order the summary counts them: an unchecked lookup or an inconclusive finding at
-its position, and a project or an unread file by its path, in the words of its count:
+A line after the summary counting lookups, referenced projects, projects whose code went unread,
+unverified projects, findings, projects reading through formats the run can't use or tell, or
+unread files says where each is listed. `--verbose` lists them before the summary, with each
+project on another version of the runtime, in the order the summary counts them: an unchecked
+lookup or an inconclusive finding at its position, and a project or an unread file by its path,
+in the words of its count:
 
 ```text
 path(line,col): unchecked lookup: explanation
 project: read from the assembly its build wrote, its reference assembly missing.
 project: compiled from source, no assembly of its build on disk.
+project: its code went unread, so none of its lookups was found or checked.
 project: takes 1.0.0-preview.33 of Forma's localization runtime while Locali targets 1.0.0-preview.31.
 project: compiles against a build of Forma's localization runtime Locali cannot hold to the 1.0.0-preview.31 it targets.
 path(line,col): inconclusive CODE: message
@@ -280,7 +282,9 @@ it unchecked, which for a library's public method whose key its consumers write 
 hint that lets their runs check the calls they make. `referencesReadFromBuiltAssembly` lists
 each referenced project the run read from the assembly its build wrote, its reference assembly
 missing, and `referencesCompiledFromSource` each it compiled from source, no assembly of its
-build being on disk; a line after the summary counts each list that is not empty.
+build being on disk. `projectsWithUnreadCode` lists each project whose code the run doesn't
+read, an F# project, so none of its lookups is found or checked. A line after the summary counts
+each list that is not empty.
 
 The report also names, as `localizationRuntime`, the version of Forma's localization runtime the
 release of Locali targets, and lists under `runtimeCompatibility` each project of the run that

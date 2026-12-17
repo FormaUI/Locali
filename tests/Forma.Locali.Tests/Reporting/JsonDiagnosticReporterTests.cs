@@ -125,6 +125,23 @@ public sealed class JsonDiagnosticReporterTests
     }
 
     [Fact]
+    public async Task Should_write_each_project_whose_code_went_unread()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var report = Path.Combine(directory.Root, "report.json");
+
+        // Act
+        await new JsonDiagnosticReporter(report).ReportAsync(
+            new LintingResult([], 2, [], 0) { ProjectsWithUnreadCode = ["Pricing.fsproj"] },
+            TestContext.Current.CancellationToken);
+
+        // Assert
+        var written = LintReportTestReader.Read(await File.ReadAllTextAsync(report, TestContext.Current.CancellationToken));
+        Assert.Equal(["Pricing.fsproj"], written.ProjectsWithUnreadCode);
+    }
+
+    [Fact]
     public async Task Should_write_the_runtime_Locali_targets_and_how_each_project_stands_to_it()
     {
         // Arrange

@@ -43,6 +43,7 @@ public sealed class JsonDiagnosticReporter(string path) : IDiagnosticReporter
             result.Coverage,
             result.ReferencesReadFromBuiltAssembly,
             result.ReferencesCompiledFromSource,
+            result.ProjectsWithUnreadCode,
             LocalizationRuntime.Version,
             [
                 .. result.RuntimeCompatibility.Select(compatibility => RuntimeCompatibilityEntry.From(

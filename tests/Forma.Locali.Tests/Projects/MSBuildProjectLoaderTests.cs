@@ -679,6 +679,35 @@ public sealed class MSBuildProjectLoaderTests
     }
 
     [Fact]
+    public async Task Should_list_an_F_sharp_project_as_one_whose_code_went_unread()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        directory.Write("Library.fs", """
+            namespace Scratch
+
+            type Widget() = class end
+            """);
+        var project = directory.Write("Scratch.fsproj", """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net11.0</TargetFramework>
+                <DisableImplicitFSharpCoreReference>true</DisableImplicitFSharpCoreReference>
+              </PropertyGroup>
+              <ItemGroup>
+                <Compile Include="Library.fs" />
+              </ItemGroup>
+            </Project>
+            """);
+
+        // Act
+        var (_, output) = await LocaliToolRunner.RunAsync(TestContext.Current.CancellationToken, "--path", project, "--verbose");
+
+        // Assert
+        Assert.Contains($"{project}: its code went unread, so none of its lookups was found or checked.", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Should_leave_the_files_of_an_F_sharp_project_whose_build_fails_before_its_compiler_unread()
     {
         // Arrange — the project compiles against no runtime, so a build reaching its compiler would read its file through Forma's JSON.

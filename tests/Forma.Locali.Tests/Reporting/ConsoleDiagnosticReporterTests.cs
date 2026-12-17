@@ -92,6 +92,27 @@ public sealed class ConsoleDiagnosticReporterTests
     }
 
     [Fact]
+    public async Task Should_count_the_projects_whose_code_went_unread_after_the_summary()
+    {
+        // Arrange
+        await using var writer = new StringWriter();
+        var reporter = new ConsoleDiagnosticReporter(writer);
+        var result = new LintingResult([], 2, [], 0) { ProjectsWithUnreadCode = ["Pricing.fsproj", "Rates.fsproj"] };
+
+        // Act
+        await reporter.ReportAsync(result, TestContext.Current.CancellationToken);
+
+        // Assert
+        var lines = writer.ToString().TrimEnd().Split(Environment.NewLine);
+        Assert.Equal(
+            [
+                "Linted 2 file(s); no diagnostics.",
+                "The code of 2 project(s) went unread, so none of their lookups was found or checked; pass --verbose or --report to list each.",
+            ],
+            lines);
+    }
+
+    [Fact]
     public async Task Should_count_the_projects_whose_runtime_Locali_cannot_verify_after_the_summary()
     {
         // Arrange — a package Locali reads the version of is held to the one it targets, so only the others are counted.
@@ -263,6 +284,7 @@ public sealed class ConsoleDiagnosticReporterTests
             Coverage = coverage with { UncheckedLookups = [new UncheckedLookup("Widget.cs", 4, 9, ["customFactory"], "No path reaches the type.")] },
             ReferencesReadFromBuiltAssembly = ["Built.csproj"],
             ReferencesCompiledFromSource = ["Source.csproj"],
+            ProjectsWithUnreadCode = ["Pricing.fsproj"],
             RuntimeCompatibility =
             [
                 new("Alpha.csproj", LocalizationRuntimeSource.Package, "0.0.1", RuntimeCompatibilityStatus.Mismatched),
@@ -283,6 +305,7 @@ public sealed class ConsoleDiagnosticReporterTests
                 "Widget.cs(4,9): unchecked lookup: No path reaches the type.",
                 "Built.csproj: read from the assembly its build wrote, its reference assembly missing.",
                 "Source.csproj: compiled from source, no assembly of its build on disk.",
+                "Pricing.fsproj: its code went unread, so none of its lookups was found or checked.",
                 $"Alpha.csproj: takes 0.0.1 of Forma's localization runtime while Locali targets {LocalizationRuntime.Version}.",
                 "Beta.csproj: takes a build of Forma's localization runtime whose version cannot be read.",
                 $"Gamma.csproj: compiles against a build of Forma's localization runtime Locali cannot hold to the {LocalizationRuntime.Version} it targets.",
@@ -293,6 +316,7 @@ public sealed class ConsoleDiagnosticReporterTests
                 "1 of 1 lookup(s) went unchecked; each is listed above with why.",
                 "1 referenced project(s) were read from the assembly their build wrote, their reference assembly missing; each is listed above.",
                 "1 referenced project(s) were compiled from source, no assembly of their build on disk; each is listed above.",
+                "The code of 1 project(s) went unread, so none of their lookups was found or checked; each is listed above.",
                 $"1 project(s) take 0.0.1 of Forma's localization runtime while Locali targets {LocalizationRuntime.Version}, so a finding resting on what Locali's runtime does not define there is inconclusive.",
                 "1 project(s) take a build of Forma's localization runtime whose version cannot be read, so a finding resting on what Locali's runtime does not define there is inconclusive.",
                 $"1 project(s) compile against a build of Forma's localization runtime Locali cannot hold to the {LocalizationRuntime.Version} it targets; each is listed above.",
