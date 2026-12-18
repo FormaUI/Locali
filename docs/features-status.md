@@ -44,12 +44,6 @@ inconclusive. A test backend is proved end to end through Forma's build and runt
 project file, Forma's build embeds an application's files through it, the application answers a lookup through
 `IStringLocale<T>`, and a run reads the same entry.
 
-Forma's `dev`, which Locali builds against, answers
-[L2](requests.md#l2-a-backends-locale-files-reach-the-application-through-the-build) and
-[L3](requests.md#l3-a-lookup-reads-a-backends-locale-files) for its `1.0.0-preview.32`: an application's build records
-every format reaching it, and its runtime reads each file through the format its extension names. Both requests close
-once that release is out and Locali takes it.
-
 ### F# projects
 
 Locali reads every language the runtime serves, as [D4](decisions.md#d4-locali-reads-every-language-the-runtime-serves)
@@ -72,14 +66,8 @@ are built: each application answers in each culture as its README shows, and the
 `./build.ps1 -Part Examples`, part of the full gate, holds Locali's reports over each example and its missteps to the
 expected ones.
 
-The examples gate packs Forma from the sibling checkout, whose `dev` answers what each example needs of Forma: YAML's
-application reads a locale pack it references as a project, as
-[L4](requests.md#l4-an-application-reads-a-locale-pack-it-references-as-a-project) asked, from `8efb6c5b`, and RESX's
-build embeds a `.resx` locale file as written, as
-[L6](requests.md#l6-a-locale-file-is-embedded-as-written-whatever-its-extension) asked, from `438da69c`. CI packs
-Forma at the commit `forma-commit.txt` pins, which answers neither, and whose build names no format's assembly, which
-LOC0127 needs to know a format. The examples pass in CI's full gate once the pin moves to Forma's
-`1.0.0-preview.32`, before Locali's next release.
+The examples gate packs Forma's packages from the sibling checkout, which CI checks out at the commit
+`forma-commit.txt` pins, Forma's `1.0.0-preview.32`.
 
 ### Each localization package's version
 

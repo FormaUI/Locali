@@ -1091,8 +1091,8 @@ pack's cultures every text it carries renders in the source language, or as anot
 it. The run reads the application without the pack, as its runtime does.
 
 **What fixes it.** Reference the pack's package with its build assets, whose build file records
-the pack in the application. Forma's build records a pack referenced as a project where it answers
-[L4](requests.md#l4-an-application-reads-a-locale-pack-it-references-as-a-project).
+the pack in the application. From Forma's `1.0.0-preview.32`, the application's build records a
+pack it references as a project as well.
 
 **Silent where.**
 
@@ -1117,7 +1117,9 @@ compiles into a binary resource, once, at the file, naming the project. The run 
 name ends with the format's extension and the format's marker finds the metadata entry in it. The
 SDK compiles an embedded resource typed `Resx`, and types one with no type `Resx` where its name
 ends in `.resx` or `.restext`, as its default items do for each `.resx` file of the project's
-folder outside a dot folder.
+folder outside a dot folder. From Forma's `1.0.0-preview.32`, Forma's build takes a locale file
+of the project's formats from those default items and embeds it as written, so in a project on
+that release the rule reports a file another item compiles, such as one the project adds itself.
 
 **Why it matters.** The build embeds the compiled stream in the file's place, which no format
 reads, so the file was written as a locale file and no runtime reads it. Each lookup it answers
@@ -1126,7 +1128,8 @@ renders the source text, with nothing pointing at why.
 **What fixes it.** Remove the file from the project's `EmbeddedResource` items, as
 `<EmbeddedResource Remove="Strings\InvoicePage.he.resx" />`, so Forma's build embeds it as
 written through the project's format, or move it beneath `.locales`, which the SDK's default
-items leave out.
+items leave out. Where the SDK's default items compile it, taking Forma's `1.0.0-preview.32` fixes
+it too, since its build embeds such a file as written.
 
 **Silent where.**
 

@@ -298,7 +298,7 @@ that a rule fires only where the failure is certain. Its discovery superseded on
   - **The build's part.** Locali reads the files a project's build embeds or copies, so a format's files reach Locali
     as its build delivers them. Forma's build embeds only JSON files carrying `$localization`, so how a backend's files
     are found, embedded, named and carried in a locale pack is Forma's contract to define, which
-    [L2](requests.md#l2-a-backends-locale-files-reach-the-application-through-the-build) asks for.
+    Locali's request L2 asked for and Forma's `1.0.0-preview.32` answers.
   - **Proof.** A test backend of Locali's own, referencing the core alone, with an extension other than `.json`, is
     proved end to end. An application built with it reads an entry through the runtime, a run reads the same entry,
     removing the entry is LOC0207, and restoring it ends LOC0207. The tests also cover each way a backend is reached,
@@ -390,7 +390,7 @@ case D15 leaves open, and confirmed by Eyal Alon.*
 ### D18. Every format a project's build gives, each file through its own
 
 *Implemented. December 16, 2026. Decided by the maintainer, who approved the design Locali's session proposed once
-Forma's answer to [L3](requests.md#l3-a-lookup-reads-a-backends-locale-files) read every format an application's
+Forma's answer to Locali's request L3, released in its `1.0.0-preview.32`, read every format an application's
 build records, with the two additions the session asked about: F# projects' builds asked too, and a rule for a JSON
 file no format reads. Supersedes the discovery of
 [D14](#d14-each-file-read-through-the-formats-of-the-build-that-reads-it),

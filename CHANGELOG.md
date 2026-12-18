@@ -7,6 +7,8 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
 
 *Unreleased*
 
+- Locali targets Forma's localization runtime `1.0.0-preview.32`, whose parser, plural rules and schema its rules
+  call.
 - A `localeSources` line written for a project that a solution in the same folder builds is no longer
   [LOC0021](docs/linting-rules.md#loc0021--an-entry-applied-to-nothing) in a run of another solution there that doesn't
   list the project, as an `ignoreDiagnostics` line for it already wasn't.
@@ -97,7 +99,8 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   inconclusive.
 - [LOC0129](docs/linting-rules.md#loc0129--a-locale-file-the-build-compiles), a warning, reports a file carrying the
   marker of a format the run knows that its project's build compiles into a binary resource, as the SDK compiles a
-  `.resx` file outside `.locales`, so no runtime reads it, as
+  `.resx` file a project's own `EmbeddedResource` item takes, or, on Forma's `1.0.0-preview.31` or earlier, one outside
+  `.locales`, so no runtime reads it, as
   [D27](docs/decisions.md#d27-a-locale-file-the-build-compiles-is-reported) decides. Remove the file from the
   project's `EmbeddedResource` items, and Forma's build embeds it as written.
 - [LOC0220](docs/linting-rules.md#loc0220--formas-adapter-registered-after-microsofts-localization), a warning,
@@ -175,8 +178,8 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   application referencing a locale pack, as a project or a package, that its build doesn't record, which its runtime
   never reads. The run reads the application without the pack, as its runtime does, and lists the pack's files unread
   in its reading, as [D21](docs/decisions.md#d21-an-application-reads-the-locale-packs-its-build-records) decides. A
-  pack's package records the pack through its build file. For a pack referenced as a project, the application's build
-  writes the `LocalePack` attribute itself until Forma's build does.
+  pack's package records the pack through its build file, and from Forma's `1.0.0-preview.32` the application's build
+  records a pack it references as a project.
 - A run lists each project whose code it doesn't read, an F# project or one whose build never reached its compiler,
   as one whose lookups went unfound and unchecked: counted after the console's summary, each listed under
   `--verbose`, and under `projectsWithUnreadCode` in the report, as

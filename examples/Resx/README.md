@@ -158,10 +158,10 @@ the format and its assembly.
 ### A locale file where Microsoft's localization keeps one
 
 [`locale-file-in-resources`](locali/missteps/locale-file-in-resources) moves the Hebrew file into `Resources`, where
-Microsoft's localization keeps its resource files. The SDK's default items take a `.resx` file there, so the SDK
-compiles it into a binary resource, and Forma's build, which leaves the SDK's resources to the SDK, never embeds it as
-written. The page shows its texts in English under `he`. Locali reports LOC0129 at the file, naming the project that
-compiles it.
+Microsoft's localization keeps its resource files. Forma's build embeds it as written, under its path in `Resources`,
+which places it at no type of the application, so the page shows its texts in English under `he`. An assembly loaded
+at run time could define a type that path places it at, so Locali reports nothing at the file, and reports LOC0119 at
+the Spanish one: `InvoicePage` is localized in `es` and has no entry anywhere for `he`.
 
 ### Forma's adapter registered late
 
