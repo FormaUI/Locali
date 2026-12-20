@@ -728,6 +728,24 @@ checked.*
   given one project reads and, in a built tree, evaluates each referenced project; keeping the run as it was and
   documenting that a run given one project checks its lookups against its own folder alone.
 
+### D33. Locali takes Dev-Workflows' rc.3 once Forma releases 1.0.0-rc.1
+
+*Accepted. December 21, 2026. Decided by the maintainer, when Dev-Workflows released `1.0.0-rc.3` for Forma and left
+every other project on its pin.*
+
+- **Decided:** once Forma releases `1.0.0-rc.1`, Locali takes Dev-Workflows' `1.0.0-rc.3`, whole, in a commit of its
+  own, and then Forma's `1.0.0-rc.1`, in a commit of its own, as [D11](#d11-formas-runtime-at-a-pinned-commit) sets
+  out. Until then, Locali stays on Dev-Workflows' `1.0.0-rc.1` and Forma's `1.0.0-preview.32`.
+  - The take of rc.3 adds the `release` section to `dev-workflows.json` and renders `release.yml` from rc.3's
+    template, as its pre-test did on December 20, 2026.
+  - rc.3's release check holds a release to the repository's `release` environment, which admits only `main` and the
+    `v*` tags, so the environment exists before Locali's first release on rc.3.
+- **Why:** Dev-Workflows released rc.3 for Forma, which takes it first. Locali needs it for
+  [request 4](requests.md#4-a-run-checks-each-localization-package-it-bundles-not-the-core-alone), which reads the
+  version of each package a Forma release records, and a Forma release's packages can differ in version from its
+  first release on rc.3.
+- **Turned down:** staying on rc.1 until Locali's own work needs rc.3, as Dev-Workflows' notice of the release left it.
+
 ## Open
 
 No decision is open.

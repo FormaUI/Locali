@@ -74,11 +74,12 @@ The examples gate packs Forma's packages from the sibling checkout, which CI che
 [Request 4](requests.md#4-a-run-checks-each-localization-package-it-bundles-not-the-core-alone) asks a run to check
 the version of each Forma localization package Locali bundles, once Forma's packages carry versions of their own, which
 they do from Forma's `1.0.0-preview.32`. That release publishes every package at one version, so the core's version
-holds for it. It waits for Dev-Workflows' `1.0.0-rc.3`, which carries the command that reads a Forma release's
-manifest.
+holds for it. Dev-Workflows' `1.0.0-rc.3` carries the command that reads a Forma release's manifest, and Locali takes
+it once Forma releases `1.0.0-rc.1`, as
+[D33](decisions.md#d33-locali-takes-dev-workflows-rc3-once-forma-releases-100-rc1) decided.
 
 **Proposal:** design Locali's part, its record, its release check and the run's comparison, for the maintainer's
-approval once that command is released, and build it in the release after.
+approval once Locali has taken rc.3, and build it in the release after.
 
 ## Decisions open
 
