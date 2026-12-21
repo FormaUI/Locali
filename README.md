@@ -677,7 +677,10 @@ work, and leaves Locali to state:
 - **Its platforms** are Windows and Linux. CI runs the code on both, and runs the examples and
   packs and verifies the package on Linux. Locali is developed on Windows, and its Linux tier runs
   on the machine as `./build.ps1 -Linux`, in a container of the SDK Forma pins, with Docker's engine
-  running.
+  running. On Windows without long paths enabled, an example's build can't read a package file
+  past the 259 characters Windows reads, so a checkout that deep runs the examples gate from a
+  shorter path. Where such a build fails, the gate names the longest assembly, `.props` or
+  `.targets` path of the example's copy past the limit.
 - **What its runs take:** the fast gate and the full gate each take at most 4 GB of memory and
   1 GB of disk, the package cache included, on CI's runner's four processors, and connect to
   nothing but nuget.org, whose packages and vulnerability data each restore reads, even with every

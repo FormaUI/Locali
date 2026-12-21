@@ -279,6 +279,29 @@ if ($Part -contains 'Examples') {
     $diagnosticOrder = { '{0}|{1}' -f ($_ | ForEach-Object $position), (@($_.PSObject.Properties['names'] | ForEach-Object { $_.Value }) -join '|') }
     $lookupPosition = { '{0}|{1:D6}|{2:D6}' -f $_.path, $_.line, $_.column }
 
+    # Windows reads no path past 259 characters without long paths enabled, while a restore writes deeper, so a build in
+    # a deep checkout fails with MSB3106 on an assembly it can't read. Where a copy's pack or build fails, the longest path
+    # to an assembly, a .props or a .targets file of the copy past that length fails the run in its place, naming it.
+    $fileSystem = if ($IsWindows) { Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' }
+    $pathLimit = if ($IsWindows -and -not ($fileSystem.PSObject.Properties['LongPathsEnabled'] -and $fileSystem.LongPathsEnabled -eq 1)) { 259 }
+
+    function Assert-ExamplePathLength([string] $Folder, [string] $Label) {
+        if (-not $pathLimit) {
+            return
+        }
+
+        $longest = ''
+        foreach ($file in Get-ChildItem -LiteralPath $Folder -Recurse -File -Force -Include '*.dll', '*.props', '*.targets') {
+            if ($file.FullName.Length -gt $longest.Length) {
+                $longest = $file.FullName
+            }
+        }
+
+        if ($longest.Length -gt $pathLimit) {
+            throw "The $Label's copy holds a path of $($longest.Length) characters, past the $pathLimit Windows reads without long paths enabled, so its build can't read it: $longest. Run the gate from a checkout whose path is at least $($longest.Length - $pathLimit) characters shorter."
+        }
+    }
+
     # A folder's tree, without the folders named, and with a package folder copied whole.
     function Copy-ExampleTree([string] $From, [string] $To, [string[]] $Excluded) {
         New-Item -ItemType Directory -Force -Path $To | Out-Null
@@ -609,12 +632,14 @@ if ($Part -contains 'Examples') {
                         Where-Object { (Get-Content -Raw -LiteralPath $_.FullName) -match '<LocaleFileFormat\s' })) {
                 dotnet pack $format.FullName -c Release -nologo -v:q -o (Join-Path $copy 'packages')
                 if ($LASTEXITCODE -ne 0) {
+                    Assert-ExamplePathLength $copy "$($example.Name) example"
                     throw "dotnet pack failed for the $($example.Name) example's $($format.Name)."
                 }
             }
 
             dotnet build $exampleSolution -nologo -v:q
             if ($LASTEXITCODE -ne 0) {
+                Assert-ExamplePathLength $copy "$($example.Name) example"
                 throw "dotnet build failed for the $($example.Name) example."
             }
 
