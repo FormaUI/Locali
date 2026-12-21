@@ -217,7 +217,7 @@ public static class LintingCodes
     public static LintingCode UnknownLocalizedTextHole { get; } = new(
         "LOC0109",
         LintingSeverity.Error,
-        "A text fills a hole its key does not name, so it renders as written.");
+        "A text fills a hole its key does not name, so no value the lookup gives reaches it.");
 
     /// <summary>A text writes something shaped like a hole whose name the runtime cannot read.</summary>
     public static LintingCode LocalizedTextHoleShapedText { get; } = new(
@@ -337,7 +337,7 @@ public static class LintingCodes
     public static LintingCode UnsuppliedPluralArgument { get; } = new(
         "LOC0200",
         LintingSeverity.Error,
-        "A plural expression names an argument the lookup does not supply, so it counts as zero.");
+        "A plural expression names an argument the lookup does not supply, so the lookup throws.");
 
     /// <summary>The lookup supplies a different number of values than its key names holes and expression arguments.</summary>
     public static LintingCode ValueCountMismatch { get; } = new(

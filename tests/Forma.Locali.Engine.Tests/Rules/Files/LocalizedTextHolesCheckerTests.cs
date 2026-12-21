@@ -112,6 +112,38 @@ public sealed class LocalizedTextHolesCheckerTests
     }
 
     [Fact]
+    public void Should_say_the_key_s_own_text_shows_where_a_plural_counts_a_name_the_key_does_not_name()
+    {
+        // Arrange
+        var document = LocalizationDocumentTestFactory.Read(
+            LocalizationFileFakeData.HebrewName,
+            LocalizationFileFakeData.WithLocalizationEntry(
+                "{selected} selected",
+                "[$ [selectd] plural; one: נבחר אחד; other: # נבחרו; $]"));
+
+        // Act
+        var diagnostic = SchemaLinterTestFactory.Create().Lint(document).Single();
+
+        // Assert
+        Assert.EndsWith("counts 'selectd', which the key does not name, so the runtime shows the key's own text in its place.", diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Should_say_a_hole_the_key_does_not_name_renders_as_written()
+    {
+        // Arrange
+        var document = LocalizationDocumentTestFactory.Read(
+            LocalizationFileFakeData.HebrewName,
+            LocalizationFileFakeData.WithLocalizationEntry("Stored {stored}.", "נשמרו {stord}."));
+
+        // Act
+        var diagnostic = SchemaLinterTestFactory.Create().Lint(document).Single();
+
+        // Assert
+        Assert.EndsWith("fills 'stord', which the key does not name, so it renders as written.", diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Should_accept_a_text_whose_key_names_its_hole_as_a_plural_argument()
     {
         // Arrange

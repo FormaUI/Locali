@@ -2,7 +2,7 @@
 
     <PropertyGroup>
         <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
-        <FormaVersion>1.0.0-preview.32</FormaVersion>
+        <FormaVersion>1.0.0-rc.1</FormaVersion>
     </PropertyGroup>
 
     <ItemGroup>

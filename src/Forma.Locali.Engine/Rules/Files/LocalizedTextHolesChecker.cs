@@ -1,6 +1,7 @@
 namespace Forma.Locali.Rules.Files;
 
 using Forma.Framework.Localization.Files;
+using Forma.Framework.Localization.Language;
 using Forma.Locali.Diagnostics;
 using Forma.Locali.Documents;
 
@@ -35,7 +36,8 @@ public sealed class LocalizedTextHolesChecker : ILocalizationFileRuleChecker
     private void Compare(LocalizationFileContext context, LocalizationEntry entry, string text)
     {
         // An ICU expression is reported whole as one the runtime doesn't read, so its categories fill no hole of their own.
-        var filled = HoleNames.Filled(HoleShapes.WithoutIcuExpressions(text));
+        var readText = HoleShapes.WithoutIcuExpressions(text);
+        var filled = HoleNames.Filled(readText);
 
         if (filled.Count == 0)
         {
@@ -43,16 +45,38 @@ public sealed class LocalizedTextHolesChecker : ILocalizationFileRuleChecker
         }
 
         var named = HoleNames.Filled(entry.Name);
+        var counted = Counted(readText);
 
         foreach (var hole in filled)
         {
-            if (!named.Contains(hole, StringComparer.Ordinal))
+            if (named.Contains(hole, StringComparer.Ordinal))
             {
-                context.Report(
-                    Code,
-                    entry.ValuePosition,
-                    $"The text of '{entry.Name}' fills '{hole}', which the key does not name, so it renders as written.");
+                continue;
+            }
+
+            // A plural expression counting a name the lookup doesn't give can't be evaluated, so the runtime shows the key's
+            // own text in place of the whole text.
+            var message = counted.Contains(hole, StringComparer.Ordinal)
+                ? $"The text of '{entry.Name}' counts '{hole}', which the key does not name, so the runtime shows the key's own text in its place."
+                : $"The text of '{entry.Name}' fills '{hole}', which the key does not name, so it renders as written.";
+
+            context.Report(Code, entry.ValuePosition, message);
+        }
+    }
+
+    // The names the format's plural expressions count.
+    private static List<string> Counted(string format)
+    {
+        var names = new List<string>();
+
+        foreach (var expression in HoleNames.Expressions(format))
+        {
+            if (!expression.NameSpan.IsEmpty && LocaleExpressions.Names(expression, format, LocaleExpressionEvaluator.PluralKeyword))
+            {
+                names.Add(expression.NameSpan.Slice(format).ToString());
             }
         }
+
+        return names;
     }
 }

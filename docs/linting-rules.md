@@ -728,7 +728,9 @@ read for, and the entry has to agree.
 **Reports.** A text writing `{stord}` for a key that names `{stored}`.
 
 **Why it matters.** The runtime renders `{stord}` literally, in front of a user, and nothing else
-complains.
+complains. A plural expression counting such a name, `[$ [stord] plural; …]`, can't be
+evaluated, so the runtime shows the key's own text in place of the whole text, in the source
+language, and logs a warning once.
 
 **What fixes it.** Name the holes the key names. A name may be written as a brace hole or as an
 expression's bracketed argument, the two are equivalent, and a text may reorder or drop a name
@@ -1220,7 +1222,7 @@ L["[$ gender; female: She climbs; other: They climb; $]", rider.Gender]  // righ
 with no value. A lookup supplying values pairs one with the argument, or throws, which LOC0201
 reports.
 
-**Why it matters.** The count reads as zero, silently.
+**Why it matters.** The lookup throws `FormatException`, since the key's own text can't be filled.
 
 **What fixes it.** Supply the count: `L[key, count]`.
 

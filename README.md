@@ -226,7 +226,7 @@ apart the findings it holds inconclusive because a locale file it left unread, a
 throws reading, may supply what they find missing:
 
 ```text
-2 project(s) take 1.0.0-preview.33 of Forma's localization runtime while Locali targets 1.0.0-preview.32, so a finding resting on what Locali's runtime does not define there is inconclusive.
+2 project(s) take 1.0.0-rc.2 of Forma's localization runtime while Locali targets 1.0.0-rc.1, so a finding resting on what Locali's runtime does not define there is inconclusive.
 3 finding(s) were inconclusive, since they rest on what Locali's runtime does not define in a project on another version; pass --verbose or --report to list each.
 1 finding(s) were inconclusive, since a locale file the run left unread may supply what they find missing; pass --verbose or --report to list each.
 ```
@@ -255,8 +255,8 @@ project: read from the assembly its build wrote, its reference assembly missing.
 project: compiled from source, no assembly of its build on disk.
 project: its code went unread, so none of its lookups was found or checked.
 project: the build loading it reported 'error', so the run read it only as far as its build got.
-project: takes 1.0.0-preview.33 of Forma's localization runtime while Locali targets 1.0.0-preview.32.
-project: compiles against a build of Forma's localization runtime Locali cannot hold to the 1.0.0-preview.32 it targets.
+project: takes 1.0.0-rc.2 of Forma's localization runtime while Locali targets 1.0.0-rc.1.
+project: compiles against a build of Forma's localization runtime Locali cannot hold to the 1.0.0-rc.1 it targets.
 path(line,col): inconclusive CODE: message
 project: reads its '.yaml' files through a format the run can't use, since reason.
 project: reads its locale files through formats the run can't tell, since reason.

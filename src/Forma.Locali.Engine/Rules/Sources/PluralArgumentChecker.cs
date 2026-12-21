@@ -33,7 +33,7 @@ public sealed class PluralArgumentChecker : ICallsiteRuleChecker
             {
                 context.Report(
                     Code,
-                    $"The expression reads '{name}', which the lookup does not supply, so it counts as zero.");
+                    $"The expression reads '{name}', which the lookup does not supply, so the lookup throws.");
             }
         }
     }

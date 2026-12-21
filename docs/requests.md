@@ -16,9 +16,10 @@ release the maintainer plans to answer it in while it's open, and the release th
 
 ### 4. A run checks each localization package it bundles, not the core alone
 
-*Open. Forma's `1.0.0-preview.32`, its first release under package versions of their own, publishes every package at
-one version, so the core's version holds for it; a package can stay at its version while others move from the release
-after. Locali follows Dev-Workflows' `1.0.0-rc.3`, which carries the command that reads a release's manifest, as
+*Open. Forma's `1.0.0-rc.1`, which Locali targets, is its first release under package versions of their own. It
+publishes every package at `1.0.0-rc.1`, so the core's version holds for it, and a package can stay at its version
+while others move from the release after. Locali follows Dev-Workflows' `1.0.0-rc.3`, which carries the command that
+reads a release's manifest, as
 [D33](decisions.md#d33-locali-takes-dev-workflows-rc3-once-forma-releases-100-rc1) decided; the maintainer hasn't
 planned the release that answers it.*
 

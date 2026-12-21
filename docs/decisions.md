@@ -730,7 +730,7 @@ checked.*
 
 ### D33. Locali takes Dev-Workflows' rc.3 once Forma releases 1.0.0-rc.1
 
-*Accepted. December 21, 2026. Decided by the maintainer, when Dev-Workflows released `1.0.0-rc.3` for Forma and left
+*Implemented. December 21, 2026. Decided by the maintainer, when Dev-Workflows released `1.0.0-rc.3` for Forma and left
 every other project on its pin.*
 
 - **Decided:** once Forma releases `1.0.0-rc.1`, Locali takes Dev-Workflows' `1.0.0-rc.3`, whole, in a commit of its

@@ -7,8 +7,13 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
 
 *Unreleased*
 
-- Locali targets Forma's localization runtime `1.0.0-preview.32`, whose parser, plural rules and schema its rules
+- Locali targets Forma's localization runtime `1.0.0-rc.1`, whose parser, plural rules and schema its rules
   call.
+- [LOC0200](docs/linting-rules.md#loc0200--a-plural-expression-reads-a-name-nothing-supplies) says the lookup throws,
+  as it does from Forma's `1.0.0-rc.1`, where the count read as zero.
+- [LOC0109](docs/linting-rules.md#loc0109--a-text-fills-a-hole-its-key-does-not-name) says that a text whose plural
+  expression counts a name its key doesn't name gives way to the key's own text, as it does from Forma's `1.0.0-rc.1`,
+  rather than that it renders as written.
 - A `localeSources` line written for a project that a solution in the same folder builds is no longer
   [LOC0021](docs/linting-rules.md#loc0021--an-entry-applied-to-nothing) in a run of another solution there that doesn't
   list the project, as an `ignoreDiagnostics` line for it already wasn't.
