@@ -1,64 +1,89 @@
-# Publishes a release from its signed vX.Y.Z tag, on main or on a long-term line's branch. The release check of
-# Dev-Workflows, at the release Locali follows, holds the tag first, to the full gate's record of its commit; the packages
-# that gate built and verified are then attached to the tag's GitHub release with their digests, and published to
-# nuget.org through trusted publishing. A failed publication runs again for the same tag.
+# Dev-Workflows v1.0.0-rc.3's release workflow, rendered from dev-workflows.json's release by the install command. The
+# release command and the release check hold this file to the template, so it changes through the template alone.
 name: Release
 
 on:
   push:
     tags: ['v*']
-
-# A release run waits its turn and is never cancelled, so nuget.org never holds part of a release.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The released version whose packages fill the destination, such as 1.2.0.
+        required: true
+      configuration-commit:
+        description: The full SHA of the candidate commit whose dev-workflows.json lists the destination.
+        required: true
+      destination:
+        description: The address of the destination the fill puts the release's packages at.
+        required: true
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   release:
     name: Release
-    runs-on: ubuntu-latest
-
+    if: github.event_name == 'push'
+    runs-on: 'ubuntu-latest'
+    environment: 'release'
+    concurrency:
+      group: dev-workflows-publish
+      queue: max
     permissions:
-      # The release-packages step writes the tag's GitHub release.
       contents: write
       actions: read
-      # nuget.org exchanges the job's OIDC token for a key that lasts an hour, through its policy for this workflow.
       id-token: write
-
     steps:
-      - uses: actions/checkout@v7
-
-      - name: Hold the tag to the release check
-        id: check
-        uses: AlonSoft-net/Dev-Workflows/actions/release-check@352797333fe53bfc362715c841d90f207c9d8449 # v1.0.0-rc.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          gate-workflow: ci.yml
-          version-command: "([xml] (Get-Content src/Forma.Locali/Forma.Locali.csproj)).SelectSingleNode('//PropertyGroup/Version').InnerText"
-          packages-artifact: packages
-
-      - name: Attach the release's packages
-        id: packages
-        uses: AlonSoft-net/Dev-Workflows/actions/release-packages@352797333fe53bfc362715c841d90f207c9d8449 # v1.0.0-rc.1
+          fetch-depth: 0
+      - id: check
+        uses: AlonSoft-net/Dev-Workflows/actions/release-check@8f7169d35fdfd6b28659db93aa68084febf7bee2 # v1.0.0-rc.3
+        with:
+          gate-workflow: 'ci.yml'
+          version-command: '([xml] (Get-Content src/Forma.Locali/Forma.Locali.csproj)).SelectSingleNode(''//PropertyGroup/Version'').InnerText'
+          packages-artifact: 'packages'
+      - id: packages
+        uses: AlonSoft-net/Dev-Workflows/actions/release-packages@8f7169d35fdfd6b28659db93aa68084febf7bee2 # v1.0.0-rc.3
         with:
           gate-run-id: ${{ steps.check.outputs.gate-run-id }}
-          packages-artifact: packages
-          name: Locali
-
-      # The user is the nuget.org account that made the policy.
-      - name: Get a nuget.org key
-        id: login
-        uses: NuGet/login@v1
-        with:
-          user: soyeyalon
-
-      # A package nuget.org holds already was published by an earlier run for this tag; pushing a package pushes its
-      # symbol package beside it.
-      - name: Publish to nuget.org
-        uses: AlonSoft-net/Dev-Workflows/actions/publish-packages@352797333fe53bfc362715c841d90f207c9d8449 # v1.0.0-rc.1
+          packages-artifact: 'packages'
+          name: 'Locali'
+          versioning: ${{ steps.check.outputs.versioning }}
+      - uses: AlonSoft-net/Dev-Workflows/actions/publish-packages@8f7169d35fdfd6b28659db93aa68084febf7bee2 # v1.0.0-rc.3
         with:
           directory: ${{ steps.packages.outputs.directory }}
-          nuget-source: https://api.nuget.org/v3/index.json
-          nuget-api-key: ${{ steps.login.outputs.NUGET_API_KEY }}
+          versioning: ${{ steps.check.outputs.versioning }}
+          destinations: 'https://api.nuget.org/v3/index.json https://registry.npmjs.org/'
+
+  fill:
+    name: Fill
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: 'ubuntu-latest'
+    environment: 'release'
+    concurrency:
+      group: dev-workflows-publish
+      queue: max
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: fill
+        uses: AlonSoft-net/Dev-Workflows/actions/fill-check@8f7169d35fdfd6b28659db93aa68084febf7bee2 # v1.0.0-rc.3
+        with:
+          version: ${{ inputs.version }}
+          configuration-commit: ${{ inputs.configuration-commit }}
+          destination: ${{ inputs.destination }}
+      - uses: AlonSoft-net/Dev-Workflows/actions/publish-packages@8f7169d35fdfd6b28659db93aa68084febf7bee2 # v1.0.0-rc.3
+        with:
+          directory: ${{ steps.fill.outputs.directory }}
+          versioning: ${{ steps.fill.outputs.versioning }}
+          destination: ${{ inputs.destination }}
+          configuration-commit: ${{ steps.fill.outputs.configuration-commit }}
+          registry-credentials: ${{ secrets.DEV_WORKFLOWS_REGISTRY_CREDENTIALS }}

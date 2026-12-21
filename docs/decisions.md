@@ -92,7 +92,7 @@ why the earlier one no longer holds. A change that would reverse a settled decis
 
 - **Decided:** Locali lints the sibling Forma alone, as its own check of the runtime it depends on. It never tracks a
   consumer's pin, asks a consumer to upgrade, or lints a consumer's code. It reaches a consumer only as
-  [Requests](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.1/docs/requests.md) sets out: to ask a
+  [Requests](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.3/docs/requests.md) sets out: to ask a
   known consumer how it uses what a change touches, to give it a candidate to test, and to answer its request with the
   release that carries it.
 - **Why:** a consumer decides when it takes a release, and tests a candidate in its own sessions.
@@ -125,7 +125,7 @@ why the earlier one no longer holds. A change that would reverse a settled decis
 
 - **Decided:** a release tag is `v` followed by the version, as `v1.0.0-preview.11`, Locali's first such tag. The
   tags up to `1.0.0-preview.10` are the bare version, and stay as they are.
-- **Why:** Dev-Workflows' [releases](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.1/docs/releases.md)
+- **Why:** Dev-Workflows' [releases](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.3/docs/releases.md)
   name a tag so, and a release tag never moves.
 - **Turned down:** bare-version tags, the rule until `1.0.0-preview.10`, and renaming the bare tags.
 

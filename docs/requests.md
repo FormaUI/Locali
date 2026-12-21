@@ -1,7 +1,7 @@
 # Requests
 
 The requests between Locali and other projects, as Dev-Workflows'
-[Requests](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.1/docs/requests.md) sets out. Each says
+[Requests](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.3/docs/requests.md) sets out. Each says
 what was needed, never which consumer asked.
 
 ## Filed with other projects
@@ -18,9 +18,9 @@ release the maintainer plans to answer it in while it's open, and the release th
 
 *Open. Forma's `1.0.0-preview.32`, its first release under package versions of their own, publishes every package at
 one version, so the core's version holds for it; a package can stay at its version while others move from the release
-after. Dev-Workflows' `1.0.0-rc.3` carries the command that reads a release's manifest, and Locali takes it once Forma
-releases `1.0.0-rc.1`, as [D33](decisions.md#d33-locali-takes-dev-workflows-rc3-once-forma-releases-100-rc1) decided;
-the maintainer hasn't planned the release that answers it.*
+after. Locali follows Dev-Workflows' `1.0.0-rc.3`, which carries the command that reads a release's manifest, as
+[D33](decisions.md#d33-locali-takes-dev-workflows-rc3-once-forma-releases-100-rc1) decided; the maintainer hasn't
+planned the release that answers it.*
 
 - **Needed:** Forma's packages will each carry the version of the latest Forma release that changed it, so
   `formaui-net.Framework.Localization.Json` can move while `formaui-net.Framework.Localization` doesn't, and a project

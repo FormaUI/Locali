@@ -38,7 +38,7 @@ jobs:
           ref: ${{ inputs.commit }}
 
       - name: Check the documents' links
-        uses: AlonSoft-net/Dev-Workflows/actions/documents@352797333fe53bfc362715c841d90f207c9d8449 # v1.0.0-rc.1
+        uses: AlonSoft-net/Dev-Workflows/actions/documents@8f7169d35fdfd6b28659db93aa68084febf7bee2 # v1.0.0-rc.3
         with:
           exclude: .git .sandbox artifacts bin obj
 
@@ -118,7 +118,7 @@ jobs:
       # The release holds itself to this record: the commit checked, the version it declares, and each package kept.
       - name: Record the gate
         if: runner.os == 'Linux' && env.RELEASED == 'true'
-        uses: AlonSoft-net/Dev-Workflows/actions/gate-record@352797333fe53bfc362715c841d90f207c9d8449 # v1.0.0-rc.1
+        uses: AlonSoft-net/Dev-Workflows/actions/gate-record@8f7169d35fdfd6b28659db93aa68084febf7bee2 # v1.0.0-rc.3
         with:
           path: Forma.Locali
           version-command: "([xml] (Get-Content src/Forma.Locali/Forma.Locali.csproj)).SelectSingleNode('//PropertyGroup/Version').InnerText"

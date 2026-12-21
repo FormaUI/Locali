@@ -1,5 +1,14 @@
 {
     "watcher": {
         "schedules": [{ "workflow": "ci.yml", "period": "1d" }]
+    },
+    "release": {
+        "gateWorkflow": "ci.yml",
+        "versionCommand": "([xml] (Get-Content src/Forma.Locali/Forma.Locali.csproj)).SelectSingleNode('//PropertyGroup/Version').InnerText",
+        "runner": "ubuntu-latest",
+        "packagesArtifact": "packages",
+        "name": "Locali",
+        "environment": "release",
+        "nugetUser": "soyeyalon"
     }
 }
