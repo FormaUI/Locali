@@ -129,6 +129,23 @@ public sealed class LocalizedTextHolesCheckerTests
     }
 
     [Fact]
+    public void Should_say_the_other_field_renders_where_a_gender_reads_a_name_the_key_does_not_name()
+    {
+        // Arrange
+        var document = LocalizationDocumentTestFactory.Read(
+            LocalizationFileFakeData.HebrewName,
+            LocalizationFileFakeData.WithLocalizationEntry(
+                "[$ [Rider] gender; female: She won; other: They won; $]",
+                "[$ [Ridr] gender; female: היא ניצחה; other: ניצחו; $]"));
+
+        // Act
+        var diagnostic = SchemaLinterTestFactory.Create().Lint(document).Single();
+
+        // Assert
+        Assert.EndsWith("reads the gender of 'Ridr', which the key does not name, so the expression renders its 'other' field.", diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Should_say_a_hole_the_key_does_not_name_renders_as_written()
     {
         // Arrange

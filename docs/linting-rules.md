@@ -730,7 +730,8 @@ read for, and the entry has to agree.
 **Why it matters.** The runtime renders `{stord}` literally, in front of a user, and nothing else
 complains. A plural expression counting such a name, `[$ [stord] plural; …]`, can't be
 evaluated, so the runtime shows the key's own text in place of the whole text, in the source
-language, and logs a warning once.
+language, and logs a warning once. A gender expression reading one, `[$ [Ridr] gender; …]`, is
+given no gender, so it renders its `other` field.
 
 **What fixes it.** Name the holes the key names. A name may be written as a brace hole or as an
 expression's bracketed argument, the two are equivalent, and a text may reorder or drop a name
