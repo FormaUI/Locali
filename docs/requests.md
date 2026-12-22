@@ -16,12 +16,10 @@ release the maintainer plans to answer it in while it's open, and the release th
 
 ### 4. A run checks each localization package it bundles, not the core alone
 
-*Open. Forma's `1.0.0-rc.1`, which Locali targets, is its first release under package versions of their own. It
-publishes every package at `1.0.0-rc.1`, so the core's version holds for it, and a package can stay at its version
-while others move from the release after. Locali follows Dev-Workflows' `1.0.0-rc.3`, which carries the command that
-reads a release's manifest, as
-[D33](decisions.md#d33-locali-takes-dev-workflows-rc3-once-forma-releases-100-rc1) decided; the maintainer hasn't
-planned the release that answers it.*
+*Open. Planned for `1.0.0-rc.1`, which waits for it, as
+[D34](decisions.md#d34-each-package-locali-bundles-checked-at-its-own-version) decided. Forma's `1.0.0-rc.1`, which
+Locali targets, is its first release under package versions of their own, and its `1.0.0-rc.2` carries the four
+packages Locali bundles forward at `1.0.0-rc.1`.*
 
 - **Needed:** Forma's packages will each carry the version of the latest Forma release that changed it, so
   `formaui-net.Framework.Localization.Json` can move while `formaui-net.Framework.Localization` doesn't, and a project

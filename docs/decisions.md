@@ -145,7 +145,9 @@ why the earlier one no longer holds. A change that would reverse a settled decis
 ### D12. One reader of the format, at a Forma release Locali names
 
 *Implemented. Its project's backend superseded on December 16, 2026 by
-[D14](#d14-each-file-read-through-the-formats-of-the-build-that-reads-it).*
+[D14](#d14-each-file-read-through-the-formats-of-the-build-that-reads-it). Its matching versions superseded on
+December 22, 2026 by [D34](#d34-each-package-locali-bundles-checked-at-its-own-version), for each package Locali
+bundles.*
 
 - **Decided:** Forma reads the format, and Locali lints what it reads.
   - **One parser.** `Forma.Framework.Localization` adds `ILocaleFileInspector` beside an unchanged
@@ -165,7 +167,8 @@ why the earlier one no longer holds. A change that would reverse a settled decis
     owns. A backend declares its formats with an assembly attribute the core defines, which Locali reads from
     metadata without running code. Locali loads the backend each project resolves, and reports one that's missing,
     ambiguous, incompatible or fails to load, never reading JSON in its place.
-  - **Matching versions.** A Locali release is built against a published Forma release and records which, from its
+  - **Matching versions,** superseded by [D34](#d34-each-package-locali-bundles-checked-at-its-own-version). A
+    Locali release is built against a published Forma release and records which, from its
     build's inputs; several Locali releases can target one. Between releases, CI keeps D11's pinned commit. Locali
     reads the version of the localization core each project resolves, from its package, its project or its assembly,
     and compares it with the one it targets. A difference says Locali may not understand everything the project's
@@ -745,6 +748,49 @@ every other project on its pin.*
   version of each package a Forma release records, and a Forma release's packages can differ in version from its
   first release on rc.3.
 - **Turned down:** staying on rc.1 until Locali's own work needs rc.3, as Dev-Workflows' notice of the release left it.
+
+### D34. Each package Locali bundles checked at its own version
+
+*Accepted. December 22, 2026. Decided by the maintainer, who approved the design Locali's session proposed the same day
+for [request 4](requests.md#4-a-run-checks-each-localization-package-it-bundles-not-the-core-alone), and chose that
+Locali's next release, `1.0.0-rc.1`, waits for it. Supersedes the matching versions of
+[D12](#d12-one-reader-of-the-format-at-a-forma-release-locali-names).*
+
+- **Decided:** a run compares the version of each package of Forma's localization runtime Locali bundles with the one
+  Locali targets, not the core's alone: `formaui-net.Framework.Culture`, `formaui-net.Framework.Events`,
+  `formaui-net.Framework.Localization` and `formaui-net.Framework.Localization.Json`.
+  - **The record.** Each line of `forma-targets.json` lists, as `packages`, the version of each of the four in the
+    Forma release the line names, as that release's `release-manifest.json` gives it. The last line is what a build
+    targets. A take of a Forma release writes it for the Locali release in preparation, replacing that release's line
+    where an earlier take wrote one, and a release's preparation adds it where no take came since the release before.
+    An engine test holds the shipped record's last line to the four packages, and the release check holds its
+    `packages` to the manifest of the Forma release it names.
+  - **Matching.** A run reads the source and the version of each of the four a project's build references, as it
+    reads the core's. A package is at the version Locali targets where its version is the one the last line lists for
+    it, or the version of the line's Forma release, which a build of that release's source stamps on every package.
+  - **The project's status.** A project is mismatched where any of the four it takes from a package is at another
+    version, unverified where any comes from a project, an assembly or a package whose version can't be read, and
+    matched otherwise. Its analysis is full where each is at the version Locali targets. What a status decides stays
+    as D12 and [D14](#d14-each-file-read-through-the-formats-of-the-build-that-reads-it) set it out.
+  - **What a run says.** The console says once for each package and version that differs how many projects take it.
+    `--strict-runtime` reports LOC0030 once for each package at another version. A run recommends the latest release
+    whose line lists every version the project's packages resolve. The JSON report names the Forma release Locali
+    targets as `localizationRuntime`, lists the four versions as `localizationPackages`, and gives each
+    `runtimeCompatibility` entry `packages`, each with its `package`, `source`, `version` and `status`, beside the
+    core's `source` and `version`.
+- **Why:** from `1.0.0-rc.1`, Forma versions each package on its own, and carries an unchanged one forward at the
+  version of the release that last changed it: `1.0.0-rc.2` published ten packages and carried these four forward at
+  `1.0.0-rc.1`. A build of a release's source stamps every assembly with the release's version, so the assemblies
+  Locali compiles can't say which versions it targets: built at `1.0.0-rc.2`, it would hold every project on that
+  release mismatched. Comparing the core alone would hold matched a project whose JSON format moved apart from it. A
+  carried-forward package has the content its release's source builds, since Dev-Workflows carries one forward only
+  where its fingerprint is unchanged. A release candidate freezes the public contract, which the report, the console
+  output and LOC0030 belong to, so the change comes before `1.0.0-rc.1`.
+- **Turned down:** reading the targets from the compiled assemblies, stamped with each package's version through
+  Dev-Workflows' release-pass versions file, which ties Locali's build to the release pass's internals; a copy of the
+  release's whole manifest beside `forma-commit.txt`, which repeats its commit and lists 60 packages Locali doesn't
+  read; settling a package's difference only on the findings resting on it, which needs a map from each rule to the
+  packages it calls; releasing `1.0.0-rc.1` first and checking each package in `1.1.0`, after `1.0.0`.
 
 ## Open
 
