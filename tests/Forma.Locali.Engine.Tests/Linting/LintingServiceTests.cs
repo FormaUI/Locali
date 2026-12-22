@@ -1469,6 +1469,28 @@ public sealed class LintingServiceTests
     }
 
     [Fact]
+    public async Task Should_list_a_file_of_a_pack_the_application_does_not_reference_unread_where_its_build_records_no_format()
+    {
+        // Arrange — the application's build records no format, and its code may still give it one that reads the pack.
+        using var directory = new TempDirectory();
+        var (_, packProject) = LinePack(directory);
+        var project = directory.Write("Contoso.App.csproj", """<Project Sdk="Microsoft.NET.Sdk" />""");
+        var application = LineProject(project, Application("Contoso.App", CompilationTestFactory.Referenced(), WritePage(directory))) with { LocaleFileFormats = [] };
+        var loader = new StubProjectLoader(packProject, application);
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(directory.Root, LintingSeverity.Warning, loader).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        var report = Assert.Single(result.Formats, report => report.Project == project);
+        var unread = Assert.Single(report.UnreadFiles);
+        Assert.Multiple(
+            () => Assert.Equal((null, null, ProjectFormatStatus.Unavailable, false), (report.Identity, report.Extension, report.Status, report.IsNotice)),
+            () => Assert.Equal(Path.Combine(directory.Root, "Packs", "Contoso.App", "Page.he.loc"), unread.Path),
+            () => Assert.Contains("doesn't reference its pack, 'Contoso.App.Locales.Hebrew.csproj'", unread.Reason, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Should_report_a_key_only_a_pack_the_applications_build_does_not_record_answers()
     {
         // Arrange — the application references the pack, whose file alone answers 'Tomorrow', and its build records no pack, so its runtime

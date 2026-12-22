@@ -337,12 +337,15 @@ of a diagnostic.
 The report lists under `formats` each project the run checks, with its `project`, its
 `readings` and its `inconclusive` findings. The project has a reading for each format the run reads it
 through, once for each set of applications reading it through the same formats, or a single
-reading where the run can't tell its formats. A reading carries:
+reading where the run can't tell its formats. A locale pack the reading doesn't reach may hold
+files for the project that no format of the reading reads, as where its applications record no
+format. Those files are listed in a reading of no format, `unavailable`, since code may give the
+applications a format that reads them. A reading carries:
 
 - `applications`: the applications of the run reading the project through the format, by path,
   the project among them where it is an application, and none where no application reads it;
-- `extension`: the extension the format's files end with, where the run can tell the project's
-  formats;
+- `extension`: the extension the format's files end with, where the reading has a format and the
+  run can tell the project's formats;
 - `type` and `assembly`: the format's type and the assembly declaring it, where the run can tell
   which format;
 - `version`: the version of that assembly the project resolves, and `localiVersion`, the version

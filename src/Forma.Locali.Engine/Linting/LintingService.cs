@@ -642,6 +642,14 @@ public sealed class LintingService(
                 IsNotice = format.Format is null && format.Diagnostics.Count == 0 && isOwn && project.IsRestored,
             };
         }
+
+        // A file of a pack the reading doesn't reach that no format of the reading reads, as where its applications record none, is
+        // still unread, since code may give them a format that reads it, so a report of no format lists it.
+        UnreadFile[] unformattedPackFiles = [.. packFiles.Where(file => reading.FormatOf(file.Path) is null)];
+        if (unformattedPackFiles.Length > 0)
+        {
+            yield return new FormatReport(projectPath, applications, null, null, null, null, false, ProjectFormatStatus.Unavailable, "no format the reading's applications record reads them", [], unformattedPackFiles);
+        }
     }
 
     // The version of the assembly a project's compilation references under the name, as its informational version gives it.

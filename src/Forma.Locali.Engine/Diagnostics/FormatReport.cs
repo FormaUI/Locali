@@ -5,8 +5,8 @@ using Forma.Locali.Formats;
 /// <summary>A format a run read one project's locale files through in one of the project's readings, or why it read none of them, and the files it read and left unread there.</summary>
 /// <param name="Project">The project, by path.</param>
 /// <param name="Applications">The applications of the run, by path, whose reading this is, or none where the run reads the project on its own.</param>
-/// <param name="Identity">The format's implementation, or null where the run can't tell the reading's formats.</param>
-/// <param name="Extension">The extension the format's files end with, with its leading dot, or null where the run can't tell the reading's formats.</param>
+/// <param name="Identity">The format's implementation, or null where the run can't tell the reading's formats, or for the files of a pack the reading doesn't reach that no format of the reading reads.</param>
+/// <param name="Extension">The extension the format's files end with, with its leading dot, or null where the report has no format.</param>
 /// <param name="ResolvedVersion">The version of the format's assembly that the project reading through the format resolves, or null where it resolves none.</param>
 /// <param name="LocaliVersion">The version of the format's assembly Locali ran, or null where it ran none.</param>
 /// <param name="IsBuiltIn">Whether the run read the files through the tool's own copy of the implementation.</param>

@@ -168,10 +168,11 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   `--verbose` lists each, and a lookup such a file may answer, or one of a type whose files the run read none of, counts
   in the report's coverage as short of fully checked, for `unavailableFormat`.
 - A restored project whose files the run doesn't read with no diagnostic saying so, as one on another version of the
-  core whose format the tool doesn't carry, is a notice, which never fails a run. The summary counts those projects and
-  each locale file the run left unread, `--verbose` lists each with why, and the JSON report's `formats` lists, for each
-  project, each format it was read through, the version resolved and run, and the files read and left unread, as
-  [Rules](docs/linting-rules.md#each-projects-formats) sets out.
+  runtime whose format the tool doesn't carry, is a notice, which never fails a run. The summary counts those projects
+  and each locale file the run left unread, `--verbose` lists each with why, and the JSON report's `formats` lists, for
+  each project, each format it was read through, the version resolved and run, and the files read and left unread. A
+  file of a locale pack the reading doesn't reach that no format of the reading reads is listed under a reading of no
+  format, as [Rules](docs/linting-rules.md#each-projects-formats) sets out.
 - A library or a locale pack that an application of the run references is read through the application's formats,
   its files and its lookups alike, as its runtime reads them, rather than through the library's own, as
   [D14](docs/decisions.md#d14-each-file-read-through-the-formats-of-the-build-that-reads-it) decides. A library's
