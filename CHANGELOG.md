@@ -5,7 +5,7 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
 
 ## `1.0.0-rc.1`
 
-*Unreleased*
+*December 22, 2026*
 
 - Locali targets Forma's localization runtime `1.0.0-rc.1`, whose parser, plural rules and schema its rules
   call.
