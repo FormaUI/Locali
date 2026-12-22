@@ -7,7 +7,31 @@ what was needed, never which consumer asked.
 ## Filed with other projects
 
 Each request Locali files keeps its number here until Locali takes the release that answers it, in the commit that
-names that release. The next is L7.
+names that release. The next is L8.
+
+### L7. A consumer's test of a .NET tool candidate runs that candidate
+
+*Filed with Dev-Workflows on December 22, 2026*
+
+- **Needed:** [How a consumer tests a candidate](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.3/docs/requests.md#how-a-consumer-tests-a-candidate)
+  says how to keep a candidate that is a .NET tool from standing in for another build of the same version. Restoring
+  it into a package cache of its own doesn't, since .NET's local tools resolve through a cache of the machine's
+  own, `~/.dotnet/toolResolverCache`. It maps each tool's package id and version to the path a restore found it at,
+  and .NET trusts the entry without checking that path. The case: a candidate replaced at the same version after its
+  first round was restored into a new package cache for the retest. `dotnet tool restore` reported success and
+  restored nothing, and the tool ran the first round's build, whose report was byte-identical to the first round's.
+  After the release, a restore and a reinstall of the tool still found the first round's removed folder. Only
+  removing that version's element from the tool's entry, `toolResolverCache/1/<package id>`, made the restore take
+  the published package. A candidate installed into a tool path of its own, `dotnet tool install --tool-path`, ran
+  the replacement.
+- **Why:** Locali is a .NET tool its consumers take through their tool manifests. A retest that runs the earlier
+  build passes on the code it was meant to replace, and a take after the round can run the candidate rather than the
+  published package. Locali `1.0.0-rc.1`'s retest was caught only because the consumer compared the tool's
+  assembly with the first round's.
+- **Meanwhile:** Locali tells a consumer retesting a candidate replaced at the same version to install it into a tool
+  path of its own, and to remove that version's element from the resolver cache before taking the release.
+- **Done when:** a Dev-Workflows release says how a consumer tests a .NET tool candidate so the run takes the
+  candidate it was given, and so the consumer's take after the round runs the published package.
 
 ## Answered for other projects
 
