@@ -71,14 +71,16 @@ The examples gate packs Forma's packages from the sibling checkout, which CI che
 
 ### Each localization package's version
 
-[Request 4](requests.md#4-a-run-checks-each-localization-package-it-bundles-not-the-core-alone) asks a run to check
-the version of each Forma localization package Locali bundles, since Forma's packages carry versions of their own.
-Forma's `1.0.0-rc.1`, which Locali targets, is its first release under them, and its `1.0.0-rc.2` carries the four
-packages Locali bundles forward at `1.0.0-rc.1`.
-[D34](decisions.md#d34-each-package-locali-bundles-checked-at-its-own-version) sets out the record, the comparison,
-what a run says and the release check.
+A run checks the version of each Forma localization package Locali bundles against the version the last line of
+`forma-targets.json` lists for it, since Forma's packages carry versions of their own, as
+[request 4](requests.md#4-a-run-checks-each-localization-package-it-bundles-not-the-core-alone) asked and
+[D34](decisions.md#d34-each-package-locali-bundles-checked-at-its-own-version) decided. A project is mismatched
+where any of them is at another version, LOC0030 reports each such package under `--strict-runtime`, and the JSON
+report lists each package's version. The release check holds the line to the release manifest of the Forma release it
+names. Forma's `1.0.0-rc.1`, which Locali targets, is its first release under package versions of their own, and its
+`1.0.0-rc.2` carries the four packages forward at `1.0.0-rc.1`.
 
-**Work that remains:** building D34, which `1.0.0-rc.1` waits for.
+**Work that remains:** releasing `1.0.0-rc.1`, which answers request 4.
 
 ## Decisions open
 

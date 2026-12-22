@@ -751,7 +751,7 @@ every other project on its pin.*
 
 ### D34. Each package Locali bundles checked at its own version
 
-*Accepted. December 22, 2026. Decided by the maintainer, who approved the design Locali's session proposed the same day
+*Implemented. December 22, 2026. Decided by the maintainer, who approved the design Locali's session proposed the same day
 for [request 4](requests.md#4-a-run-checks-each-localization-package-it-bundles-not-the-core-alone), and chose that
 Locali's next release, `1.0.0-rc.1`, waits for it. Supersedes the matching versions of
 [D12](#d12-one-reader-of-the-format-at-a-forma-release-locali-names). Amended the same day by Locali's session,

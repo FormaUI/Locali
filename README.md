@@ -674,8 +674,9 @@ work, and leaves Locali to state:
   [`forma-targets.json`](forma-targets.json) records, with the version each package of Forma's
   localization runtime Locali bundles has in that release. The record's last line is what a build
   targets. `./build.ps1 -Part Release` holds a release to it: the record's last line must name
-  Locali's version, and `forma-commit.txt` the commit that Forma's tag for the line's Forma version
-  points to. `ci.yml` runs it on a push to `candidate` or to a `release/` branch.
+  Locali's version and list each package at the version the `release-manifest.json` of the line's
+  Forma release gives it, and `forma-commit.txt` must name the commit that Forma's tag for that
+  release points to. `ci.yml` runs it on a push to `candidate` or to a `release/` branch.
 - **A change's affected set** is the parts it reaches, run before it's pushed to `dev`, where CI
   runs nothing: a change to the documents alone runs `./build.ps1 -Part Documents`, a change to the
   source, the tests or the build runs `./build.ps1`, and a change to what the package holds or how
@@ -722,7 +723,8 @@ A release follows Dev-Workflows'
    `release-manifest.json`. A take of a Forma release writes the line, with `forma-commit.txt` at
    the release's commit, and the release adds it where no take came since the release before. A
    later release of Locali carries the line, and names the release to a project on those versions
-   under LOC0030. `./build.ps1 -Part Release` checks the line and the commit agree with Forma's tag.
+   under LOC0030. `./build.ps1 -Part Release` checks the line agrees with the Forma release's
+   manifest and the commit with its tag.
 2. Dev-Workflows' candidate command dates the changelog entry on `dev` and moves `candidate` to
    `dev`'s tip, so `ci.yml` runs the full gate on it and records what it checked:
 

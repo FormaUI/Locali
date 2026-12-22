@@ -7,11 +7,11 @@ how long it took.
 .PARAMETER Part
 The parts of the fast gate it runs, every part unless named: Documents, that every link and anchor the repository's
 documents give resolves, and Code, the build, the tests and the format check. Release, which runs only where named,
-holds a release to the Forma release it records: forma-targets.json's last line must name Locali's version, and
-forma-commit.txt the commit of Forma's tag for the version that line names. Examples, which runs where named and with
--Full, builds each example under examples against Forma's packages packed from the sibling checkout, holds its
-application to the answers its README shows, and holds Locali's report over it, and over each of its missteps, to the
-report its locali folder expects.
+holds a release to the Forma release it records: forma-targets.json's last line must name Locali's version and list
+each package at its version in the release manifest of the Forma release it names, and forma-commit.txt must name the
+commit of Forma's tag for that release. Examples, which runs where named and with -Full, builds each example under
+examples against Forma's packages packed from the sibling checkout, holds its application to the answers its README
+shows, and holds Locali's report over it, and over each of its missteps, to the report its locali folder expects.
 
 .PARAMETER Clean
 Removes every build output first, and the temporary folders runs left in .sandbox/tmp, so the build starts from
@@ -108,7 +108,8 @@ if ($Part -contains 'Documents') {
 
 if ($Part -contains 'Release') {
     # A release is built against the Forma release it records: forma-targets.json's last line pairs Locali's version with
-    # Forma's, and forma-commit.txt names the commit Forma's tag of that version names.
+    # Forma's and the versions of the packages Locali bundles, and forma-commit.txt names the commit Forma's tag of that
+    # version names.
     Start-GateStep 'Holding the release to the Forma release it records'
     $localiVersion = "$(dotnet msbuild (Join-Path $root 'src/Forma.Locali/Forma.Locali.csproj') -getProperty:Version)".Trim()
     if ($LASTEXITCODE -ne 0) {
@@ -135,6 +136,40 @@ if ($Part -contains 'Release') {
     $pinnedCommit = (Get-Content -LiteralPath (Join-Path $root 'forma-commit.txt') -TotalCount 1).Trim()
     if ($pinnedCommit -ne $taggedCommit) {
         throw "Forma's $tag tags $taggedCommit, and forma-commit.txt names $pinnedCommit; move it to $taggedCommit."
+    }
+
+    # The line lists each package Locali bundles at the version Forma's release published or carried it forward at, as the
+    # release's manifest lists it, which the digests attached beside it check.
+    $releaseFiles = "https://github.com/FormaUI/Forma/releases/download/$tag"
+    $client = [System.Net.Http.HttpClient]::new()
+    try {
+        $manifestBytes = $client.GetByteArrayAsync("$releaseFiles/release-manifest.json").GetAwaiter().GetResult()
+        $digests = [System.Text.Encoding]::UTF8.GetString($client.GetByteArrayAsync("$releaseFiles/SHA256SUMS").GetAwaiter().GetResult())
+    }
+    catch {
+        throw "The release manifest of Forma's $tag couldn't be read from GitHub: $($_.Exception.InnerException.Message ?? $_.Exception.Message)"
+    }
+    finally {
+        $client.Dispose()
+    }
+
+    $digest = [Convert]::ToHexString([System.Security.Cryptography.SHA256]::HashData($manifestBytes)).ToLowerInvariant()
+    $listed = @($digests -split '\r?\n' | Where-Object { $_ -cmatch '^[0-9a-f]{64}  release-manifest\.json$' })
+    if ($listed.Count -ne 1 -or $listed[0].Substring(0, 64) -cne $digest) {
+        throw "The release manifest attached to Forma's $tag doesn't match its digest."
+    }
+
+    # An engine test holds the line to the packages Locali bundles, so here each is held to the manifest.
+    $published = ([System.Text.Encoding]::UTF8.GetString($manifestBytes) | ConvertFrom-Json).packages
+    $differences = @(foreach ($package in $recorded.packages.PSObject.Properties) {
+        $listing = $published.PSObject.Properties[$package.Name]
+        $version = if ($listing) { $listing.Value } else { $null }
+        if ($version -cne $package.Value) {
+            "$($package.Name) is $($package.Value) there and $(if ($version) { $version } else { 'absent' }) in the manifest"
+        }
+    })
+    if ($differences.Count -gt 0) {
+        throw "forma-targets.json's last line disagrees with Forma's $tag release manifest: $($differences -join '; ')."
     }
 }
 
