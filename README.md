@@ -260,7 +260,7 @@ project: compiled from source, no assembly of its build on disk.
 project: its code went unread, so none of its lookups was found or checked.
 project: the build loading it reported 'error', so the run read it only as far as its build got.
 project: takes 1.0.0-rc.2 of formaui-net.Framework.Localization.Json while Locali targets 1.0.0-rc.1 of it.
-project: compiles against a build of Forma's localization runtime Locali cannot hold to the 1.0.0-rc.1 it targets.
+project: compiles against a build of Forma's localization runtime Locali cannot hold to the release it targets, Forma's 1.0.0-rc.1.
 path(line,col): inconclusive CODE: message
 project: reads its '.yaml' files through a format the run can't use, since reason.
 project: reads its locale files through formats the run can't tell, since reason.

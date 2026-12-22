@@ -81,7 +81,7 @@ public sealed class ConsoleDiagnosticReporter(TextWriter writer, bool verbose = 
 
             foreach (var project in unverified)
             {
-                await WriteAsync($"{project.Project}: compiles against a build of Forma's localization runtime Locali cannot hold to the {LocalizationRuntime.Version} it targets.", cancellationToken).ConfigureAwait(false);
+                await WriteAsync($"{project.Project}: compiles against a build of Forma's localization runtime Locali cannot hold to the release it targets, Forma's {LocalizationRuntime.Version}.", cancellationToken).ConfigureAwait(false);
             }
 
             foreach (var (_, finding) in inconclusive)
@@ -143,7 +143,7 @@ public sealed class ConsoleDiagnosticReporter(TextWriter writer, bool verbose = 
 
         if (unverified.Length > 0)
         {
-            await WriteAsync($"{unverified.Length} project(s) compile against a build of Forma's localization runtime Locali cannot hold to the {LocalizationRuntime.Version} it targets; {where}.", cancellationToken).ConfigureAwait(false);
+            await WriteAsync($"{unverified.Length} project(s) compile against a build of Forma's localization runtime Locali cannot hold to the release it targets, Forma's {LocalizationRuntime.Version}; {where}.", cancellationToken).ConfigureAwait(false);
         }
 
         if (CountInconclusive(result, InconclusiveReason.UndefinedByRuntime) is > 0 and var undefinedCount)

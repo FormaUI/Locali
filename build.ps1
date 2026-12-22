@@ -118,7 +118,7 @@ if ($Part -contains 'Release') {
 
     $recorded = @((Get-Content -Raw -LiteralPath (Join-Path $root 'forma-targets.json') | ConvertFrom-Json).releases) | Select-Object -Last 1
     if (-not $recorded -or $recorded.locali -cne $localiVersion) {
-        throw "forma-targets.json's last line names no Forma release for Locali $localiVersion; add { ""locali"": ""$localiVersion"", ""forma"": ""<Forma's version>"" }."
+        throw "forma-targets.json's last line names no Forma release for Locali $localiVersion; add { ""locali"": ""$localiVersion"", ""forma"": ""<Forma's version>"", ""packages"": { ""<package id>"": ""<its version in Forma's release manifest>"" } }."
     }
 
     # An annotated tag lists its own object, then the commit it tags, peeled.

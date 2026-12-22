@@ -9,6 +9,9 @@ using Microsoft.CodeAnalysis;
 
 public sealed class LocaleBackendsTests
 {
+    // The package of the runtime's JSON format, one of those Locali bundles beside the core.
+    private const string JsonPackageId = "formaui-net.Framework.Localization.Json";
+
     private static readonly LocalizationRuntimeReference Targeted = new(LocalizationRuntimeSource.Package, LocalizationRuntime.Version);
 
     [Fact]
@@ -229,6 +232,45 @@ public sealed class LocaleBackendsTests
 
         // Assert
         Assert.Equal(ProjectFormatStatus.Available, format.Status);
+    }
+
+    [Fact]
+    public void Should_leave_the_format_of_a_project_taking_another_package_of_the_runtime_at_another_version_unloaded()
+    {
+        // Arrange — the core is the version Locali targets, and the JSON format beside it is not.
+        using var directory = new TempDirectory();
+        var project = Project(directory, Backend(LocaleBackendTestFactory.LineBackend())) with
+        {
+            LocalizationPackages = new Dictionary<string, LocalizationRuntimeReference> { [JsonPackageId] = new(LocalizationRuntimeSource.Package, "0.0.1") },
+        };
+
+        // Act
+        var format = Load(project);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Empty(format.Diagnostics),
+            () => Assert.Equal(ProjectFormatStatus.Unavailable, format.Status));
+    }
+
+    [Fact]
+    public void Should_leave_a_format_whose_constructor_throws_unreported_where_a_package_beside_the_core_can_not_be_held_to_a_version()
+    {
+        // Arrange — the core is the version Locali targets, and the JSON format beside it comes from its source.
+        using var directory = new TempDirectory();
+        var source = LocaleBackendTestFactory.LineBackend(constructor: "public LineFormat() => throw new System.InvalidOperationException(\"Not here.\");");
+        var project = Project(directory, Backend(source)) with
+        {
+            LocalizationPackages = new Dictionary<string, LocalizationRuntimeReference> { [JsonPackageId] = new(LocalizationRuntimeSource.Project, LocalizationRuntime.Version) },
+        };
+
+        // Act
+        var format = Load(project);
+
+        // Assert
+        Assert.Multiple(
+            () => Assert.Empty(format.Diagnostics),
+            () => Assert.Equal(ProjectFormatStatus.Unavailable, format.Status));
     }
 
     [Fact]

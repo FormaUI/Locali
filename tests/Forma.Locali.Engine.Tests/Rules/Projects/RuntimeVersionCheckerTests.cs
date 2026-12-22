@@ -99,7 +99,24 @@ public sealed class RuntimeVersionCheckerTests
         var diagnostic = Assert.Single(Check(project, Unrelated));
 
         // Assert
-        Assert.EndsWith($"take the release of Locali that targets that version, or move the project to '{LocalizationRuntime.TargetVersionOf(LocalizationRuntime.PackageId)}'.", diagnostic.Message, StringComparison.Ordinal);
+        Assert.EndsWith($"take the release of Locali that targets the versions the project takes, or move the project to '{LocalizationRuntime.TargetVersionOf(LocalizationRuntime.PackageId)}'.", diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Should_name_no_release_where_a_package_beside_the_core_has_a_version_that_cannot_be_read()
+    {
+        // Arrange — a release targets the core's version, but nothing says it targets the JSON format the project takes.
+        var project = Loaded(LocalizationRuntimeSource.Package, "0.0.1") with
+        {
+            LocalizationPackages = new Dictionary<string, LocalizationRuntimeReference> { [Json] = new(LocalizationRuntimeSource.Package, null) },
+        };
+        var releases = LocaliReleasesTestFactory.Of(LocaliReleasesTestFactory.Release("1.0.0-preview.40", "0.0.1"));
+
+        // Act
+        var diagnostic = Assert.Single(Check(project, releases));
+
+        // Assert
+        Assert.EndsWith($"take the release of Locali that targets the versions the project takes, or move the project to '{LocalizationRuntime.TargetVersionOf(LocalizationRuntime.PackageId)}'.", diagnostic.Message, StringComparison.Ordinal);
     }
 
     [Fact]

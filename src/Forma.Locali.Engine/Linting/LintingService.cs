@@ -26,7 +26,7 @@ using Microsoft.Extensions.Options;
 /// <param name="lintingConfiguration">The one <c>.locali.json</c> the run applies.</param>
 /// <param name="localeFormats">Resolves the formats each project's build gives, and carries the one the tool reads every other file through.</param>
 /// <param name="localeBackends">Loads each format a project reads its files through where the tool doesn't carry it.</param>
-/// <param name="releases">The earlier releases of Locali, which name the one targeting a project's version.</param>
+/// <param name="releases">The releases of Locali, which name the one targeting the versions a project takes.</param>
 public sealed class LintingService(
     IOptions<LinterOptions> options,
     ILintingTargetResolver resolver,

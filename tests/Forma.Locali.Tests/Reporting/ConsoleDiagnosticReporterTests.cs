@@ -176,7 +176,7 @@ public sealed class ConsoleDiagnosticReporterTests
         Assert.Equal(
             [
                 "Linted 2 file(s); no diagnostics.",
-                $"2 project(s) compile against a build of Forma's localization runtime Locali cannot hold to the {LocalizationRuntime.Version} it targets; pass --verbose or --report to list each.",
+                $"2 project(s) compile against a build of Forma's localization runtime Locali cannot hold to the release it targets, Forma's {LocalizationRuntime.Version}; pass --verbose or --report to list each.",
             ],
             lines);
     }
@@ -428,7 +428,7 @@ public sealed class ConsoleDiagnosticReporterTests
                 "Pricing.fsproj: its code went unread, so none of its lookups was found or checked.",
                 $"Alpha.csproj: takes 0.0.1 of {Core} while Locali targets {LocalizationRuntime.TargetVersionOf(Core)} of it.",
                 $"Beta.csproj: takes a build of {Core} whose version cannot be read.",
-                $"Gamma.csproj: compiles against a build of Forma's localization runtime Locali cannot hold to the {LocalizationRuntime.Version} it targets.",
+                $"Gamma.csproj: compiles against a build of Forma's localization runtime Locali cannot hold to the release it targets, Forma's {LocalizationRuntime.Version}.",
                 "he.json(3,3): inconclusive LOC0115: Unknown.",
                 "Yaml.csproj: reads its '.yaml' files through a format the run can't use, since 'Contoso.Yaml' has no runtime assembly.",
                 "he.yaml: unread, since 'Contoso.Yaml' has no runtime assembly.",
@@ -439,7 +439,7 @@ public sealed class ConsoleDiagnosticReporterTests
                 "The code of 1 project(s) went unread, so none of their lookups was found or checked; each is listed above.",
                 $"1 project(s) take 0.0.1 of {Core} while Locali targets {LocalizationRuntime.TargetVersionOf(Core)} of it, so a finding resting on what Locali's runtime does not define there is inconclusive.",
                 $"1 project(s) take a build of {Core} whose version cannot be read, so a finding resting on what Locali's runtime does not define there is inconclusive.",
-                $"1 project(s) compile against a build of Forma's localization runtime Locali cannot hold to the {LocalizationRuntime.Version} it targets; each is listed above.",
+                $"1 project(s) compile against a build of Forma's localization runtime Locali cannot hold to the release it targets, Forma's {LocalizationRuntime.Version}; each is listed above.",
                 "1 finding(s) were inconclusive, since they rest on what Locali's runtime does not define in a project on another version; each is listed above.",
                 "1 project(s) read locale files through formats the run can't use or tell, which no diagnostic reports; each is listed above with why.",
                 "1 locale file(s) went unread; each is listed above with why.",

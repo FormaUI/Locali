@@ -26,7 +26,7 @@
         <ProjectReference Include="..\..\..\formaui-net\src\Framework\Forma.Framework.Localization\Forma.Framework.Localization.csproj" />
     </ItemGroup>
 
-    <!-- Each earlier release of Locali with the version of the runtime's core it targets, which LOC0030 names a match from. -->
+    <!-- Each release of Locali with the Forma release and the version of each package of its runtime it targets: the last line is what this build targets, and a run names a match for a project from the lines. -->
     <ItemGroup>
         <EmbeddedResource Include="..\..\forma-targets.json" LogicalName="forma-targets.json" />
     </ItemGroup>

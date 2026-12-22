@@ -39,7 +39,7 @@ public sealed class RuntimeVersionChecker(LocaliReleases releases, IOptions<Lint
         {
             var target = LocalizationRuntime.TargetVersionOf(package.Package);
             var remedy = release is null
-                ? $"take the release of Locali that targets that version, or move the project to '{target}'"
+                ? $"take the release of Locali that targets the versions the project takes, or move the project to '{target}'"
                 : $"Locali '{release}' targets the versions the project takes";
 
             context.Report(

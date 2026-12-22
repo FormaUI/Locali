@@ -39,8 +39,8 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
 - The JSON report names the Forma release whose localization runtime Locali targets, as `localizationRuntime`, and the
   version it targets of each package it bundles, as `localizationPackages`. It lists under `runtimeCompatibility` each
   project's reference to the runtime's core, with its `packages`, each package Locali bundles that the project takes,
-  and how each stands to the version Locali targets. A line after the summary counts the projects that take a package
-  from its source or as a bare assembly, which Locali can't hold to a release.
+  and how each stands to the version Locali targets. A line after the summary counts the projects at the versions Locali
+  targets that take a package from its source or as a bare assembly, which Locali can't hold to a release.
 - A run over a project that takes a package of Forma's localization runtime at another version than the one Locali
   targets of it says so once for each package and version, naming the release of Locali that targets the versions the
   projects take where Locali records one, and fails for none of it.

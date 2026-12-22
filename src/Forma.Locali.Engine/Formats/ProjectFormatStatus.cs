@@ -12,6 +12,6 @@ public enum ProjectFormatStatus
     /// <summary>The format is one the tool doesn't carry, which the run loads before reading through it.</summary>
     NotCarried,
 
-    /// <summary>The format is one the tool doesn't carry and the run can't use: its runtime assembly isn't on disk, it can't be used, or the project takes another version of the core.</summary>
+    /// <summary>The format is one the tool doesn't carry and the run can't use: its runtime assembly isn't on disk, it can't be used, or the project takes a package of the runtime at another version.</summary>
     Unavailable,
 }

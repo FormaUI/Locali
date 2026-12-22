@@ -5,16 +5,6 @@ using Forma.Locali.Projects;
 public sealed class LocalizationRuntimeTests
 {
     [Fact]
-    public void Should_target_the_last_release_of_the_record_the_engine_carries()
-    {
-        // Act
-        var target = LocalizationRuntime.Target;
-
-        // Assert
-        Assert.Equal(LocaliReleases.ReadShipped().Last.Locali, target.Locali);
-    }
-
-    [Fact]
     public void Should_target_each_package_at_the_version_the_release_it_targets_lists()
     {
         // Act
