@@ -46,6 +46,7 @@ public sealed class JsonDiagnosticReporter(string path) : IDiagnosticReporter
             result.ProjectsWithUnreadCode,
             result.LoadingBuildErrors,
             LocalizationRuntime.Version,
+            LocalizationRuntime.Packages.ToDictionary(package => package.Id, package => LocalizationRuntime.TargetVersionOf(package.Id)),
             [
                 .. result.RuntimeCompatibility.Select(compatibility => RuntimeCompatibilityEntry.From(
                     compatibility,

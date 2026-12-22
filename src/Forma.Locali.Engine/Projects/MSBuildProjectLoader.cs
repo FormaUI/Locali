@@ -212,7 +212,8 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
             GetPackages(instance),
             IsRestored(instance))
         {
-            LocalizationRuntime = GetLocalizationRuntime(instance),
+            LocalizationRuntime = GetLocalizationRuntime(instance, LocalizationRuntime.AssemblyFileName),
+            LocalizationPackages = GetLocalizationPackages(instance),
             ReferenceCompilation = language.IsCompiled ? null : GetReferenceCompilation(instance, language),
             FSharpCompiler = language == FSharp ? GetFSharpCompilerCall(instance, path) : null,
             LocaleFileFormats = GetLocaleFileFormats(result),
@@ -354,6 +355,7 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
                 IsTestProject = project.IsTestProject,
                 Packages = project.Packages ?? [],
                 LocalizationRuntime = project.LocalizationRuntime,
+                LocalizationPackages = project.LocalizationPackages,
                 LocaleFileFormats = project.LocaleFileFormats,
                 HasLocaleFileFormatsTarget = project.HasLocaleFileFormatsTarget,
                 BuildError = project.BuildError,
@@ -755,13 +757,28 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
             || instance.GetPropertyValue("ProjectAssetsFile") is not { Length: > 0 } assets
             || File.Exists(assets);
 
-    // The core is the reference whose file is its assembly. A package's carries the version the restore resolved, and so does a project's
-    // the restore reached through another; a project referenced directly takes the version its restore recorded, and an assembly named
-    // by its path the version it declares.
-    private static LocalizationRuntimeReference? GetLocalizationRuntime(ProjectInstance instance)
+    // Each package of the runtime Locali bundles beside the core is read as the core is.
+    private static Dictionary<string, LocalizationRuntimeReference> GetLocalizationPackages(ProjectInstance instance)
+    {
+        var packages = new Dictionary<string, LocalizationRuntimeReference>(StringComparer.OrdinalIgnoreCase);
+        foreach (var package in LocalizationRuntime.Packages.Where(package => package.Id != LocalizationRuntime.PackageId))
+        {
+            if (GetLocalizationRuntime(instance, package.AssemblyFileName) is { } reference)
+            {
+                packages[package.Id] = reference;
+            }
+        }
+
+        return packages;
+    }
+
+    // A package of the runtime is the reference whose file is its assembly. A package's carries the version the restore resolved, and so
+    // does a project's the restore reached through another; a project referenced directly takes the version its restore recorded, and an
+    // assembly named by its path the version it declares.
+    private static LocalizationRuntimeReference? GetLocalizationRuntime(ProjectInstance instance, string assemblyFileName)
     {
         var reference = instance.GetItems("ReferencePath")
-            .FirstOrDefault(item => Path.GetFileName(item.GetMetadataValue("FullPath")).Equals(LocalizationRuntime.AssemblyFileName, StringComparison.OrdinalIgnoreCase));
+            .FirstOrDefault(item => Path.GetFileName(item.GetMetadataValue("FullPath")).Equals(assemblyFileName, StringComparison.OrdinalIgnoreCase));
         if (reference is null)
         {
             return null;
@@ -864,6 +881,9 @@ public sealed class MSBuildProjectLoader(IOptions<LinterOptions> options) : IPro
 
         // The runtime's localization core the project compiles against, or null where it compiles against none.
         public LocalizationRuntimeReference? LocalizationRuntime { get; init; }
+
+        // Each other package of the runtime Locali bundles that the project compiles against, by package id.
+        public IReadOnlyDictionary<string, LocalizationRuntimeReference> LocalizationPackages { get; init; } = new Dictionary<string, LocalizationRuntimeReference>();
 
         // The formats the project's build gave, or null where its build doesn't answer for them.
         public IReadOnlyList<LocaleFileFormatItem>? LocaleFileFormats { get; init; }

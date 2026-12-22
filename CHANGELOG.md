@@ -31,20 +31,27 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   runtime refuses both. Each section either rule reports is reported at its own key, rather than at its first entry.
 - [LOC0125](docs/linting-rules.md#loc0125--a-value-that-is-neither-text-nor-null), an error, reports an entry given a
   value that is neither text nor null, a number, `true` or `false`, or an array, as the runtime refuses the file.
-- The JSON report names the version of Forma's localization runtime Locali targets, as `localizationRuntime`, and lists
-  each project's reference to the runtime's core, with how it stands to that version, under `runtimeCompatibility`. A
-  line after the summary counts the projects that take the core from its source or as a bare assembly, which Locali
-  can't hold to a release.
-- A run over a project on another version of Forma's localization runtime than the one Locali targets says so once
-  for each version, naming the release of Locali that targets it where Locali records one, and fails for none of it.
+- A run checks the version of each package of Forma's localization runtime Locali bundles,
+  `formaui-net.Framework.Culture`, `formaui-net.Framework.Events`, `formaui-net.Framework.Localization` and
+  `formaui-net.Framework.Localization.Json`, against the version Locali targets of it, which each line of
+  `forma-targets.json` lists as `packages`, as [request 4](docs/requests.md#4-a-run-checks-each-localization-package-it-bundles-not-the-core-alone)
+  asked and [D34](docs/decisions.md#d34-each-package-locali-bundles-checked-at-its-own-version) decides.
+- The JSON report names the Forma release whose localization runtime Locali targets, as `localizationRuntime`, and the
+  version it targets of each package it bundles, as `localizationPackages`. It lists under `runtimeCompatibility` each
+  project's reference to the runtime's core, with its `packages`, each package Locali bundles that the project takes,
+  and how each stands to the version Locali targets. A line after the summary counts the projects that take a package
+  from its source or as a bare assembly, which Locali can't hold to a release.
+- A run over a project that takes a package of Forma's localization runtime at another version than the one Locali
+  targets of it says so once for each package and version, naming the release of Locali that targets the versions the
+  projects take where Locali records one, and fails for none of it.
   A finding there that rests on what Locali's runtime doesn't define, such as a reserved entry, a metadata field or
   an expression's keyword of a later version, is inconclusive: the summary counts them, and the JSON report lists
   them for each project under `inconclusive`, with each project's `analysis`, as
   [Projects on another version of the runtime](docs/linting-rules.md#projects-on-another-version-of-the-runtime)
   sets out. Every other finding is reported as before.
-- `--strict-runtime` holds every project to the version Locali targets: a project that takes a package of another
-  is [LOC0030](docs/linting-rules.md#loc0030--a-runtime-locali-does-not-target), an error, naming the release of
-  Locali that targets the project's where Locali records one.
+- `--strict-runtime` holds every project to the versions Locali targets: each package a project takes at another
+  version is [LOC0030](docs/linting-rules.md#loc0030--a-runtime-locali-does-not-target), an error, naming the release
+  of Locali that targets every version the project takes where Locali records one.
 - An `ignoreDiagnostics` line naming a rule Locali has retired is an obsolete notice rather than
   [LOC0021](docs/linting-rules.md#loc0021--an-entry-applied-to-nothing): the console writes it as
   `path(line,col): obsolete: message`, the JSON report lists it under `obsolete`, and it never fails a run, so a gate

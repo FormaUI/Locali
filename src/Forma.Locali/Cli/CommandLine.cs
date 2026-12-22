@@ -35,7 +35,8 @@ public static class CommandLine
                               unseen.
              --strict-runtime Report a project taking a package of Forma's localization
                               runtime at another version than Locali targets as an error.
-                              Without it, the run says so once for each version it finds.
+                              Without it, the run says so once for each package and
+                              version it finds.
              --verbose        List each item a count after the summary stands for, such as
                               each unchecked lookup and each inconclusive finding, before the
                               summary. The run's outcome is the same.

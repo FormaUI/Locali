@@ -2640,10 +2640,36 @@ public sealed class LintingServiceTests
         // Assert
         Assert.Equal(
             [
-                new RuntimeCompatibility(app, LocalizationRuntimeSource.Package, LocalizationRuntime.Version, RuntimeCompatibilityStatus.Matched),
-                new RuntimeCompatibility(widgets, LocalizationRuntimeSource.Project, "9.9.9", RuntimeCompatibilityStatus.Unverified),
+                (app, LocalizationRuntimeSource.Package, LocalizationRuntime.Version, RuntimeCompatibilityStatus.Matched),
+                (widgets, LocalizationRuntimeSource.Project, "9.9.9", RuntimeCompatibilityStatus.Unverified),
             ],
-            result.RuntimeCompatibility);
+            result.RuntimeCompatibility.Select(entry => (entry.Project, entry.Source, entry.Version, entry.Status)));
+    }
+
+    [Fact]
+    public async Task Should_name_the_latest_release_of_Locali_targeting_every_version_a_project_on_other_versions_takes()
+    {
+        // Arrange — the project takes the JSON format at 0.0.2 beside the core Locali targets, which one recorded release targets.
+        using var directory = new TempDirectory();
+        var solution = directory.Write("Scratch.slnx", "<Solution />");
+        var app = directory.Write(Path.Combine("App", "App.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        const string Json = "formaui-net.Framework.Localization.Json";
+        var core = LocalizationRuntime.TargetVersionOf(LocalizationRuntime.PackageId);
+        var loader = new StubProjectLoader(
+            new LoadedProject(app, CompilationTestFactory.Building("App"), false, false)
+            {
+                LocalizationRuntime = new(LocalizationRuntimeSource.Package, core),
+                LocalizationPackages = new Dictionary<string, LocalizationRuntimeReference> { [Json] = new(LocalizationRuntimeSource.Package, "0.0.2") },
+            });
+        var releases = LocaliReleasesTestFactory.Of(
+            LocaliReleasesTestFactory.Release("1.0.0-rc.4", "0.0.2", new Dictionary<string, string> { [LocalizationRuntime.PackageId] = core }),
+            LocaliReleasesTestFactory.Release("1.0.0-rc.5", "0.0.3", new Dictionary<string, string> { [LocalizationRuntime.PackageId] = core }));
+
+        // Act
+        var result = await LintingServiceTestFactory.Create(solution, projectLoader: loader, releases: releases).RunAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal("1.0.0-rc.4", Assert.Single(result.RuntimeCompatibility).LocaliRelease);
     }
 
     [Fact]

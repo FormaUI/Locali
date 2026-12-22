@@ -27,7 +27,12 @@ public sealed class ConsoleDiagnosticReporter(TextWriter writer, bool verbose = 
         }
 
         var uncheckedLookups = result.Coverage.UncheckedLookups;
-        var versions = result.RuntimeCompatibility.Where(compatibility => compatibility.Analysis == RuntimeAnalysis.Partial).GroupBy(compatibility => compatibility.Version).ToArray();
+        // Each package a project takes at another version than Locali targets, or at one that can't be read, is said once for each version.
+        var differences = result.RuntimeCompatibility
+            .Where(compatibility => compatibility.Analysis == RuntimeAnalysis.Partial)
+            .SelectMany(compatibility => compatibility.Packages.Where(package => !package.IsTargeted).Select(package => (Compatibility: compatibility, Package: package)))
+            .GroupBy(difference => (difference.Package.Package, difference.Package.Version))
+            .ToArray();
         RuntimeCompatibility[] unverified = [.. result.RuntimeCompatibility.Where(compatibility => compatibility is { Status: RuntimeCompatibilityStatus.Unverified, Analysis: RuntimeAnalysis.Full })];
         InconclusiveFinding[] inconclusive =
         [
@@ -69,9 +74,9 @@ public sealed class ConsoleDiagnosticReporter(TextWriter writer, bool verbose = 
                 await WriteAsync($"{error.Project}: the build loading it reported '{error.Error}', so the run read it only as far as its build got.", cancellationToken).ConfigureAwait(false);
             }
 
-            foreach (var project in versions.SelectMany(version => version))
+            foreach (var (compatibility, package) in differences.SelectMany(difference => difference))
             {
-                await WriteAsync($"{project.Project}: {DescribeProjectVersion(project.Version)}.", cancellationToken).ConfigureAwait(false);
+                await WriteAsync($"{compatibility.Project}: {DescribeProjectVersion(package.Package, package.Version)}.", cancellationToken).ConfigureAwait(false);
             }
 
             foreach (var project in unverified)
@@ -129,9 +134,11 @@ public sealed class ConsoleDiagnosticReporter(TextWriter writer, bool verbose = 
             await WriteAsync($"The build loading {result.LoadingBuildErrors.Count} project(s) reported an error or left out a reference, so the run read each only as far as its build got; {whereWithWhy}.", cancellationToken).ConfigureAwait(false);
         }
 
-        foreach (var version in versions)
+        foreach (var difference in differences)
         {
-            await WriteAsync(DescribeVersion(version.Key, version.Count(), version.First().LocaliRelease), cancellationToken).ConfigureAwait(false);
+            var release = difference.Select(project => project.Compatibility.LocaliRelease).Distinct().ToArray() is [{ } shared] ? shared : null;
+
+            await WriteAsync(DescribeVersion(difference.Key.Package, difference.Key.Version, difference.Count(), release), cancellationToken).ConfigureAwait(false);
         }
 
         if (unverified.Length > 0)
@@ -194,23 +201,23 @@ public sealed class ConsoleDiagnosticReporter(TextWriter writer, bool verbose = 
     private static string Family(SuppressedRule rule)
         => rule.Code.Id[..^2];
 
-    private static string DescribeProjectVersion(string? version)
+    private static string DescribeProjectVersion(string package, string? version)
         => version is null
-            ? "takes a build of Forma's localization runtime whose version cannot be read"
-            : $"takes {version} of Forma's localization runtime while Locali targets {LocalizationRuntime.Version}";
+            ? $"takes a build of {package} whose version cannot be read"
+            : $"takes {version} of {package} while Locali targets {LocalizationRuntime.TargetVersionOf(package)} of it";
 
-    private static string DescribeVersion(string? version, int projects, string? release)
+    private static string DescribeVersion(string package, string? version, int projects, string? release)
     {
         const string Consequence = "so a finding resting on what Locali's runtime does not define there is inconclusive";
 
         if (version is null)
         {
-            return $"{projects} project(s) take a build of Forma's localization runtime whose version cannot be read, {Consequence}.";
+            return $"{projects} project(s) take a build of {package} whose version cannot be read, {Consequence}.";
         }
 
-        var remedy = release is null ? string.Empty : $"; Locali {release} targets {version}";
+        var remedy = release is null ? string.Empty : $"; Locali {release} targets the versions they take";
 
-        return $"{projects} project(s) take {version} of Forma's localization runtime while Locali targets {LocalizationRuntime.Version}, {Consequence}{remedy}.";
+        return $"{projects} project(s) take {version} of {package} while Locali targets {LocalizationRuntime.TargetVersionOf(package)} of it, {Consequence}{remedy}.";
     }
 
     private ValueTask WriteAsync(string line, CancellationToken cancellationToken)

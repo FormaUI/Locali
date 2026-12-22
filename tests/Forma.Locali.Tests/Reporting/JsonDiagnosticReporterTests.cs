@@ -167,8 +167,8 @@ public sealed class JsonDiagnosticReporterTests
         var report = Path.Combine(directory.Root, "report.json");
         RuntimeCompatibility[] compatibility =
         [
-            new("Alpha.csproj", LocalizationRuntimeSource.Package, "0.0.1", RuntimeCompatibilityStatus.Mismatched),
-            new("Beta.csproj", LocalizationRuntimeSource.Assembly, null, RuntimeCompatibilityStatus.Unverified),
+            RuntimeCompatibilityTestFactory.Of("Alpha.csproj", LocalizationRuntimeSource.Package, "0.0.1"),
+            RuntimeCompatibilityTestFactory.Of("Beta.csproj", LocalizationRuntimeSource.Assembly, null),
         ];
 
         // Act
@@ -189,6 +189,51 @@ public sealed class JsonDiagnosticReporterTests
     }
 
     [Fact]
+    public async Task Should_write_the_version_Locali_targets_of_each_package_it_bundles_the_core_first()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var report = Path.Combine(directory.Root, "report.json");
+
+        // Act
+        await new JsonDiagnosticReporter(report).ReportAsync(new LintingResult([], 0, [], 0), TestContext.Current.CancellationToken);
+
+        // Assert
+        var written = LintReportTestReader.Read(await File.ReadAllTextAsync(report, TestContext.Current.CancellationToken));
+        Assert.Equal(
+            LocalizationRuntime.Packages.Select(package => (package.Id, LocalizationRuntime.TargetVersionOf(package.Id))),
+            written.LocalizationPackages.Select(package => (package.Key, package.Value)));
+    }
+
+    [Fact]
+    public async Task Should_write_how_each_package_a_project_compiles_against_stands_to_the_version_Locali_targets()
+    {
+        // Arrange — the core is the version Locali targets, and the JSON format another.
+        using var directory = new TempDirectory();
+        var report = Path.Combine(directory.Root, "report.json");
+        const string Json = "formaui-net.Framework.Localization.Json";
+        var compatibility = RuntimeCompatibilityTestFactory.Of(
+            "Alpha.csproj",
+            LocalizationRuntimeSource.Package,
+            LocalizationRuntime.TargetVersionOf(LocalizationRuntime.PackageId),
+            new Dictionary<string, LocalizationRuntimeReference> { [Json] = new(LocalizationRuntimeSource.Package, "0.0.2") });
+
+        // Act
+        await new JsonDiagnosticReporter(report).ReportAsync(
+            new LintingResult([], 1, [], 0) { RuntimeCompatibility = [compatibility] },
+            TestContext.Current.CancellationToken);
+
+        // Assert
+        var entry = Assert.Single(LintReportTestReader.Read(await File.ReadAllTextAsync(report, TestContext.Current.CancellationToken)).RuntimeCompatibility);
+        Assert.Equal(
+            [
+                new RuntimePackageEntry(LocalizationRuntime.PackageId, "package", LocalizationRuntime.TargetVersionOf(LocalizationRuntime.PackageId), "matched"),
+                new RuntimePackageEntry(Json, "package", "0.0.2", "mismatched"),
+            ],
+            entry.Packages);
+    }
+
+    [Fact]
     public async Task Should_write_each_inconclusive_finding_under_each_project_it_was_held_inconclusive_in()
     {
         // Arrange
@@ -199,8 +244,8 @@ public sealed class JsonDiagnosticReporterTests
         {
             RuntimeCompatibility =
             [
-                new("Alpha.csproj", LocalizationRuntimeSource.Package, "0.0.1", RuntimeCompatibilityStatus.Mismatched) { LocaliRelease = "1.0.0-preview.40" },
-                new("Beta.csproj", LocalizationRuntimeSource.Package, LocalizationRuntime.Version, RuntimeCompatibilityStatus.Matched),
+                RuntimeCompatibilityTestFactory.Of("Alpha.csproj", LocalizationRuntimeSource.Package, "0.0.1") with { LocaliRelease = "1.0.0-preview.40" },
+                RuntimeCompatibilityTestFactory.Of("Beta.csproj", LocalizationRuntimeSource.Package, LocalizationRuntime.Version),
             ],
             Inconclusive = [new("Alpha.csproj", finding)],
         };
@@ -227,7 +272,7 @@ public sealed class JsonDiagnosticReporterTests
         var finding = new LintingDiagnostic("Page.cs", 9, 31, LintingSeverity.Warning, LintingCodes.MissingLocalization, "Missing.") { RestsOnUnreadFiles = true };
         var result = new LintingResult([], 1, [], 0)
         {
-            RuntimeCompatibility = [new("Alpha.csproj", LocalizationRuntimeSource.Package, LocalizationRuntime.Version, RuntimeCompatibilityStatus.Matched)],
+            RuntimeCompatibility = [RuntimeCompatibilityTestFactory.Of("Alpha.csproj", LocalizationRuntimeSource.Package, LocalizationRuntime.Version)],
             Inconclusive = [new("Alpha.csproj", finding) { Reason = InconclusiveReason.UnreadFiles }],
         };
 

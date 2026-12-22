@@ -33,11 +33,11 @@ public sealed class LocaleBackends : ILocaleBackends
     {
         var identity = format.Identity;
 
-        // A backend built against another version of the core isn't run, so its files go unread.
+        // A backend built against another version of the runtime isn't run, so its files go unread.
         var compatibility = RuntimeCompatibility.Of(project)?.Status;
         if (compatibility == RuntimeCompatibilityStatus.Mismatched)
         {
-            return Unavailable(format, $"'{identity}' is built for the version of Forma's localization core the project takes, and Locali runs no format built against another version than its own");
+            return Unavailable(format, $"'{identity}' is built for the version of Forma's localization runtime the project takes, and Locali runs no format built against another version than its own");
         }
 
         var (assemblyPath, isStoodIn) = RuntimeAssemblyOf(project, identity);
@@ -50,7 +50,7 @@ public sealed class LocaleBackends : ILocaleBackends
             return Unavailable(format, $"'{identity}' has no runtime assembly {where}", Diagnose(project, LintingCodes.MissingFormatAssembly, $"'{identity}', a format '{Path.GetFileName(project.Path)}' reads its locale files through, has no runtime assembly {where}, so Locali cannot load it and leaves them unread."));
         }
 
-        // What the backend throws on a file is reported only where the project's core is the version Locali targets.
+        // What the backend throws on a file is reported only where the project's runtime is the version Locali targets.
         var isReported = compatibility == RuntimeCompatibilityStatus.Matched;
         var runtimeAssets = RuntimeAssetsOf(project);
         var key = string.Join('|', [assemblyPath, identity.TypeName, format.Extension, isReported.ToString(), .. runtimeAssets.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase).Select(pair => $"{pair.Key}={pair.Value}")]);
@@ -70,10 +70,10 @@ public sealed class LocaleBackends : ILocaleBackends
             return format with { Format = loadedFormat, Status = ProjectFormatStatus.Available };
         }
 
-        // Where the project's core version can't be read, a failure only running the backend shows may be the version difference Locali can't see.
+        // Where the project's runtime can't be held to a version, a failure only running the backend shows may be the version difference Locali can't see.
         var unusable = $"'{identity}' cannot be used: {loaded.Problem}";
         return loaded.IsShownByRunning && compatibility != RuntimeCompatibilityStatus.Matched
-            ? Unavailable(format, $"{unusable}, which may be the difference between the version of Forma's localization core the project takes and the one Locali targets")
+            ? Unavailable(format, $"{unusable}, which may be the difference between the version of Forma's localization runtime the project takes and the one Locali targets")
             : Unavailable(format, unusable, Diagnose(project, LintingCodes.UnusableLocaleFormat, $"'{identity}', a format '{Path.GetFileName(project.Path)}' reads its locale files through, cannot be used: {loaded.Problem}, so Locali leaves them unread."));
     }
 

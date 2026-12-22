@@ -41,6 +41,9 @@ public sealed record LoadedProject(
     /// <summary>The runtime's localization core the project compiles against, or null where it compiles against none, as the core itself does.</summary>
     public LocalizationRuntimeReference? LocalizationRuntime { get; init; }
 
+    /// <summary>Each other package of the runtime Locali bundles that the project compiles against, by package id.</summary>
+    public IReadOnlyDictionary<string, LocalizationRuntimeReference> LocalizationPackages { get; init; } = new Dictionary<string, LocalizationRuntimeReference>();
+
     /// <summary>The formats the project's build gives through Forma's <c>GetLocaleFileFormats</c> target, or null where its build doesn't answer it.</summary>
     public IReadOnlyList<LocaleFileFormatItem>? LocaleFileFormats { get; init; }
 

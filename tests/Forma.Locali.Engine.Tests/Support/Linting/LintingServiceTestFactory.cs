@@ -17,7 +17,8 @@ public static class LintingServiceTestFactory
     /// <param name="path">What to lint.</param>
     /// <param name="minimumSeverity">The lowest severity the run reports.</param>
     /// <param name="projectLoader">Loads the projects the run finds, or null to load none.</param>
-    public static LintingService Create(string path, LintingSeverity minimumSeverity = LintingSeverity.Error, IProjectLoader? projectLoader = null)
+    /// <param name="releases">The releases of Locali the run names one from to a project on other versions, or null for those the engine carries.</param>
+    public static LintingService Create(string path, LintingSeverity minimumSeverity = LintingSeverity.Error, IProjectLoader? projectLoader = null, LocaliReleases? releases = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
 
@@ -34,6 +35,6 @@ public static class LintingServiceTestFactory
             lintingConfiguration,
             new LocaleFormats(LocaleFormatTestFactory.Json),
             new LocaleBackends(),
-            LocaliReleases.ReadShipped());
+            releases ?? LocaliReleases.ReadShipped());
     }
 }

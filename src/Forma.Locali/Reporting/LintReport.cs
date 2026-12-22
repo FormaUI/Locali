@@ -16,7 +16,8 @@ using Forma.Locali.Diagnostics;
 /// <param name="ProjectsWithUnreadCode">Each project of the run, by path, whose code the run doesn't read, so none of its lookups is found or checked.</param>
 /// <param name="LoadingBuildErrors">Each project of the run whose loading build reported an error or left out a reference, with the first error or else the first reference left out.</param>
 /// <param name="LocalizationRuntime">The version of the Forma release whose localization runtime Locali targets.</param>
-/// <param name="RuntimeCompatibility">The core each project of the run compiles against, how it stands to the one Locali targets, and what the run holds inconclusive in the project.</param>
+/// <param name="LocalizationPackages">The version of each package of the runtime Locali bundles that Locali targets, by package id, the core first.</param>
+/// <param name="RuntimeCompatibility">The packages of the runtime each project of the run compiles against, how they stand to the versions Locali targets, and what the run holds inconclusive in the project.</param>
 /// <param name="Formats">The formats each project's locale files were read through, the files read and left unread, and what the run holds inconclusive in the project for an unread file.</param>
 public sealed record LintReport(
     int FileCount,
@@ -32,5 +33,6 @@ public sealed record LintReport(
     IReadOnlyList<string> ProjectsWithUnreadCode,
     IReadOnlyList<LoadingBuildError> LoadingBuildErrors,
     string LocalizationRuntime,
+    IReadOnlyDictionary<string, string> LocalizationPackages,
     IReadOnlyList<RuntimeCompatibilityEntry> RuntimeCompatibility,
     IReadOnlyList<ProjectFormatsEntry> Formats);

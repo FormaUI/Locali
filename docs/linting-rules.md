@@ -15,12 +15,13 @@ fails a run.
 
 ## Projects on another version of the runtime
 
-A project that takes another version of Forma's localization runtime than the one Locali targets
-may define what Locali's runtime doesn't. In such a project, a finding that rests on a construct
-Locali's runtime doesn't define, or supports at another value, is **inconclusive**, and so is
-every finding that depends on that construct. An inconclusive finding never fails a run: the
-summary counts them, `--verbose` lists each under its code, and the JSON report lists them for
-each project. Every other finding is reported at its severity, whatever the version.
+A project that takes a package of Forma's localization runtime Locali bundles at another version
+than the one Locali targets of it may define what Locali's runtime doesn't. In such a project, a
+finding that rests on a construct Locali's runtime doesn't define, or supports at another value,
+is **inconclusive**, and so is every finding that depends on that construct. An inconclusive
+finding never fails a run: the summary counts them, `--verbose` lists each under its code, and the
+JSON report lists them for each project. Every other finding is reported at its severity, whatever
+the version.
 
 A finding is inconclusive where it rests on:
 
@@ -113,11 +114,11 @@ application of the run, since placing an application's own files takes its code.
   reference's runtime assembly, each file the build copies beside the application, and each
   assembly of another shared framework the project references, as ASP.NET Core's, from its
   installed version. Projects whose backend and runtime assets are the same files share one
-  context for the run, kept apart from a project whose core version can't be read. The backend
+  context for the run, kept apart from a project whose runtime can't be held to a version. The backend
   runs in Locali's process; its context separates its dependencies, and it isn't a sandbox.
 - Where a format can't be loaded, the run reads none of the files of its extension: LOC0031
   reports a runtime assembly that isn't on disk, LOC0033 a format that can't be used, and a
-  project on another version of the core isn't read through such a format at all. Where no
+  project on another version of the runtime isn't read through such a format at all. Where no
   assembly the project references holds a format's implementation, its files go unread as well.
 - The run can't ask a project's build for its formats where:
   - the project was loaded without its restore output, which LOC0216 reports alone;
@@ -153,7 +154,7 @@ project is reported, and a lookup such a file may answer counts as short of full
 
 A restored project holding files of its own that the run doesn't read through their format, with
 no diagnostic saying so, as a format the tool doesn't carry in a project on another version of
-the core, is a **notice**, which never fails a run. The summary counts those projects, and counts each locale
+the runtime, is a **notice**, which never fails a run. The summary counts those projects, and counts each locale
 file the run left unread, whatever left it so. `--verbose` lists each such project and file with
 why, and the JSON report's `formats` lists, for each project the run checks, each format it was
 read through and the files the run read and left unread for it.
@@ -505,11 +506,13 @@ may.
 
 ### LOC0030 — A runtime Locali does not target
 
-**Reports.** Under `--strict-runtime`, a project that takes Forma's localization core,
-`Forma.Framework.Localization`, as a package at a version other than the one the release of
-Locali targets, which the JSON report names as `localizationRuntime`. It is reported at the
-project, naming both versions and, where Locali records one, the release of Locali that targets
-the project's.
+**Reports.** Under `--strict-runtime`, a project that takes a package of Forma's localization
+runtime Locali bundles, `formaui-net.Framework.Culture`, `formaui-net.Framework.Events`,
+`formaui-net.Framework.Localization` or `formaui-net.Framework.Localization.Json`, as a package
+at a version other than the one the release of Locali targets of it, which the JSON report lists
+under `localizationPackages`. It is reported at the project once for each such package, naming
+the package, both versions and, where Locali records one, the release of Locali that targets
+every version the project takes.
 
 **Why it matters.** Locali reads a project's files and lookups through the core it was built
 against: its parser, its plural and gender rules, its expressions and its naming. Where the
@@ -520,13 +523,14 @@ and holds a finding that rests on what Locali's runtime doesn't define there inc
 [Projects on another version of the runtime](#projects-on-another-version-of-the-runtime) sets
 out. `--strict-runtime` is for a host that requires the match.
 
-**What fixes it.** Take the release of Locali that targets the project's version, or move the
-project to the version Locali targets.
+**What fixes it.** Take the release of Locali that targets the versions the project takes, or
+move the project to the versions Locali targets.
 
-**Silent where.** The run doesn't pass `--strict-runtime`. The project takes the core from its
+**Silent where.** The run doesn't pass `--strict-runtime`. The project takes the package from its
 source or as an assembly named by its path, or takes a package whose version can't be read,
-since nothing then ties the core to a release, and the JSON report lists it under
-`runtimeCompatibility` as `unverified` instead. The project compiles against no core.
+since nothing then ties it to a release, and the JSON report lists it under the project's
+`packages` as `unverified` instead. The project compiles against no core, whatever other package
+of the runtime it takes.
 
 ### LOC0031 — A format with no runtime assembly
 
@@ -542,8 +546,8 @@ the files of its extension.
 a package.
 
 **Silent where.** The project was loaded without its restore output, which LOC0216 reports alone,
-since its formats can't be known. The project takes another version of Forma's localization
-core, whose backend the run doesn't load. No project the reading reaches has a file of the
+since its formats can't be known. The project takes a package of Forma's localization runtime
+at another version, whose backend the run doesn't load. No project the reading reaches has a file of the
 format's extension, so the run doesn't load it. The format is Forma's JSON, which the tool
 carries.
 
@@ -569,14 +573,14 @@ format fails on, so nothing checks them.
 
 **What fixes it.** Fix the backend, or reference one the run can use.
 
-**Silent where.** The project's core version can't be read, as for a core built from source, and
+**Silent where.** The project's runtime can't be held to a version, as a core built from source, and
 only running the backend shows the failure: a dependency that won't load, a type that doesn't
 implement both interfaces, a constructor that throws, an extension, or a file it fails on. The
 failure may then be the version difference the run can't see. A file the format fails inspecting
 is silent as well where the file claims to be no locale file, outside the folder of locale files,
 with no culture in its name and no marker, since the runtime never reads it. A failure the assembly's metadata shows, as an abstract
-type, is reported whatever the version. The project takes another version of Forma's
-localization core, whose backend the run doesn't load. No project the reading reaches has a file of
+type, is reported whatever the version. The project takes a package of Forma's
+localization runtime at another version, whose backend the run doesn't load. No project the reading reaches has a file of
 the format's extension, so the run doesn't load it. Forma's JSON declared for another extension is
 reported whatever the core's version and whether or not a file needs it, since the tool carries
 its own copy.

@@ -2,6 +2,10 @@ namespace Forma.Locali.Tests.Reporting;
 
 public sealed class ConsoleDiagnosticReporterTests
 {
+    private const string Core = LocalizationRuntime.PackageId;
+
+    private const string Json = "formaui-net.Framework.Localization.Json";
+
     [Fact]
     public async Task Should_write_a_clean_summary_when_nothing_was_found()
     {
@@ -158,9 +162,9 @@ public sealed class ConsoleDiagnosticReporterTests
         {
             RuntimeCompatibility =
             [
-                new("Alpha.csproj", LocalizationRuntimeSource.Package, LocalizationRuntime.Version, RuntimeCompatibilityStatus.Matched),
-                new("Beta.csproj", LocalizationRuntimeSource.Project, LocalizationRuntime.Version, RuntimeCompatibilityStatus.Unverified),
-                new("Gamma.csproj", LocalizationRuntimeSource.Assembly, LocalizationRuntime.Version, RuntimeCompatibilityStatus.Unverified),
+                RuntimeCompatibilityTestFactory.Of("Alpha.csproj", LocalizationRuntimeSource.Package, LocalizationRuntime.Version),
+                RuntimeCompatibilityTestFactory.Of("Beta.csproj", LocalizationRuntimeSource.Project, LocalizationRuntime.Version),
+                RuntimeCompatibilityTestFactory.Of("Gamma.csproj", LocalizationRuntimeSource.Assembly, LocalizationRuntime.Version),
             ],
         };
 
@@ -178,7 +182,7 @@ public sealed class ConsoleDiagnosticReporterTests
     }
 
     [Fact]
-    public async Task Should_say_once_for_each_version_projects_of_the_run_take_that_Locali_does_not_target()
+    public async Task Should_say_once_for_each_package_and_version_projects_of_the_run_take_that_Locali_does_not_target()
     {
         // Arrange — two projects take one version, a release of Locali targeting it, and another takes one whose version cannot be read.
         await using var writer = new StringWriter();
@@ -187,9 +191,9 @@ public sealed class ConsoleDiagnosticReporterTests
         {
             RuntimeCompatibility =
             [
-                new("Alpha.csproj", LocalizationRuntimeSource.Package, "0.0.1", RuntimeCompatibilityStatus.Mismatched) { LocaliRelease = "1.0.0-preview.40" },
-                new("Beta.csproj", LocalizationRuntimeSource.Package, "0.0.1", RuntimeCompatibilityStatus.Mismatched) { LocaliRelease = "1.0.0-preview.40" },
-                new("Gamma.csproj", LocalizationRuntimeSource.Assembly, null, RuntimeCompatibilityStatus.Unverified),
+                RuntimeCompatibilityTestFactory.Of("Alpha.csproj", LocalizationRuntimeSource.Package, "0.0.1") with { LocaliRelease = "1.0.0-preview.40" },
+                RuntimeCompatibilityTestFactory.Of("Beta.csproj", LocalizationRuntimeSource.Package, "0.0.1") with { LocaliRelease = "1.0.0-preview.40" },
+                RuntimeCompatibilityTestFactory.Of("Gamma.csproj", LocalizationRuntimeSource.Assembly, null),
             ],
         };
 
@@ -201,10 +205,90 @@ public sealed class ConsoleDiagnosticReporterTests
         Assert.Equal(
             [
                 "Linted 2 file(s); no diagnostics.",
-                $"2 project(s) take 0.0.1 of Forma's localization runtime while Locali targets {LocalizationRuntime.Version}, so a finding resting on what Locali's runtime does not define there is inconclusive; Locali 1.0.0-preview.40 targets 0.0.1.",
-                "1 project(s) take a build of Forma's localization runtime whose version cannot be read, so a finding resting on what Locali's runtime does not define there is inconclusive.",
+                $"2 project(s) take 0.0.1 of {Core} while Locali targets {LocalizationRuntime.TargetVersionOf(Core)} of it, so a finding resting on what Locali's runtime does not define there is inconclusive; Locali 1.0.0-preview.40 targets the versions they take.",
+                $"1 project(s) take a build of {Core} whose version cannot be read, so a finding resting on what Locali's runtime does not define there is inconclusive.",
             ],
             lines);
+    }
+
+    [Fact]
+    public async Task Should_say_a_package_beside_the_core_a_project_takes_at_another_version()
+    {
+        // Arrange — the core is the version Locali targets, and the JSON format another.
+        await using var writer = new StringWriter();
+        var reporter = new ConsoleDiagnosticReporter(writer);
+        var result = new LintingResult([], 2, [], 0)
+        {
+            RuntimeCompatibility =
+            [
+                RuntimeCompatibilityTestFactory.Of(
+                    "Alpha.csproj",
+                    LocalizationRuntimeSource.Package,
+                    LocalizationRuntime.TargetVersionOf(Core),
+                    new Dictionary<string, LocalizationRuntimeReference> { [Json] = new(LocalizationRuntimeSource.Package, "0.0.2") }),
+            ],
+        };
+
+        // Act
+        await reporter.ReportAsync(result, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal(
+            $"1 project(s) take 0.0.2 of {Json} while Locali targets {LocalizationRuntime.TargetVersionOf(Json)} of it, so a finding resting on what Locali's runtime does not define there is inconclusive.",
+            writer.ToString().TrimEnd().Split(Environment.NewLine)[^1]);
+    }
+
+    [Fact]
+    public async Task Should_say_each_package_a_project_takes_at_another_version()
+    {
+        // Arrange
+        await using var writer = new StringWriter();
+        var reporter = new ConsoleDiagnosticReporter(writer);
+        var result = new LintingResult([], 2, [], 0)
+        {
+            RuntimeCompatibility =
+            [
+                RuntimeCompatibilityTestFactory.Of(
+                    "Alpha.csproj",
+                    LocalizationRuntimeSource.Package,
+                    "0.0.1",
+                    new Dictionary<string, LocalizationRuntimeReference> { [Json] = new(LocalizationRuntimeSource.Package, "0.0.2") }),
+            ],
+        };
+
+        // Act
+        await reporter.ReportAsync(result, TestContext.Current.CancellationToken);
+
+        // Assert
+        var lines = writer.ToString().TrimEnd().Split(Environment.NewLine);
+        Assert.Equal(
+            [
+                $"1 project(s) take 0.0.1 of {Core} while Locali targets {LocalizationRuntime.TargetVersionOf(Core)} of it, so a finding resting on what Locali's runtime does not define there is inconclusive.",
+                $"1 project(s) take 0.0.2 of {Json} while Locali targets {LocalizationRuntime.TargetVersionOf(Json)} of it, so a finding resting on what Locali's runtime does not define there is inconclusive.",
+            ],
+            lines[1..]);
+    }
+
+    [Fact]
+    public async Task Should_name_no_release_where_the_projects_taking_a_version_are_targeted_by_different_ones()
+    {
+        // Arrange
+        await using var writer = new StringWriter();
+        var reporter = new ConsoleDiagnosticReporter(writer);
+        var result = new LintingResult([], 2, [], 0)
+        {
+            RuntimeCompatibility =
+            [
+                RuntimeCompatibilityTestFactory.Of("Alpha.csproj", LocalizationRuntimeSource.Package, "0.0.1") with { LocaliRelease = "1.0.0-preview.40" },
+                RuntimeCompatibilityTestFactory.Of("Beta.csproj", LocalizationRuntimeSource.Package, "0.0.1") with { LocaliRelease = "1.0.0-preview.41" },
+            ],
+        };
+
+        // Act
+        await reporter.ReportAsync(result, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.EndsWith("there is inconclusive.", writer.ToString().TrimEnd(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -323,9 +407,9 @@ public sealed class ConsoleDiagnosticReporterTests
             ProjectsWithUnreadCode = ["Pricing.fsproj"],
             RuntimeCompatibility =
             [
-                new("Alpha.csproj", LocalizationRuntimeSource.Package, "0.0.1", RuntimeCompatibilityStatus.Mismatched),
-                new("Beta.csproj", LocalizationRuntimeSource.Assembly, null, RuntimeCompatibilityStatus.Unverified),
-                new("Gamma.csproj", LocalizationRuntimeSource.Project, LocalizationRuntime.Version, RuntimeCompatibilityStatus.Unverified),
+                RuntimeCompatibilityTestFactory.Of("Alpha.csproj", LocalizationRuntimeSource.Package, "0.0.1"),
+                RuntimeCompatibilityTestFactory.Of("Beta.csproj", LocalizationRuntimeSource.Assembly, null),
+                RuntimeCompatibilityTestFactory.Of("Gamma.csproj", LocalizationRuntimeSource.Project, LocalizationRuntime.Version),
             ],
             Inconclusive = [new("Alpha.csproj", finding)],
             Formats = [Unavailable("Yaml.csproj", [], [new("he.yaml", "'Contoso.Yaml' has no runtime assembly")]) with { IsNotice = true }],
@@ -342,8 +426,8 @@ public sealed class ConsoleDiagnosticReporterTests
                 "Built.csproj: read from the assembly its build wrote, its reference assembly missing.",
                 "Source.csproj: compiled from source, no assembly of its build on disk.",
                 "Pricing.fsproj: its code went unread, so none of its lookups was found or checked.",
-                $"Alpha.csproj: takes 0.0.1 of Forma's localization runtime while Locali targets {LocalizationRuntime.Version}.",
-                "Beta.csproj: takes a build of Forma's localization runtime whose version cannot be read.",
+                $"Alpha.csproj: takes 0.0.1 of {Core} while Locali targets {LocalizationRuntime.TargetVersionOf(Core)} of it.",
+                $"Beta.csproj: takes a build of {Core} whose version cannot be read.",
                 $"Gamma.csproj: compiles against a build of Forma's localization runtime Locali cannot hold to the {LocalizationRuntime.Version} it targets.",
                 "he.json(3,3): inconclusive LOC0115: Unknown.",
                 "Yaml.csproj: reads its '.yaml' files through a format the run can't use, since 'Contoso.Yaml' has no runtime assembly.",
@@ -353,8 +437,8 @@ public sealed class ConsoleDiagnosticReporterTests
                 "1 referenced project(s) were read from the assembly their build wrote, their reference assembly missing; each is listed above.",
                 "1 referenced project(s) were compiled from source, no assembly of their build on disk; each is listed above.",
                 "The code of 1 project(s) went unread, so none of their lookups was found or checked; each is listed above.",
-                $"1 project(s) take 0.0.1 of Forma's localization runtime while Locali targets {LocalizationRuntime.Version}, so a finding resting on what Locali's runtime does not define there is inconclusive.",
-                "1 project(s) take a build of Forma's localization runtime whose version cannot be read, so a finding resting on what Locali's runtime does not define there is inconclusive.",
+                $"1 project(s) take 0.0.1 of {Core} while Locali targets {LocalizationRuntime.TargetVersionOf(Core)} of it, so a finding resting on what Locali's runtime does not define there is inconclusive.",
+                $"1 project(s) take a build of {Core} whose version cannot be read, so a finding resting on what Locali's runtime does not define there is inconclusive.",
                 $"1 project(s) compile against a build of Forma's localization runtime Locali cannot hold to the {LocalizationRuntime.Version} it targets; each is listed above.",
                 "1 finding(s) were inconclusive, since they rest on what Locali's runtime does not define in a project on another version; each is listed above.",
                 "1 project(s) read locale files through formats the run can't use or tell, which no diagnostic reports; each is listed above with why.",

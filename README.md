@@ -128,7 +128,8 @@ Usage: locali --path <file-or-directory> [--report [<path>]] [--exclude <glob>]
                    unseen.
   --strict-runtime Report a project taking a package of Forma's localization
                    runtime at another version than Locali targets as an error.
-                   Without it, the run says so once for each version it finds.
+                   Without it, the run says so once for each package and
+                   version it finds.
   --verbose        List each item a count after the summary stands for, such as
                    each unchecked lookup and each inconclusive finding, before the
                    summary. The run's outcome is the same.
@@ -167,13 +168,16 @@ without a property that is its default build, so a locale file embedded only und
 reads as one the project does not embed. `--property Configuration=Release` loads the
 compilation and the embedded files alike under that build.
 
-`--strict-runtime` holds every project to the version of Forma's localization runtime Locali
-targets. A project that takes a package of another version may define what Locali's runtime
-doesn't, so by default the run says so once for each version and goes on, holding a finding that
-rests on what Locali's runtime doesn't define there inconclusive, as
-[Rules](docs/linting-rules.md#projects-on-another-version-of-the-runtime) sets out. Under
-`--strict-runtime`, each such project is
-[LOC0030](docs/linting-rules.md#loc0030--a-runtime-locali-does-not-target), an error.
+`--strict-runtime` holds every project to the versions of Forma's localization runtime Locali
+targets: the version of each package of it Locali bundles, `formaui-net.Framework.Culture`,
+`formaui-net.Framework.Events`, `formaui-net.Framework.Localization` and
+`formaui-net.Framework.Localization.Json`. A project that takes one at another version may
+define what Locali's runtime doesn't, so by default the run says so once for each package and
+version and goes on, holding a finding that rests on what Locali's runtime doesn't define there
+inconclusive, as [Rules](docs/linting-rules.md#projects-on-another-version-of-the-runtime) sets
+out. Under `--strict-runtime`, each such package is
+[LOC0030](docs/linting-rules.md#loc0030--a-runtime-locali-does-not-target), an error, at its
+project.
 
 `--verbose` lists in the console each item a line after the summary counts, as
 [Output](#output) shows. It changes nothing about which diagnostics a run reports or how it
@@ -221,19 +225,19 @@ diagnostic, so the line after the summary counts those, `--verbose` lists each b
 summary, and the JSON report lists each.
 
 A run over a project on another version of Forma's localization runtime says so once for each
-version, and counts the findings it holds inconclusive there, which never fail it. It counts
-apart the findings it holds inconclusive because a locale file it left unread, as one a format
-throws reading, may supply what they find missing:
+package and version, and counts the findings it holds inconclusive there, which never fail it. It
+counts apart the findings it holds inconclusive because a locale file it left unread, as one a
+format throws reading, may supply what they find missing:
 
 ```text
-2 project(s) take 1.0.0-rc.2 of Forma's localization runtime while Locali targets 1.0.0-rc.1, so a finding resting on what Locali's runtime does not define there is inconclusive.
+2 project(s) take 1.0.0-rc.2 of formaui-net.Framework.Localization.Json while Locali targets 1.0.0-rc.1 of it, so a finding resting on what Locali's runtime does not define there is inconclusive.
 3 finding(s) were inconclusive, since they rest on what Locali's runtime does not define in a project on another version; pass --verbose or --report to list each.
 1 finding(s) were inconclusive, since a locale file the run left unread may supply what they find missing; pass --verbose or --report to list each.
 ```
 
 A project whose locale files the run can't read through the formats their application reads
 them with, or whose formats its build can't say, where no diagnostic says so, as one whose format
-is built for another version of Forma's localization core, is a notice, which never fails a run.
+is built for another version of Forma's localization runtime, is a notice, which never fails a run.
 The console counts those projects after the summary, and counts each locale file the run left
 unread, whatever left it so, as [Rules](docs/linting-rules.md#each-projects-formats) sets out:
 
@@ -255,7 +259,7 @@ project: read from the assembly its build wrote, its reference assembly missing.
 project: compiled from source, no assembly of its build on disk.
 project: its code went unread, so none of its lookups was found or checked.
 project: the build loading it reported 'error', so the run read it only as far as its build got.
-project: takes 1.0.0-rc.2 of Forma's localization runtime while Locali targets 1.0.0-rc.1.
+project: takes 1.0.0-rc.2 of formaui-net.Framework.Localization.Json while Locali targets 1.0.0-rc.1 of it.
 project: compiles against a build of Forma's localization runtime Locali cannot hold to the 1.0.0-rc.1 it targets.
 path(line,col): inconclusive CODE: message
 project: reads its '.yaml' files through a format the run can't use, since reason.
@@ -310,20 +314,25 @@ or else the warning naming the reference, as
 [LOC0035](docs/linting-rules.md#loc0035--a-project-whose-loading-build-reported-an-error) reports
 it. A line after the summary counts each list that is not empty.
 
-The report also names, as `localizationRuntime`, the version of Forma's localization runtime the
-release of Locali targets, and lists under `runtimeCompatibility` each project of the run that
-compiles against the runtime's core, `Forma.Framework.Localization`, with its `project`, the
-`source` it takes the core from, `package`, `project` or `assembly`, the `version` it resolves,
-and a `status`. A package is `matched` where its version is the one Locali targets, and
-`mismatched` where it's another, which
+The report also names, as `localizationRuntime`, the version of the Forma release whose
+localization runtime the release of Locali targets, and, as `localizationPackages`, the version
+Locali targets of each package of that runtime it bundles, by package id. It lists under
+`runtimeCompatibility` each project of the run that compiles against the runtime's core,
+`Forma.Framework.Localization`, with its `project`, the `source` it takes the core from,
+`package`, `project` or `assembly`, the `version` of the core it resolves, its `packages` and a
+`status`. `packages` lists each package Locali bundles that the project compiles against, the
+core first, with its `package`, `source`, `version` and `status`. A package is `matched` where
+its version is the one Locali targets, and `mismatched` where it's another, which
 [LOC0030](docs/linting-rules.md#loc0030--a-runtime-locali-does-not-target) reports under
-`--strict-runtime`. A reference to the core's project or to its bare assembly, or to a package
-whose version can't be read, is `unverified`, since nothing then ties that code to a release,
-and a line after the summary counts those projects of the version Locali targets. Each entry's
-`analysis` is `full` where the project's version is the one Locali targets and `partial`
-otherwise; a partial entry names, as `localiRelease`, the latest release of Locali that targets
-its version where Locali records one, and lists under `inconclusive` each finding the run held
-inconclusive in the project, in the shape of a diagnostic.
+`--strict-runtime`. A reference to a package's project or to its bare assembly, or to a package
+whose version can't be read, is `unverified`, since nothing then ties that code to a release.
+A project is `mismatched` where any of its packages is, `unverified` where any is, and `matched`
+otherwise, and a line after the summary counts the unverified projects whose packages are at the
+versions Locali targets. Each entry's `analysis` is `full` where the project takes each package at
+the version Locali targets and `partial` otherwise; a partial entry names, as `localiRelease`, the
+latest release of Locali that targets every version the project takes where Locali records one,
+and lists under `inconclusive` each finding the run held inconclusive in the project, in the shape
+of a diagnostic.
 
 The report lists under `formats` each project the run checks, with its `project`, its
 `readings` and its `inconclusive` findings. The project has a reading for each format the run reads it
@@ -471,7 +480,7 @@ under 100, a file rule in the 100s, and a callsite rule in the 200s.
 | LOC0027 | Warning | A part of the root namespace a project's locale files are embedded under, the assembly's name unless the project names another, is a culture |
 | LOC0028 | Error | A hint names a type, a member or a package that is not there or not of the kind the hint reads |
 | LOC0029 | Error | A hint disagrees with another written for the same member, or with the type the flow reaches on its own |
-| LOC0030 | Error | Under `--strict-runtime`, a project takes a package of Forma's localization runtime at a version other than the one Locali targets |
+| LOC0030 | Error | Under `--strict-runtime`, a project takes a package of Forma's localization runtime Locali bundles at a version other than the one Locali targets of it, once for each such package |
 | LOC0031 | Error | A format a project reads through, one the tool doesn't carry, has no runtime assembly on disk |
 | LOC0033 | Error | A format a project reads through can't be used, as one whose type can't be created, whose extension isn't the one its build declares, whose assembly won't load, or that fails reading a file |
 | LOC0035 | Warning | The build loading a project reported an error, or left out a reference it couldn't resolve, so the run read the project only as far as its build got |

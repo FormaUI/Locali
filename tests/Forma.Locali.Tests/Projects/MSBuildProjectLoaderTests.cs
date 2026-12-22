@@ -17,6 +17,9 @@ public sealed class MSBuildProjectLoaderTests
         .Cast<System.Reflection.AssemblyMetadataAttribute>()
         .Single(attribute => attribute.Key == "FormaLocalizationTargets").Value!;
 
+    // The package of the runtime's JSON format, one of those Locali bundles beside the core.
+    private const string JsonPackageId = "formaui-net.Framework.Localization.Json";
+
     // The locale file is embedded only under Release, and no type is named for its folder, so LOC0112 speaks exactly when the load sees it embedded.
     private const string Project = """
         <Project Sdk="Microsoft.NET.Sdk">
@@ -1041,9 +1044,53 @@ public sealed class MSBuildProjectLoaderTests
         var entry = Assert.Single(written.RuntimeCompatibility);
         Assert.Multiple(
             () => Assert.Equal(0, exitCode),
-            () => Assert.Contains("1 project(s) take 9.9.9 of Forma's localization runtime", output, StringComparison.Ordinal),
+            () => Assert.Contains($"1 project(s) take 9.9.9 of {LocalizationRuntime.PackageId} while Locali targets {LocalizationRuntime.TargetVersionOf(LocalizationRuntime.PackageId)} of it", output, StringComparison.Ordinal),
             () => Assert.Equal(application, entry.Project, ignoreCase: true),
             () => Assert.Equal(("package", "9.9.9", "mismatched", "partial"), (entry.Source, entry.Version, entry.Status, entry.Analysis)));
+    }
+
+    [Fact]
+    public async Task Should_say_a_project_takes_another_package_of_the_runtime_at_another_version_without_failing_the_run()
+    {
+        // Arrange — the core is the version Locali targets, and the JSON format beside it is not.
+        using var directory = new TempDirectory();
+        var token = TestContext.Current.CancellationToken;
+        var core = LocalizationRuntime.TargetVersionOf(LocalizationRuntime.PackageId);
+        var application = await RestoreApplicationOnPackagedCoreAsync(directory, token, core, "9.9.9");
+        var report = Path.Combine(directory.Root, "report.json");
+
+        // Act
+        var (exitCode, output) = await LocaliToolRunner.RunAsync(token, "--path", application, "--report", report);
+
+        // Assert
+        var written = LintReportTestReader.Read(await File.ReadAllTextAsync(report, token));
+        var entry = Assert.Single(written.RuntimeCompatibility);
+        Assert.Multiple(
+            () => Assert.Equal(0, exitCode),
+            () => Assert.Contains($"1 project(s) take 9.9.9 of {JsonPackageId} while Locali targets {LocalizationRuntime.TargetVersionOf(JsonPackageId)} of it", output, StringComparison.Ordinal),
+            () => Assert.DoesNotContain($"of {LocalizationRuntime.PackageId} while", output, StringComparison.Ordinal),
+            () => Assert.Equal(("package", core, "mismatched", "partial"), (entry.Source, entry.Version, entry.Status, entry.Analysis)),
+            () => Assert.Equal(
+                [(LocalizationRuntime.PackageId, "package", core, "matched"), (JsonPackageId, "package", "9.9.9", "mismatched")],
+                entry.Packages.Select(package => (package.Package, package.Source, package.Version, package.Status))));
+    }
+
+    [Fact]
+    public async Task Should_hold_another_package_of_the_runtime_to_the_version_Locali_targets_where_the_run_requires_it()
+    {
+        // Arrange
+        using var directory = new TempDirectory();
+        var token = TestContext.Current.CancellationToken;
+        var application = await RestoreApplicationOnPackagedCoreAsync(directory, token, LocalizationRuntime.TargetVersionOf(LocalizationRuntime.PackageId), "9.9.9");
+
+        // Act
+        var (exitCode, output) = await LocaliToolRunner.RunAsync(token, "--path", application, "--strict-runtime");
+
+        // Assert
+        var mismatches = output.Split('\n').Where(line => line.Contains(LintingCodes.RuntimeVersionMismatch.Id, StringComparison.Ordinal)).ToArray();
+        Assert.Multiple(
+            () => Assert.Equal(1, exitCode),
+            () => Assert.Contains($"The project takes '9.9.9' of '{JsonPackageId}'", Assert.Single(mismatches), StringComparison.Ordinal));
     }
 
     [Fact]
@@ -1499,8 +1546,9 @@ public sealed class MSBuildProjectLoaderTests
         """;
 
     // An application restored against a core of its own, packed at a version no release of Locali targets, 9.9.9 unless another is
-    // given, which stands in for a release of the runtime's.
-    private static async Task<string> RestoreApplicationOnPackagedCoreAsync(TempDirectory directory, CancellationToken token, string version = "9.9.9")
+    // given, which stands in for a release of the runtime's; where a version of the JSON format is given, a package of its own at that
+    // version stands in for the runtime's beside it.
+    private static async Task<string> RestoreApplicationOnPackagedCoreAsync(TempDirectory directory, CancellationToken token, string version = "9.9.9", string? jsonVersion = null)
     {
         Directory.CreateDirectory(Path.Combine(directory.Root, "feed"));
         directory.Write("nuget.config", """
@@ -1512,7 +1560,14 @@ public sealed class MSBuildProjectLoaderTests
               </packageSources>
             </configuration>
             """);
-        var core = WriteScratchCore(directory, version);
+        List<string> packages = [WriteScratchCore(directory, version)];
+        var references = $"""<PackageReference Include="{LocalizationRuntime.PackageId}" Version="{version}" />""";
+        if (jsonVersion is not null)
+        {
+            packages.Add(WriteScratchPackage(directory, "Json", JsonPackageId, "Forma.Framework.Localization.Json", jsonVersion));
+            references += $"""<PackageReference Include="{JsonPackageId}" Version="{jsonVersion}" />""";
+        }
+
         var application = directory.Write(Path.Combine("App", "Contoso.App.csproj"), $"""
             <Project Sdk="Microsoft.NET.Sdk">
               <PropertyGroup>
@@ -1520,13 +1575,17 @@ public sealed class MSBuildProjectLoaderTests
                 <RestorePackagesPath>$(MSBuildThisFileDirectory)..\packages</RestorePackagesPath>
               </PropertyGroup>
               <ItemGroup>
-                <PackageReference Include="formaui-net.Framework.Localization" Version="{version}" />
+                {references}
               </ItemGroup>
             </Project>
             """);
 
-        var packed = await DotnetRunner.RunAsync(directory.Root, token, "pack", core, "--output", "feed");
-        Assert.True(packed.ExitCode == 0, packed.Output);
+        foreach (var package in packages)
+        {
+            var packed = await DotnetRunner.RunAsync(directory.Root, token, "pack", package, "--output", "feed");
+            Assert.True(packed.ExitCode == 0, packed.Output);
+        }
+
         var restored = await DotnetRunner.RunAsync(directory.Root, token, "restore", application);
         Assert.True(restored.ExitCode == 0, restored.Output);
 
@@ -1535,11 +1594,15 @@ public sealed class MSBuildProjectLoaderTests
 
     // A core of its own, at the version given, stands in for the runtime's.
     private static string WriteScratchCore(TempDirectory directory, string version)
-        => directory.Write(Path.Combine("Core", "Forma.Framework.Localization.csproj"), $"""
+        => WriteScratchPackage(directory, "Core", LocalizationRuntime.PackageId, "Forma.Framework.Localization", version);
+
+    // A package of its own, at the version given, stands in for the runtime's package of that id, its assembly named as the runtime's is.
+    private static string WriteScratchPackage(TempDirectory directory, string folder, string packageId, string assemblyName, string version)
+        => directory.Write(Path.Combine(folder, $"{assemblyName}.csproj"), $"""
             <Project Sdk="Microsoft.NET.Sdk">
               <PropertyGroup>
                 <TargetFramework>net11.0</TargetFramework>
-                <PackageId>formaui-net.Framework.Localization</PackageId>
+                <PackageId>{packageId}</PackageId>
                 <Version>{version}</Version>
               </PropertyGroup>
             </Project>

@@ -9,6 +9,8 @@ public sealed class RuntimeVersionCheckerTests
 {
     private const string Project = "Contoso.App.csproj";
 
+    private const string Json = "formaui-net.Framework.Localization.Json";
+
     [Fact]
     public void Should_leave_alone_a_package_of_another_version_where_the_run_does_not_require_the_match()
     {
@@ -35,11 +37,43 @@ public sealed class RuntimeVersionCheckerTests
         Assert.Multiple(
             () => Assert.Equal(LintingCodes.RuntimeVersionMismatch, diagnostic.Code),
             () => Assert.Equal(Project, diagnostic.Path),
-            () => Assert.Contains($"'0.0.1' of Forma's localization runtime while Locali reads files and lookups as '{LocalizationRuntime.Version}' does", diagnostic.Message, StringComparison.Ordinal));
+            () => Assert.Contains($"takes '0.0.1' of '{LocalizationRuntime.PackageId}' while Locali reads files and lookups as '{LocalizationRuntime.TargetVersionOf(LocalizationRuntime.PackageId)}' of it does", diagnostic.Message, StringComparison.Ordinal));
     }
 
     [Fact]
-    public void Should_name_the_latest_release_of_Locali_that_targets_the_projects_version()
+    public void Should_report_a_package_beside_the_core_at_another_version_where_the_core_is_the_one_Locali_targets()
+    {
+        // Arrange
+        var project = Loaded(LocalizationRuntimeSource.Package, LocalizationRuntime.TargetVersionOf(LocalizationRuntime.PackageId)) with
+        {
+            LocalizationPackages = new Dictionary<string, LocalizationRuntimeReference> { [Json] = new(LocalizationRuntimeSource.Package, "0.0.2") },
+        };
+
+        // Act
+        var diagnostic = Assert.Single(Check(project));
+
+        // Assert
+        Assert.StartsWith($"The project takes '0.0.2' of '{Json}' while Locali reads files and lookups as '{LocalizationRuntime.TargetVersionOf(Json)}' of it does", diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Should_report_each_package_the_project_takes_at_another_version()
+    {
+        // Arrange
+        var project = Loaded(LocalizationRuntimeSource.Package, "0.0.1") with
+        {
+            LocalizationPackages = new Dictionary<string, LocalizationRuntimeReference> { [Json] = new(LocalizationRuntimeSource.Package, "0.0.2") },
+        };
+
+        // Act
+        var diagnostics = Check(project);
+
+        // Assert
+        Assert.Equal(2, diagnostics.Count(diagnostic => diagnostic.Code == LintingCodes.RuntimeVersionMismatch));
+    }
+
+    [Fact]
+    public void Should_name_the_latest_release_of_Locali_that_targets_the_projects_versions()
     {
         // Arrange — two releases target the project's version, and the later one is named.
         var project = Loaded(LocalizationRuntimeSource.Package, "0.0.1");
@@ -52,11 +86,11 @@ public sealed class RuntimeVersionCheckerTests
         var diagnostic = Assert.Single(Check(project, releases));
 
         // Assert
-        Assert.EndsWith("Locali '1.0.0-preview.41' targets '0.0.1'.", diagnostic.Message, StringComparison.Ordinal);
+        Assert.EndsWith("Locali '1.0.0-preview.41' targets the versions the project takes.", diagnostic.Message, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void Should_name_the_runtime_Locali_targets_where_no_release_targets_the_projects_version()
+    public void Should_name_the_version_Locali_targets_where_no_release_targets_the_projects_versions()
     {
         // Arrange
         var project = Loaded(LocalizationRuntimeSource.Package, "0.0.1");
@@ -65,7 +99,7 @@ public sealed class RuntimeVersionCheckerTests
         var diagnostic = Assert.Single(Check(project, Unrelated));
 
         // Assert
-        Assert.EndsWith($"take the release of Locali that targets '0.0.1', or the runtime's '{LocalizationRuntime.Version}'.", diagnostic.Message, StringComparison.Ordinal);
+        Assert.EndsWith($"take the release of Locali that targets that version, or move the project to '{LocalizationRuntime.TargetVersionOf(LocalizationRuntime.PackageId)}'.", diagnostic.Message, StringComparison.Ordinal);
     }
 
     [Fact]
