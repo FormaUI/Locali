@@ -5,33 +5,63 @@ using Forma.Locali.Projects;
 public sealed class LocalizationRuntimeTests
 {
     [Fact]
-    public void Should_target_the_version_of_the_core_it_compiles_against()
+    public void Should_target_the_last_release_of_the_record_the_engine_carries()
     {
         // Act
-        var isTargeted = LocalizationRuntime.IsTargeted(LocalizationRuntime.Version);
+        var target = LocalizationRuntime.Target;
+
+        // Assert
+        Assert.Equal(LocaliReleases.ReadShipped().Last.Locali, target.Locali);
+    }
+
+    [Fact]
+    public void Should_target_each_package_at_the_version_the_release_it_targets_lists()
+    {
+        // Act
+        var isTargeted = LocalizationRuntime.Packages.All(package => LocalizationRuntime.IsTargeted(package.Id, LocalizationRuntime.Target.Packages[package.Id]));
 
         // Assert
         Assert.True(isTargeted);
     }
 
     [Fact]
-    public void Should_target_its_version_whatever_build_metadata_follows_it()
+    public void Should_target_the_version_the_source_it_compiles_stamps_on_each_package()
     {
         // Act
-        var isTargeted = LocalizationRuntime.IsTargeted($"{LocalizationRuntime.Version}+0123abcd");
+        var isTargeted = LocalizationRuntime.Packages.All(package => LocalizationRuntime.IsTargeted(package.Id, LocalizationRuntime.SourceVersion));
 
         // Assert
         Assert.True(isTargeted);
     }
 
     [Fact]
-    public void Should_not_target_another_version()
+    public void Should_not_target_another_version_of_a_package()
     {
         // Act
-        var isTargeted = LocalizationRuntime.IsTargeted($"{LocalizationRuntime.Version}.1");
+        var isTargeted = LocalizationRuntime.IsTargeted(LocalizationRuntime.PackageId, $"{LocalizationRuntime.TargetVersionOf(LocalizationRuntime.PackageId)}.1");
 
         // Assert
         Assert.False(isTargeted);
+    }
+
+    [Fact]
+    public void Should_name_the_version_it_targets_of_a_package_the_release_lists()
+    {
+        // Act
+        var version = LocalizationRuntime.TargetVersionOf(LocalizationRuntime.PackageId);
+
+        // Assert
+        Assert.Equal(LocalizationRuntime.Target.Packages[LocalizationRuntime.PackageId], version);
+    }
+
+    [Fact]
+    public void Should_name_its_Forma_releases_version_for_a_package_the_release_lists_none_of()
+    {
+        // Act
+        var version = LocalizationRuntime.TargetVersionOf("formaui-net.Framework.Unlisted");
+
+        // Assert
+        Assert.Equal(LocalizationRuntime.Version, version);
     }
 
     [Theory]

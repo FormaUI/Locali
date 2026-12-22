@@ -1162,7 +1162,7 @@ public sealed class MSBuildProjectLoaderTests
         var entry = Assert.Single(written.RuntimeCompatibility);
         Assert.Multiple(
             () => Assert.Equal(project, entry.Project, ignoreCase: true),
-            () => Assert.Equal(("assembly", LocalizationRuntime.Version, "unverified"), (entry.Source, entry.Version, entry.Status)));
+            () => Assert.Equal(("assembly", LocalizationRuntime.SourceVersion, "unverified"), (entry.Source, entry.Version, entry.Status)));
     }
 
     [Fact]

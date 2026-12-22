@@ -170,7 +170,7 @@ public sealed class LintingService(
             .. linted
                 .Select(entry => RuntimeCompatibility.Of(entry.Project))
                 .OfType<RuntimeCompatibility>()
-                .Select(entry => entry is { Analysis: RuntimeAnalysis.Partial, Version: { } version } ? entry with { LocaliRelease = _releases.FindTargeting(version) } : entry)
+                .Select(entry => entry is { Analysis: RuntimeAnalysis.Partial, Version: { } version } ? entry with { LocaliRelease = _releases.FindTargeting(new Dictionary<string, string> { [LocalizationRuntime.PackageId] = version }) } : entry)
                 .OrderBy(entry => entry.Project, StringComparer.Ordinal),
         ];
         var partial = compatibility

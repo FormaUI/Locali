@@ -1,7 +1,5 @@
 namespace Forma.Locali.Tests.Rules.Projects;
 
-using System.Text;
-
 using Forma.Locali.Projects;
 using Forma.Locali.Rules.Projects;
 
@@ -45,15 +43,10 @@ public sealed class RuntimeVersionCheckerTests
     {
         // Arrange — two releases target the project's version, and the later one is named.
         var project = Loaded(LocalizationRuntimeSource.Package, "0.0.1");
-        var releases = Releases("""
-            {
-              "releases": [
-                { "locali": "1.0.0-preview.40", "forma": "0.0.1" },
-                { "locali": "1.0.0-preview.41", "forma": "0.0.1" },
-                { "locali": "1.0.0-preview.42", "forma": "0.0.2" }
-              ]
-            }
-            """);
+        var releases = LocaliReleasesTestFactory.Of(
+            LocaliReleasesTestFactory.Release("1.0.0-preview.40", "0.0.1"),
+            LocaliReleasesTestFactory.Release("1.0.0-preview.41", "0.0.1"),
+            LocaliReleasesTestFactory.Release("1.0.0-preview.42", "0.0.2"));
 
         // Act
         var diagnostic = Assert.Single(Check(project, releases));
@@ -69,7 +62,7 @@ public sealed class RuntimeVersionCheckerTests
         var project = Loaded(LocalizationRuntimeSource.Package, "0.0.1");
 
         // Act
-        var diagnostic = Assert.Single(Check(project, Releases("""{ "releases": [] }""")));
+        var diagnostic = Assert.Single(Check(project, Unrelated));
 
         // Assert
         Assert.EndsWith($"take the release of Locali that targets '0.0.1', or the runtime's '{LocalizationRuntime.Version}'.", diagnostic.Message, StringComparison.Ordinal);
@@ -132,16 +125,13 @@ public sealed class RuntimeVersionCheckerTests
     private static LoadedProject Loaded(LocalizationRuntimeSource source, string? version)
         => new(Project, null, false, false) { LocalizationRuntime = new(source, version) };
 
-    private static LocaliReleases Releases(string record)
-    {
-        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(record));
-
-        return LocaliReleases.Read(stream);
-    }
+    // A record whose one release targets neither the project's version nor the one Locali targets.
+    private static LocaliReleases Unrelated
+        => LocaliReleasesTestFactory.Of(LocaliReleasesTestFactory.Release("1.0.0-preview.40", "0.0.2"));
 
     private static IReadOnlyList<LintingDiagnostic> Check(LoadedProject project, LocaliReleases? releases = null, bool strictRuntime = true)
         => ProjectLinterTestFactory.Check(
-            new RuntimeVersionChecker(releases ?? Releases("""{ "releases": [] }"""), Options.Create(new LinterOptions { StrictRuntime = strictRuntime })),
+            new RuntimeVersionChecker(releases ?? Unrelated, Options.Create(new LinterOptions { StrictRuntime = strictRuntime })),
             project,
             []);
 }

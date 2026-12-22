@@ -541,7 +541,7 @@ either project.
 | Engine | `Documents/` | The locale format, `ILocaleFormat`, and `LocaleFormat`, which inspects a locale file through the runtime's own format into its ordered entries and sections with their places |
 | Engine | `Formats/` | Resolving the formats a project's build gives to the implementations its references declare, and loading a backend the tool doesn't carry |
 | Engine | `Linting/` | The services that drive file and schema linting, and the rule each of a format's findings is reported under |
-| Engine | `Projects/` | MSBuild loading, the reference assembly the SDK's F# compiler writes for an F# project no build has written, the formats each project's build gives, the runtime's localization core each project compiles against, the locale packs each application's build leaves unrecorded, and the record of which release of Locali targets which version of it |
+| Engine | `Projects/` | MSBuild loading, the reference assembly the SDK's F# compiler writes for an F# project no build has written, the formats each project's build gives, the runtime's localization core each project compiles against, the packages of the runtime Locali bundles, the locale packs each application's build leaves unrecorded, and the record of which release of Locali targets which Forma release, with the version of each of those packages in it |
 | Engine | `Rules/` | Rule contracts, rule contexts, shared hole-name reading |
 | Engine | `Rules/Files/` | Rules over a locale file |
 | Engine | `Rules/Sources/` | Rules over a callsite |
@@ -662,10 +662,11 @@ work, and leaves Locali to state:
   `build: take Forma <commit>`, which moves `forma-commit.txt` with what the change needs. On the
   machine, the gates build against the sibling checkout as it stands.
 - **A release is built against a Forma release**, which its line in
-  [`forma-targets.json`](forma-targets.json) records. `./build.ps1 -Part Release` holds a release to
-  it: the record's last line must name Locali's version, and `forma-commit.txt` the commit that
-  Forma's tag for the line's Forma version points to. `ci.yml` runs it on a push to `candidate` or
-  to a `release/` branch.
+  [`forma-targets.json`](forma-targets.json) records, with the version each package of Forma's
+  localization runtime Locali bundles has in that release. The record's last line is what a build
+  targets. `./build.ps1 -Part Release` holds a release to it: the record's last line must name
+  Locali's version, and `forma-commit.txt` the commit that Forma's tag for the line's Forma version
+  points to. `ci.yml` runs it on a push to `candidate` or to a `release/` branch.
 - **A change's affected set** is the parts it reaches, run before it's pushed to `dev`, where CI
   runs nothing: a change to the documents alone runs `./build.ps1 -Part Documents`, a change to the
   source, the tests or the build runs `./build.ps1`, and a change to what the package holds or how
@@ -705,11 +706,14 @@ A commit's message follows Dev-Workflows' [commits](https://github.com/AlonSoft-
 A release follows Dev-Workflows'
 [releases](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.3/docs/releases.md):
 
-1. The version is set on `dev`, `forma-commit.txt` moves to the commit of the Forma release it
-   targets, and [`forma-targets.json`](forma-targets.json) gains the release's line,
-   `{ "locali": "<version>", "forma": "<Forma's version>" }`. A later release of Locali carries
-   the line, and names the release to a project on that Forma release under LOC0030.
-   `./build.ps1 -Part Release` checks the two agree with Forma's tag.
+1. The version is set on `dev`, and [`forma-targets.json`](forma-targets.json) ends with the
+   release's line,
+   `{ "locali": "<version>", "forma": "<Forma's version>", "packages": { "<package id>": "<version>" } }`,
+   listing the version each package Locali bundles has in that Forma release's
+   `release-manifest.json`. A take of a Forma release writes the line, with `forma-commit.txt` at
+   the release's commit, and the release adds it where no take came since the release before. A
+   later release of Locali carries the line, and names the release to a project on those versions
+   under LOC0030. `./build.ps1 -Part Release` checks the line and the commit agree with Forma's tag.
 2. Dev-Workflows' candidate command dates the changelog entry on `dev` and moves `candidate` to
    `dev`'s tip, so `ci.yml` runs the full gate on it and records what it checked:
 

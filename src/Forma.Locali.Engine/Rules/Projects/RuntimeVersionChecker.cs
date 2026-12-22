@@ -33,7 +33,7 @@ public sealed class RuntimeVersionChecker(LocaliReleases releases, IOptions<Lint
             return;
         }
 
-        var remedy = _releases.FindTargeting(version) is { } release
+        var remedy = _releases.FindTargeting(new Dictionary<string, string> { [LocalizationRuntime.PackageId] = version }) is { } release
             ? $"Locali '{release}' targets '{version}'"
             : $"take the release of Locali that targets '{version}', or the runtime's '{LocalizationRuntime.Version}'";
 

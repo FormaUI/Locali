@@ -754,7 +754,9 @@ every other project on its pin.*
 *Accepted. December 22, 2026. Decided by the maintainer, who approved the design Locali's session proposed the same day
 for [request 4](requests.md#4-a-run-checks-each-localization-package-it-bundles-not-the-core-alone), and chose that
 Locali's next release, `1.0.0-rc.1`, waits for it. Supersedes the matching versions of
-[D12](#d12-one-reader-of-the-format-at-a-forma-release-locali-names).*
+[D12](#d12-one-reader-of-the-format-at-a-forma-release-locali-names). Amended the same day by Locali's session,
+filling a case the design left open: a build also targets the version the Forma source it compiles stamps, so a build
+against Forma's `dev` reads Forma's own projects fully.*
 
 - **Decided:** a run compares the version of each package of Forma's localization runtime Locali bundles with the one
   Locali targets, not the core's alone: `formaui-net.Framework.Culture`, `formaui-net.Framework.Events`,
@@ -768,6 +770,10 @@ Locali's next release, `1.0.0-rc.1`, waits for it. Supersedes the matching versi
   - **Matching.** A run reads the source and the version of each of the four a project's build references, as it
     reads the core's. A package is at the version Locali targets where its version is the one the last line lists for
     it, or the version of the line's Forma release, which a build of that release's source stamps on every package.
+    A package is also at it where its version is the one the Forma source Locali compiles stamps, as its core's
+    assembly declares it. At a release that is the line's Forma release, since the release check holds
+    `forma-commit.txt` to its tag. Between releases a build can compile Forma's `dev`, as CI's run against Forma's tip
+    and a lint of the sibling checkout do, and Forma's projects there carry its version.
   - **The project's status.** A project is mismatched where any of the four it takes from a package is at another
     version, unverified where any comes from a project, an assembly or a package whose version can't be read, and
     matched otherwise. Its analysis is full where each is at the version Locali targets. What a status decides stays

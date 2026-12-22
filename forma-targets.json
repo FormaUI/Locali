@@ -1,3 +1,14 @@
 {
-  "releases": []
+  "releases": [
+    {
+      "locali": "1.0.0-rc.1",
+      "forma": "1.0.0-rc.1",
+      "packages": {
+        "formaui-net.Framework.Culture": "1.0.0-rc.1",
+        "formaui-net.Framework.Events": "1.0.0-rc.1",
+        "formaui-net.Framework.Localization": "1.0.0-rc.1",
+        "formaui-net.Framework.Localization.Json": "1.0.0-rc.1"
+      }
+    }
+  ]
 }

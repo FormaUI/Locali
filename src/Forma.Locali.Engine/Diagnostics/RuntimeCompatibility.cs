@@ -11,7 +11,7 @@ public sealed record RuntimeCompatibility(string Project, LocalizationRuntimeSou
 {
     /// <summary>How far the run can analyse the project: fully where it takes the version Locali targets, partially otherwise.</summary>
     public RuntimeAnalysis Analysis
-        => Version is { } version && LocalizationRuntime.IsTargeted(version) ? RuntimeAnalysis.Full : RuntimeAnalysis.Partial;
+        => Version is { } version && LocalizationRuntime.IsTargeted(LocalizationRuntime.PackageId, version) ? RuntimeAnalysis.Full : RuntimeAnalysis.Partial;
 
     /// <summary>The latest release of Locali that targets the version the project takes, where it is another than this release targets and a release Locali records targets it, or null.</summary>
     public string? LocaliRelease { get; init; }
@@ -29,7 +29,7 @@ public sealed record RuntimeCompatibility(string Project, LocalizationRuntimeSou
 
         var status = runtime is not { Source: LocalizationRuntimeSource.Package, Version: { } version }
             ? RuntimeCompatibilityStatus.Unverified
-            : LocalizationRuntime.IsTargeted(version) ? RuntimeCompatibilityStatus.Matched : RuntimeCompatibilityStatus.Mismatched;
+            : LocalizationRuntime.IsTargeted(LocalizationRuntime.PackageId, version) ? RuntimeCompatibilityStatus.Matched : RuntimeCompatibilityStatus.Mismatched;
 
         return new(project.Path, runtime.Source, runtime.Version, status);
     }
