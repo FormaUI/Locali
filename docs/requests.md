@@ -11,7 +11,7 @@ names that release. The next is L8.
 
 ### L7. A consumer's test of a .NET tool candidate runs that candidate
 
-*Filed with Dev-Workflows on December 22, 2026*
+*Filed with Dev-Workflows on December 22, 2026, as Dev-Workflows' 23*
 
 - **Needed:** [How a consumer tests a candidate](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.3/docs/requests.md#how-a-consumer-tests-a-candidate)
   says how to keep a candidate that is a .NET tool from standing in for another build of the same version. Restoring
