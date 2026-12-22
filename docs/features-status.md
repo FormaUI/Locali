@@ -22,6 +22,7 @@ each CI run.
 | Loading projects on the installed SDK's MSBuild and compiler | [Roslyn Is The SDK's Compiler](../README.md#roslyn-is-the-sdks-compiler) | Implemented | None |
 | The console's output, the JSON report and its coverage | [Output](../README.md#output) | Implemented | None |
 | The package and its release | [Releasing](../README.md#releasing) | Implemented | None |
+| Each localization package Locali bundles, checked at its own version | [Projects on another version of the runtime](linting-rules.md#projects-on-another-version-of-the-runtime) | Implemented | None |
 | Examples of each extension point, held to Locali's report | [Examples design](examples-design.md) | YAML, RESX and F# built | CI's pin, as [below](#examples) |
 
 ## Work that remains
@@ -68,19 +69,6 @@ expected ones.
 
 The examples gate packs Forma's packages from the sibling checkout, which CI checks out at the commit
 `forma-commit.txt` pins, Forma's `1.0.0-rc.1`.
-
-### Each localization package's version
-
-A run checks the version of each Forma localization package Locali bundles against the version the last line of
-`forma-targets.json` lists for it, since Forma's packages carry versions of their own, as
-[request 4](requests.md#4-a-run-checks-each-localization-package-it-bundles-not-the-core-alone) asked and
-[D34](decisions.md#d34-each-package-locali-bundles-checked-at-its-own-version) decided. A project is mismatched
-where any of them is at another version, LOC0030 reports each such package under `--strict-runtime`, and the JSON
-report lists each package's version. The release check holds the line to the release manifest of the Forma release it
-names. Forma's `1.0.0-rc.1`, which Locali targets, is its first release under package versions of their own, and its
-`1.0.0-rc.2` carries the four packages forward at `1.0.0-rc.1`.
-
-**Work that remains:** releasing `1.0.0-rc.1`, which answers request 4.
 
 ## Decisions open
 

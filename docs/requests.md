@@ -16,10 +16,7 @@ release the maintainer plans to answer it in while it's open, and the release th
 
 ### 4. A run checks each localization package it bundles, not the core alone
 
-*Open. Planned for `1.0.0-rc.1`, which waits for it, as
-[D34](decisions.md#d34-each-package-locali-bundles-checked-at-its-own-version) decided. Forma's `1.0.0-rc.1`, which
-Locali targets, is its first release under package versions of their own, and its `1.0.0-rc.2` carries the four
-packages Locali bundles forward at `1.0.0-rc.1`.*
+*Answered in `1.0.0-rc.1`*
 
 - **Needed:** Forma's packages will each carry the version of the latest Forma release that changed it, so
   `formaui-net.Framework.Localization.Json` can move while `formaui-net.Framework.Localization` doesn't, and a project
@@ -32,6 +29,11 @@ packages Locali bundles forward at `1.0.0-rc.1`.*
   `--strict-runtime` covers each component, and a matching Locali release is recommended where one is recorded.
 - **Done when:** a Locali release records the packages of the Forma release it targets and checks each component, and a
   Forma release that changes only other packages leaves a project matched.
+- **Answer:** the last line of `forma-targets.json` lists the version of each package Locali bundles, and the release
+  check holds it to the release manifest of the Forma release it names. A run checks each package a project takes
+  against it, as [D34](decisions.md#d34-each-package-locali-bundles-checked-at-its-own-version) decided: a project
+  is mismatched where any package is at another version, LOC0030 reports each such package under `--strict-runtime`,
+  and the JSON report lists each package's version.
 
 ### 3. A run reads a referenced project's built assembly where design-time builds keep no reference assembly
 
