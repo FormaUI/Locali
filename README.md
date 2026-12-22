@@ -747,8 +747,9 @@ The tag's push runs `release.yml`, Dev-Workflows' release workflow, which its in
 renders from the `release` values in [`dev-workflows.json`](dev-workflows.json). It runs in the
 repository's `release` environment, which admits only `main` and the `v*` tags. It holds the tag
 to the release check, attaches the package `ci.yml` verified to the tag's GitHub release with its
-digest, and publishes it to nuget.org through trusted publishing, as `soyeyalon`, the account
-whose policy names this repository and `release.yml`. A failed publication runs again for the same
+digest, and publishes it to nuget.org through trusted publishing, signed in as `soyeyalon`. The
+`formaui` organization's policy for `formaui-net.Locali` admits only this repository's
+`release.yml`, running in its `release` environment. A failed publication runs again for the same
 tag.
 
 ### Roslyn Is The SDK's Compiler
