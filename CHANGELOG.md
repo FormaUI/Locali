@@ -3,7 +3,7 @@
 Each release of Locali, newest first. An entry is dated when its release is cut, and reads *Unreleased* until then.
 The releases before `1.0.0-preview.11` are recorded by their [tags](https://github.com/FormaUI/Locali/tags) alone.
 
-## `1.0.0-preview.30`
+## `1.0.0-rc.1`
 
 *Unreleased*
 

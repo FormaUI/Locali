@@ -17,7 +17,7 @@ Two things go wrong quietly in a localized codebase, and a build catches neither
 ## Quick Start
 
 The binary is `locali`, shipped on nuget.org as the dotnet tool `formaui-net.Locali`. A repository
-pins it in its tool manifest and restores it, so every machine runs one version; a preview
+pins it in its tool manifest and restores it, so every machine runs one version; a prerelease
 installs only when it's asked for:
 
 ```powershell
