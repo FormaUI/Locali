@@ -61,6 +61,10 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+# The .NET CLI reports its use to Microsoft unless told not to, and a gate connects to nothing but nuget.org. Every
+# process the run starts takes the setting, and a session that runs the script in its own process keeps it afterwards.
+$env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
+
 if ($Full -and $Part -notcontains 'Examples') {
     $Part += 'Examples'
 }
