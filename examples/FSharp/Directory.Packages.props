@@ -11,7 +11,7 @@
         <PackageVersion Include="Contoso.Localization.Yaml" Version="1.0.0-preview.1" />
         <PackageVersion Include="FSharp.Core" Version="11.0.102" />
         <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
-        <PackageVersion Include="YamlDotNet" Version="18.1.1" />
+        <PackageVersion Include="YamlDotNet" Version="18.1.2" />
     </ItemGroup>
 
 </Project>
