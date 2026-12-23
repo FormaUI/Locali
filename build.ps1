@@ -612,7 +612,8 @@ if ($Part -contains 'Examples') {
     while ($pending.Count -gt 0) {
         $project = $pending.Dequeue()
         if ($packed.Add($project)) {
-            dotnet pack $project -c Release -nologo -v:q --artifacts-path (Join-Path $examplesArtifacts 'forma') -o $formaFeed
+            # The feed only gives the examples packages to build against and publishes nothing, so no pack of it validates.
+            dotnet pack $project -c Release -nologo -v:q --artifacts-path (Join-Path $examplesArtifacts 'forma') -o $formaFeed -p:EnablePackageValidation=false
             if ($LASTEXITCODE -ne 0) {
                 throw "dotnet pack failed for $project."
             }
