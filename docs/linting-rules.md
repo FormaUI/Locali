@@ -925,7 +925,7 @@ every project's copies, which no one project shows whole.
 
 **Reports.** An application's file whose name reads both in the application's own namespace and
 as a name of another assembly of the run, where a type of each reads one of its sections: in an
-application `Epica.App` declaring `Epica.App.Forma.Blazor.Components.Bars.FormaToolbar`,
+application `Shop.App` declaring `Shop.App.Forma.Blazor.Components.Bars.FormaToolbar`,
 `.locales/es/Forma.Blazor.Components.Bars.json` with a `FormaToolbar` section answers that type
 and `Forma.Blazor`'s `FormaToolbar` alike. It is reported at the file, naming both readings.
 
