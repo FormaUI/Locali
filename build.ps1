@@ -802,6 +802,8 @@ $consumer = Join-Path $temporaryFolder "locali-package-$([guid]::NewGuid().ToStr
 $sample = Join-Path $consumer 'Sample'
 $previousPackages = $env:NUGET_PACKAGES
 $previousCliHome = $env:DOTNET_CLI_HOME
+$previousAddToolsToPath = $env:DOTNET_ADD_GLOBAL_TOOLS_TO_PATH
+$previousGenerateCertificate = $env:DOTNET_GENERATE_ASPNET_CERTIFICATE
 New-Item -ItemType Directory -Path $sample | Out-Null
 Set-Content -Path (Join-Path $consumer 'Directory.Build.props') -Value '<Project />'
 Set-Content -Path (Join-Path $consumer 'Directory.Build.targets') -Value '<Project />'
@@ -810,6 +812,10 @@ Set-Content -Path (Join-Path $consumer '.editorconfig') -Value 'root = true'
 try {
     $env:NUGET_PACKAGES = Join-Path $consumer 'packages'
     $env:DOTNET_CLI_HOME = $consumer
+    # The SDK's first run in a new CLI home would add its tools folder to the user's PATH and make the HTTPS development
+    # certificate, both outside the folder and kept once it's removed, so neither runs.
+    $env:DOTNET_ADD_GLOBAL_TOOLS_TO_PATH = 'false'
+    $env:DOTNET_GENERATE_ASPNET_CERTIFICATE = 'false'
     Set-Content -Path (Join-Path $consumer 'nuget.config') -Value @"
 <?xml version="1.0" encoding="utf-8"?>
 <configuration>
@@ -858,6 +864,8 @@ try {
 finally {
     $env:NUGET_PACKAGES = $previousPackages
     $env:DOTNET_CLI_HOME = $previousCliHome
+    $env:DOTNET_ADD_GLOBAL_TOOLS_TO_PATH = $previousAddToolsToPath
+    $env:DOTNET_GENERATE_ASPNET_CERTIFICATE = $previousGenerateCertificate
     Remove-Item $consumer -Recurse -Force -ErrorAction SilentlyContinue
 }
 
