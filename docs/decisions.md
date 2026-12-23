@@ -798,6 +798,24 @@ against Forma's `dev` reads Forma's own projects fully.*
   read; settling a package's difference only on the findings resting on it, which needs a map from each rule to the
   packages it calls; releasing `1.0.0-rc.1` first and checking each package in `1.1.0`, after `1.0.0`.
 
+### D35. A session removes Locali's leftovers as it starts
+
+*Implemented. December 23, 2026. Decided by the maintainer, on the list of Locali's first run of `Remove-Leftover`,
+with `-WhatIf`, as Dev-Workflows'
+[Leftovers](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.4/docs/agents.md#leftovers) sets out.*
+
+- **Decided:** the leftovers the first run listed are removed, and from then on a session runs `Remove-Leftover`
+  without `-WhatIf` as it starts.
+  - The first run listed 246 items in the main working tree's `.sandbox`, and no branch, worktree or fault: gate and
+    lint logs, probes, scratch files, test runs' temporary folders, copies of other projects and executed drafts.
+    Nothing in any of them had been written for seven days, and nothing kept them.
+  - The run that removed them removed 284: 38 more of the same kinds had passed the seven days since the listing.
+  - Locali keeps no item with a `.keep` file, holds no linked worktree and locks no worktree slot.
+- **Why:** Dev-Workflows' `1.0.0-rc.4` has a project's first run list its leftovers with `-WhatIf`, and has a session
+  run without it only once the decision record holds the maintainer's word on that list. Every later run then needs
+  no ask.
+- **Turned down:** marking any of the items kept, since no work needs one.
+
 ## Open
 
 No decision is open.
