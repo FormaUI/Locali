@@ -61,7 +61,7 @@ jobs:
       - name: Work out whether dev moved
         id: reach
         if: github.event_name == 'schedule'
-        uses: AlonSoft-net/Dev-Workflows/actions/reach@1d302690f76fd9d919b5fbe70c044e3131612d84 # v1.0.0-rc.4
+        uses: AlonSoft-net/Dev-Workflows/actions/reach@cde30a55210337ba36012fe7cf4b4f89463bd062 # v1.0.0-rc.6
         with:
           parts: 'gate: *'
           commit: ${{ steps.commit.outputs.commit }}

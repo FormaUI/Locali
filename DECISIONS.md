@@ -1,16 +1,16 @@
 # Decisions
 
-The decisions that shape Locali, and the questions still open. Each entry says what was decided, why, and what was
-turned down. An entry from D14 on also says who decided it and when, and carries the maintainer's review once there is
-one. A decision is Accepted until Locali carries it out and Implemented once it does. A decision that changes is
-superseded, never rewritten: its entry stays, marked Superseded and linked to the entry that replaces it, which says
-why the earlier one no longer holds. A change that would reverse a settled decision goes to the maintainer first.
+The decisions that shape Locali. Each entry says what was decided, why, and what was turned down. An entry from D14 on
+also says who decided it and when, and carries the maintainer's review once there is one. The line under each heading
+gives the entry's state, Accepted until Locali carries it out and Implemented once it does, and ends with its force: In
+force, Superseded by the entry that replaces it, or Superseded in part by each entry that replaces a part, naming the
+part. A decision that changes is superseded, never rewritten: its entry stays, and the entry that replaces it links it
+under Supersedes and says why the earlier one no longer holds. A change that would reverse a settled decision goes to
+the maintainer first. A question still open waits in the roadmap's [Needs a decision](docs/roadmap.md#needs-a-decision).
 
-## Settled
+## D1. One vocabulary: localization
 
-### D1. One vocabulary: localization
-
-*Implemented*
+*Implemented · In force*
 
 - **Decided:** Locali and Forma use one family of words for the concept: localization, localizer, localize and
   locale. "Translation" isn't used, even to explain. An entry is a key with its text; a text is what a key maps to;
@@ -21,18 +21,18 @@ why the earlier one no longer holds. A change that would reverse a settled decis
   plausible name at a time.
 - **Turned down:** the Translator, Translation and Translate family beside `IStringLocale`.
 
-### D2. "Callsite" is one word
+## D2. "Callsite" is one word
 
-*Implemented*
+*Implemented · In force*
 
 - **Decided:** the place where code looks a string up is a callsite, in prose and in identifiers alike:
   `ICallsiteRuleChecker`, `CallsiteContext`, a `callsites` parameter, and files named to match.
 - **Why:** one spelling of the concept everywhere in this codebase, which the maintainer chose.
 - **Turned down:** "call site", "call-site" and .NET's own `CallSite` spelling.
 
-### D3. A reserved key is `$` and one lowercase word
+## D3. A reserved key is `$` and one lowercase word
 
-*Implemented*
+*Implemented · In force*
 
 - **Decided:** a key is reserved when it's `$` followed by one lowercase ASCII word and nothing else, as
   `$localization`, `$shared` or a misspelled `$shraed`. A key starting with `$$` is escaped, checked first: the
@@ -42,22 +42,22 @@ why the earlier one no longer holds. A change that would reverse a settled decis
   keeps a brace and brace text holding a space is prose.
 - **Turned down:** reserving the whole `$` prefix, identifier-shaped names or dotted names.
 
-### D4. Locali reads every language the runtime serves
+## D4. Locali reads every language the runtime serves
 
-*Accepted: C#, Visual Basic and Razor are read, and an F# project's locale files; F# code isn't yet*
+*Accepted: C#, Visual Basic and Razor are read, and an F# project's locale files; F# code isn't yet · In force*
 
 - **Decided:** Locali reads C#, Visual Basic and F#. A change to how a project loads, how callsites are found or which
   files a run reads leaves room for another language. A text may say which languages Locali reads today, and never
   presents that as its scope.
 - **Why:** `Forma.Framework.Localization` serves any .NET language, and each language's compiler ships with the SDK:
   Visual Basic's beside C#'s in its Roslyn folder, and `FSharp.Compiler.Service` in its FSharp folder. Running on the
-  SDK's own compiler, as [Roslyn Is The SDK's Compiler](../README.md#roslyn-is-the-sdks-compiler) sets out, holds for
+  SDK's own compiler, as [Roslyn Is The SDK's Compiler](README.md#roslyn-is-the-sdks-compiler) sets out, holds for
   each.
 - **Turned down:** treating a project in another language than C# as out of scope.
 
-### D5. Locali checks the source it's given
+## D5. Locali checks the source it's given
 
-*Implemented*
+*Implemented · In force*
 
 - **Decided:** Locali reports an error only where the runtime will certainly fail, and lists in the run's report each
   lookup it couldn't check, with why. A compiled library counts only through what it ships, its `.locali-hints.json`,
@@ -71,9 +71,9 @@ why the earlier one no longer holds. A change that would reverse a settled decis
   `Forma.Framework.Localization`'s build; warning of what couldn't be checked, which LOC0208, LOC0214 and LOC0215 did
   until `1.0.0-preview.23` moved them into the report's unchecked lookups.
 
-### D6. Locali follows a lookup itself, and never asks code to adapt
+## D6. Locali follows a lookup itself, and never asks code to adapt
 
-*Implemented*
+*Implemented · In force*
 
 - **Decided:** Locali follows a lookup's receiver back to where the runtime decides its type, and a key a parameter
   takes to each call that writes it. It never asks a codebase to change for it: no annotation and no signature change.
@@ -86,9 +86,9 @@ why the earlier one no longer holds. A change that would reverse a settled decis
   `[LocaleSource]` on parameters; a second hint format in files of their own, with a `locali/` folder; an application
   opting into each package's hints.
 
-### D7. Each repository is responsible for itself
+## D7. Each repository is responsible for itself
 
-*Implemented*
+*Implemented · In force*
 
 - **Decided:** Locali lints the sibling Forma alone, as its own check of the runtime it depends on. It never tracks a
   consumer's pin, asks a consumer to upgrade, or lints a consumer's code. It reaches a consumer only as
@@ -98,9 +98,9 @@ why the earlier one no longer holds. A change that would reverse a settled decis
 - **Why:** a consumer decides when it takes a release, and tests a candidate in its own sessions.
 - **Turned down:** tracking consumers' pins, and linting consumers before each release.
 
-### D8. The package is `formaui-net.Locali`
+## D8. The package is `formaui-net.Locali`
 
-*Implemented*
+*Implemented · In force*
 
 - **Decided:** the tool ships on nuget.org as `formaui-net.Locali`: the prefix `formaui-net.` that every package of
   the Forma family shares, then the project's name without `Forma.`. Its command is `locali`.
@@ -108,10 +108,10 @@ why the earlier one no longer holds. A change that would reverse a settled decis
 - **Turned down:** `FormaUI.NET-Locali`, Locali's id until 2026-10-07; `FormaUI.Net.Locali`; and a bare `FormaUI.`
   prefix, which nuget.org wouldn't reserve.
 
-### D9. The published contact is `eyal@formaui.net`
+## D9. The published contact is `eyal@formaui.net`
 
-*Implemented. Its copyright line and notice file superseded on December 16, 2026 by
-[D16](#d16-the-licenses-name-legalalonsoftnet).*
+*Implemented · Superseded in part on December 16, 2026, by [D16](#d16-the-licenses-name-legalalonsoftnet): its copyright
+line and notice file*
 
 - **Decided:** a copyright line, the notice file, the package's metadata and any other published contact name
   `Eyal Alon <eyal@formaui.net>`.
@@ -119,9 +119,9 @@ why the earlier one no longer holds. A change that would reverse a settled decis
 - **Turned down:** the `2site.net` addresses of the retired Locali Community License, which stay stale wherever they're
   found.
 
-### D10. A release tag is `v` and the version
+## D10. A release tag is `v` and the version
 
-*Implemented*
+*Implemented · In force*
 
 - **Decided:** a release tag is `v` followed by the version, as `v1.0.0-preview.11`, Locali's first such tag. The
   tags up to `1.0.0-preview.10` are the bare version, and stay as they are.
@@ -129,9 +129,9 @@ why the earlier one no longer holds. A change that would reverse a settled decis
   name a tag so, and a release tag never moves.
 - **Turned down:** bare-version tags, the rule until `1.0.0-preview.10`, and renaming the bare tags.
 
-### D11. Forma's runtime at a pinned commit
+## D11. Forma's runtime at a pinned commit
 
-*Implemented*
+*Implemented · In force*
 
 - **Decided:** CI builds Locali and lints Forma at the Forma commit `forma-commit.txt` names, and a Locali commit of
   its own, `build: take Forma <commit>`, moves it, as a release is taken. Each scheduled run also builds `dev` against
@@ -142,12 +142,12 @@ why the earlier one no longer holds. A change that would reverse a settled decis
   with no change of Locali's, and a release's full gate could pass or fail by when it ran.
 - **Turned down:** building CI against the tip of Forma's `dev`.
 
-### D12. One reader of the format, at a Forma release Locali names
+## D12. One reader of the format, at a Forma release Locali names
 
-*Implemented. Its project's backend superseded on December 16, 2026 by
-[D14](#d14-each-file-read-through-the-formats-of-the-build-that-reads-it). Its matching versions superseded on
-December 22, 2026 by [D34](#d34-each-package-locali-bundles-checked-at-its-own-version), for each package Locali
-bundles.*
+*Implemented · Superseded in part on December 16, 2026, by
+[D14](#d14-each-file-read-through-the-formats-of-the-build-that-reads-it): its project's backend · Superseded in part on
+December 22, 2026, by [D34](#d34-each-package-locali-bundles-checked-at-its-own-version): its matching versions, for
+each package Locali bundles*
 
 - **Decided:** Forma reads the format, and Locali lints what it reads.
   - **One parser.** `Forma.Framework.Localization` adds `ILocaleFileInspector` beside an unchanged
@@ -198,10 +198,10 @@ bundles.*
   folders' git trees as proof that two sources build the same runtime; a lint run that reaches the network; a version
   difference as an error or a warning by default; lowering every rule's severity for a project on another version.
 
-### D13. Only a diagnostic fails a run
+## D13. Only a diagnostic fails a run
 
 *Implemented. [D14](#d14-each-file-read-through-the-formats-of-the-build-that-reads-it) adds a fifth notice, an
-unavailable format.*
+unavailable format. · In force*
 
 - **Decided:** a diagnostic, an error or a warning, says that something is known to be wrong, and only a diagnostic
   fails a run, at the severity `--severity` selects. Everything else a run says is a notice, which never fails it:
@@ -225,16 +225,17 @@ unavailable format.*
 - **Turned down:** switches that hide or allow inconclusive findings and obsolete notices, since neither fails a run;
   an obsolete notice as a warning, or under a code; the console listing every inconclusive finding by default.
 
-### D14. Each file read through the formats of the build that reads it
+## D14. Each file read through the formats of the build that reads it
 
 *Implemented. December 16, 2026. Decided by the maintainer, who approved, with the refinements below, the design
-Locali's session proposed on December 15, and overturned its proposal to leave a format selection out. Supersedes the
-project's backend of [D12](#d12-one-reader-of-the-format-at-a-forma-release-locali-names). Its formats for each
-extension superseded on December 16, 2026 by [D15](#d15-one-format-for-each-application). Amended the same day by
-Locali's session, filling two cases the design left open: a loaded backend that throws reading or inspecting a file is
-LOC0033 at that file, and a library applications of the run reference is read in their readings alone, under the rule
-that a rule fires only where the failure is certain. Its discovery superseded on December 16, 2026 by
-[D18](#d18-every-format-a-projects-build-gives-each-file-through-its-own).*
+Locali's session proposed on December 15, and overturned its proposal to leave a format selection out. Amended the same
+day by Locali's session, filling two cases the design left open: a loaded backend that throws reading or inspecting a
+file is LOC0033 at that file, and a library applications of the run reference is read in their readings alone, under the
+rule that a rule fires only where the failure is certain. · Superseded in part on December 16, 2026, by
+[D15](#d15-one-format-for-each-application): its formats for each extension · Superseded in part on December 16, 2026,
+by [D18](#d18-every-format-a-projects-build-gives-each-file-through-its-own): its discovery*
+
+- **Supersedes:** in part [D12](#d12-one-reader-of-the-format-at-a-forma-release-locali-names): its project's backend
 
 - **Decided:** a run reads each locale file through the format its runtime reads it with, found from what each
   project's build resolves, without running code to find it.
@@ -328,12 +329,13 @@ that a rule fires only where the failure is certain. Its discovery superseded on
   every rule that reads a project's files silent when one of its formats is unavailable; reading a library on its own
   beside the readings of the applications that reference it, whose findings would hold for no runtime of the run.
 
-### D15. One format for each application
+## D15. One format for each application
 
-*Superseded on December 16, 2026 by [D18](#d18-every-format-a-projects-build-gives-each-file-through-its-own), once
-Forma's runtime read every format an application's build records. Decided by the maintainer the same day, who chose,
-of the two ways Locali's session proposed, to match the runtime. Supersedes the formats for each extension of
-[D14](#d14-each-file-read-through-the-formats-of-the-build-that-reads-it).*
+*Decided by the maintainer on December 16, 2026, who chose, of the two ways Locali's session proposed, to match the
+runtime. Replaced the same day, once Forma's runtime read every format an application's build records. · Superseded on
+December 16, 2026, by [D18](#d18-every-format-a-projects-build-gives-each-file-through-its-own)*
+
+- **Supersedes:** in part [D14](#d14-each-file-read-through-the-formats-of-the-build-that-reads-it): its formats for each extension
 
 - **Decided:** a project reads its locale files through one format, the one its application's runtime registers, as
   Forma's runtime does.
@@ -354,22 +356,23 @@ of the two ways Locali's session proposed, to match the runtime. Supersedes the 
 - **Turned down:** one format for each extension, as D14 had it; asking Forma for a factory that reads each extension
   through its own format, which changes the runtime to fit the linter.
 
-### D16. The licenses name `legal@alonsoft.net`
+## D16. The licenses name `legal@alonsoft.net`
 
-*Implemented. December 16, 2026. Decided by the maintainer. Supersedes the copyright line and the notice file of
-[D9](#d9-the-published-contact-is-eyalformauinet).*
+*Implemented. December 16, 2026. Decided by the maintainer. · In force*
+
+- **Supersedes:** in part [D9](#d9-the-published-contact-is-eyalformauinet): its copyright line and notice file
 
 - **Decided:** a copyright line and the notice file name `Eyal Alon <legal@alonsoft.net>`. The package's metadata and
   any other published contact keep D9's `eyal@formaui.net`.
 - **Why:** the maintainer asked for the licenses to name it.
 - **Turned down:** `eyal@formaui.net`, D9's address, in the licenses.
 
-### D17. A project the run can't see whole is read through its choice
+## D17. A project the run can't see whole is read through its choice
 
-*Superseded on December 16, 2026 by [D18](#d18-every-format-a-projects-build-gives-each-file-through-its-own), which
-asks each project's build for its formats. Proposed by Locali's session the same day, under the rule that a rule fires
-only where the failure is certain, once a review of [D15](#d15-one-format-for-each-application)'s first step found the
-case D15 leaves open, and confirmed by Eyal Alon.*
+*Proposed by Locali's session on December 16, 2026, under the rule that a rule fires only where the failure is certain,
+once a review of [D15](#d15-one-format-for-each-application)'s first step found the case D15 leaves open, and confirmed
+by Eyal Alon. Replaced the same day by D18, which asks each project's build for its formats. · Superseded on December
+16, 2026, by [D18](#d18-every-format-a-projects-build-gives-each-file-through-its-own)*
 
 - **Decided:** the run can't see every format a project resolves where the project was loaded without its restore
   output, where it would not load, as with every project in a language Locali doesn't read, or where it references an
@@ -388,20 +391,19 @@ case D15 leaves open, and confirmed by Eyal Alon.*
   - Reading a project in a language Locali doesn't read through Forma's JSON, since it reports files the application
     never reads wherever that application registers another format.
   - Reading the formats an F# project's references declare in this change. That is part of reading F#, as the
-    [features status](features-status.md#f-projects) records.
+    [roadmap](docs/roadmap.md#proposed) records.
 
-### D18. Every format a project's build gives, each file through its own
+## D18. Every format a project's build gives, each file through its own
 
 *Implemented. December 16, 2026. Decided by the maintainer, who approved the design Locali's session proposed once
-Forma's answer to Locali's request L3, released in its `1.0.0-preview.32`, read every format an application's
-build records, with the two additions the session asked about: F# projects' builds asked too, and a rule for a JSON
-file no format reads. Supersedes the discovery of
-[D14](#d14-each-file-read-through-the-formats-of-the-build-that-reads-it),
-[D15](#d15-one-format-for-each-application) and
-[D17](#d17-a-project-the-run-cant-see-whole-is-read-through-its-choice). Amended the same day by Locali's
-session, filling a case the design left open: a library's files in an application's reading are those its build
-hands the application that the application's formats read: the files of its own formats and each it embeds by
-name.*
+Forma's answer to Locali's request L3, released in its `1.0.0-preview.32`, read every format an application's build
+records, with the two additions the session asked about: F# projects' builds asked too, and a rule for a JSON file no
+format reads. Amended the same day by Locali's session, filling a case the design left open: a library's files in an
+application's reading are those its build hands the application that the application's formats read: the files of its
+own formats and each it embeds by name. · In force*
+
+- **Supersedes:** in part [D14](#d14-each-file-read-through-the-formats-of-the-build-that-reads-it): its discovery
+- **Supersedes:** [D15](#d15-one-format-for-each-application) and [D17](#d17-a-project-the-run-cant-see-whole-is-read-through-its-choice)
 
 - **Decided:** a run reads each project's locale files through every format the project's build gives, each file
   through the format whose extension its name ends with, as Forma's runtime does.
@@ -447,17 +449,17 @@ name.*
   project's locale files unread until Locali reads F#; leaving a JSON file no format reads to the findings at its
   lookups.
 
-### D19. Examples that prove the extension points, held to Locali's exact report
+## D19. Examples that prove the extension points, held to Locali's exact report
 
 *Accepted. December 17, 2026. Decided by the maintainer, who approved the design Locali's session proposed with five
 refinements and one rule of their own. The refinements: F#'s three capabilities told apart, a format reaching an
 application through its library alone, an exact report defined, each example usable alone, and the build's guarantees
 stated as they hold. The rule: the examples consume public API alone. The maintainer had already asked for RESX to stay,
-for adoption, as a format a host builds and Locali diagnoses, never one Forma ships.*
+for adoption, as a format a host builds and Locali diagnoses, never one Forma ships. · In force*
 
 - **Decided:** Locali keeps three examples under `examples/`. Each is a solution a host could ship, and proves an
   extension point of Forma's localization, that Forma's build and runtime carry it, and that Locali reads it as the
-  runtime does. The [examples design](examples-design.md) sets them out.
+  runtime does. The [examples design](docs/accepted/examples-design.md) sets them out.
   - **YAML** proves a third party's format: declared once in its own project file, it reaches each project through
     its package, a library's and a locale pack's files are embedded by Forma's build, and an application reads JSON
     and YAML together. The format reaches the application through its library alone, never a reference of its own.
@@ -494,9 +496,9 @@ for adoption, as a format a host builds and Locali diagnoses, never one Forma sh
   package's build files; whole messages compared, so a message's rewording would fail an example it doesn't concern;
   an IStringLocalizer adapter example in RESX's place, since RESX is where a host's existing localization starts.
 
-### D20. A project whose code the run doesn't read is disclosed
+## D20. A project whose code the run doesn't read is disclosed
 
-*Implemented. December 17, 2026. Decided by the maintainer, in reviewing D19's F# example.*
+*Implemented. December 17, 2026. Decided by the maintainer, in reviewing D19's F# example. · In force*
 
 - **Decided:** a run lists each project whose code it doesn't read, which is an F# project or one whose build never
   reaches its compiler, saying its lookups go unchecked, in the console's summary and in the report. The list is a
@@ -507,10 +509,11 @@ for adoption, as a format a host builds and Locali diagnoses, never one Forma sh
   project. Coverage counts the lookups the run finds, so an F# project's lookups go uncounted and unseen.
 - **Turned down:** listing each F# lookup, which takes reading F# code; staying silent, as D18 left it.
 
-### D21. An application reads the locale packs its build records
+## D21. An application reads the locale packs its build records
 
-*Implemented. December 17, 2026. Decided by the maintainer, on what D19's YAML example found: a pack its store references
-as a project, which the store's build doesn't record, is never read at run time, while a run read it.*
+*Implemented. December 17, 2026. Decided by the maintainer, on what D19's YAML example found: a pack its store
+references as a project, which the store's build doesn't record, is never read at run time, while a run read it. · In
+force*
 
 - **Decided:** an application's reading takes a locale pack only where the application's build, or that of an
   assembly it references, records it, with the `LocalePackAttribute` Forma's runtime reads the application's packs
@@ -525,10 +528,10 @@ as a project, which the store's build doesn't record, is never read at run time,
   runtime certainly never reads the pack; reading a marked application's own records alone, since its runtime reads
   each marked assembly's where no entry assembly starts it, as on Android and iOS.
 
-### D22. An ICU expression is reported where it's written
+## D22. An ICU expression is reported where it's written
 
 *Implemented. December 17, 2026. Decided by the maintainer, on what D19's YAML example found: a plural written in ICU
-MessageFormat rendered as written in every culture, and no rule reported it.*
+MessageFormat rendered as written in every culture, and no rule reported it. · In force*
 
 - **Decided:** LOC0110 in a text and LOC0206 in a key report an expression in ICU MessageFormat's shape: a brace
   opening on an argument, a comma, `plural`, `select` or `selectordinal`, a comma, then a category opening its text in
@@ -539,12 +542,12 @@ MessageFormat rendered as written in every culture, and no rule reported it.*
   it, though no prose writes an argument, its kind and a category opening its text in braces.
 - **Turned down:** leaving both rules silent, as their silence on a brace holding a space left them.
 
-### D23. A file no format reads, of every format the run knows
+## D23. A file no format reads, of every format the run knows
 
 *Implemented. December 17, 2026. Decided by the maintainer, on what D19's YAML example found: a locale pack taking its
 format's package without the package's build assets built no pack and embedded none of its YAML files, and the run
-reported only LOC0128, at the application that references the pack, rather than the reference that dropped the
-format.*
+reported only LOC0128, at the application that references the pack, rather than the reference that dropped the format. ·
+In force*
 
 - **Decided:** LOC0127, renamed "A locale file no format reads", reports a file of any format the run knows, in a
   project on a later runtime than `1.0.0-preview.31` whose build gives no format for the file's extension, where the
@@ -560,11 +563,11 @@ format.*
   pack alone and not a library whose reference drops a format's build files; keeping LOC0128 alone, which names the
   application rather than the reference to fix.
 
-### D24. A file the build compiles into a resource is no locale file
+## D24. A file the build compiles into a resource is no locale file
 
 *Implemented. December 17, 2026. Decided by Locali's session, on what D19's RESX example found: the run read the
 designer's `Properties/Resources.he.resx` as a RESX locale file of the application, and reported LOC0101 at it, though
-the build compiles it into a binary resource no format reads.*
+the build compiles it into a binary resource no format reads. · In force*
 
 - **Decided:** a file a project's build compiles into a binary resource, rather than embedding it as written, is none
   of the project's locale files and reaches no application's reading, whatever its extension. The build compiles each
@@ -577,11 +580,11 @@ the build compiles it into a binary resource no format reads.*
   compiled resource with neither; excluding the designer's files in the RESX example, which hides the gap from every
   host keeping RESX.
 
-### D25. The compilation holds the sources a build gives the compiler
+## D25. The compilation holds the sources a build gives the compiler
 
 *Implemented. December 17, 2026. Decided by the maintainer, on what D19's RESX example found: a lookup passing a value
 of the class the SDK generates for a designer's `.resx` file didn't compile in the run, since the build Locali runs to
-load a project stopped before the SDK generates the class, and the run never saw the lookup.*
+load a project stopped before the SDK generates the class, and the run never saw the lookup. · In force*
 
 - **Decided:** the build Locali runs to load a project runs the SDK's `ResGen` ahead of the compiler, so the
   compilation holds each strongly typed resource class the SDK generates, as a build's does. The step writes what a
@@ -594,12 +597,12 @@ load a project stopped before the SDK generates the class, and the run never saw
   `PrepareResources`, whose WPF markup passes, which a Windows MAUI project imports, need the assembly a load never
   builds and fail its load.
 
-### D26. A run never narrows its analysis silently
+## D26. A run never narrows its analysis silently
 
 *Implemented. December 17, 2026. Decided by the maintainer, on what D19's RESX example found: a lookup the compilation
-couldn't bind went uncounted, and a build error loading the application, a package path past the 259 characters
-Windows reads without long paths, left a reference out without a word, so five lookups went unseen while the run
-reported every lookup it found checked.*
+couldn't bind went uncounted, and a build error loading the application, a package path past the 259 characters Windows
+reads without long paths, left a reference out without a word, so five lookups went unseen while the run reported every
+lookup it found checked. · In force*
 
 - **Decided:** where a run can't analyze something it would ordinarily check, it discloses what it left unchecked and
   why, as far as it can tell, in every language, format and project type it reads. The disclosure stands in the
@@ -615,12 +618,12 @@ reported every lookup it found checked.*
   never had. A run that says nothing of what it skipped reads as one that checked it.
 - **Turned down:** disclosing an unbound lookup alone; keeping a run silent about either.
 
-### D27. A locale file the build compiles is reported
+## D27. A locale file the build compiles is reported
 
 *Implemented. December 17, 2026. Decided by the maintainer, on what D19's RESX example found: a `.resx` locale file
 outside `.locales`, which the SDK's default items take, is compiled into a resource no format reads, and once
 [D24](#d24-a-file-the-build-compiles-into-a-resource-is-no-locale-file) leaves it out of every reading nothing names the
-cause.*
+cause. · In force*
 
 - **Decided:** a warning rule reports a file carrying the marker of a format the run knows that its project's build
   compiles into a binary resource, since no format reads it. The rule reads what the build does with the file and the
@@ -629,11 +632,11 @@ cause.*
   in the source language with nothing saying why.
 - **Turned down:** leaving the cause to the findings at the file's lookups.
 
-### D28. Forma's adapter registered after Microsoft's localization is reported
+## D28. Forma's adapter registered after Microsoft's localization is reported
 
 *Implemented. December 17, 2026. Decided by the maintainer, on what D19's RESX example found: an application registering
 Forma's adapter for `IStringLocalizer` after Microsoft's localization has Microsoft's localizer answer every lookup, and
-no rule reported it.*
+no rule reported it. · In force*
 
 - **Decided:** a warning rule reports a call to `AddFormaStringLocalizerAdapter` that runs after a call registering
   Microsoft's localization, `AddLocalization` or `AddViewLocalization` among them, on the same service collection:
@@ -646,11 +649,11 @@ no rule reported it.*
   does nothing at all, so every lookup renders in the source language.
 - **Turned down:** reporting an order the run can't establish, which would be a false positive.
 
-### D29. Forma's adapter answers each application apart
+## D29. Forma's adapter answers each application apart
 
 *Implemented. December 17, 2026. Decided by the session building D28, on the independent review of it: one run lints
 several applications, and a run-wide answer let one application's registrations decide another's lookups, while a
-pattern on the name took a call registering nothing, `AddRequestLocalization`, for Microsoft's localization.*
+pattern on the name took a call registering nothing, `AddRequestLocalization`, for Microsoft's localization. · In force*
 
 - **Decided:** whether Forma's adapter answers a lookup through `IStringLocalizer` is answered for each application
   running it, and the lookup is checked where the adapter answers in any of them. An application is a project of
@@ -667,10 +670,10 @@ pattern on the name took a call registering nothing, `AddRequestLocalization`, f
 - **Turned down:** one answer for the whole run; taking any call in Microsoft's namespace whose name ends in
   `Localization`.
 
-### D30. A reference the loading build leaves out is reported
+## D30. A reference the loading build leaves out is reported
 
-*Implemented. December 17, 2026. Decided by the session building D26, on the independent review of it: a reference
-the loading build couldn't resolve was reported only where the project treats MSBuild's warnings as errors.*
+*Implemented. December 17, 2026. Decided by the session building D26, on the independent review of it: a reference the
+loading build couldn't resolve was reported only where the project treats MSBuild's warnings as errors. · In force*
 
 - **Decided:** LOC0035 also reports a project whose loading build left out a reference it couldn't resolve, as the
   warnings MSB3245, MSB3246, MSB3106 and MSB9008 say, naming the warning where the build reported no error. The
@@ -682,10 +685,10 @@ the loading build couldn't resolve was reported only where the project treats MS
 - **Turned down:** leaving a reference left out with a warning undisclosed; running the resource step after the
   compiler.
 
-### D31. A run compiles an F# reference no build has written
+## D31. A run compiles an F# reference no build has written
 
 *Implemented. December 17, 2026. Decided by the maintainer, on what the F# example found: in a tree never built, a C#
-lookup on an F# library's type went unchecked, since the run compiles no F#.*
+lookup on an F# library's type went unchecked, since the run compiles no F#. · In force*
 
 - **Decided:** where a C# or Visual Basic project of the run references an F# project whose assembly no build has
   written, the run compiles the F# project's reference assembly with the SDK's F# compiler, from the arguments the F#
@@ -705,11 +708,11 @@ lookup on an F# library's type went unchecked, since the run compiles no F#.*
   project no build has written; reporting the compiler's failure as LOC0035, which a restore or a referenced assembly
   out of date on disk raises where a build, which brings them up to date first, succeeds.
 
-### D32. A lookup on a project the run doesn't read counts unchecked
+## D32. A lookup on a project the run doesn't read counts unchecked
 
 *Implemented. December 17, 2026. Decided by the maintainer, on what the F# work found: a run given an application's
 project read none of the locale files of a library beside it, yet counted the lookups on the library's types fully
-checked.*
+checked. · In force*
 
 - **Decided:** a run reads the locale files beneath the folder it was given, so a lookup on a type of a project lying
   beyond that folder, or excluded from it, counts unchecked under `unreadProject`, naming the project, whether the
@@ -731,10 +734,10 @@ checked.*
   given one project reads and, in a built tree, evaluates each referenced project; keeping the run as it was and
   documenting that a run given one project checks its lookups against its own folder alone.
 
-### D33. Locali takes Dev-Workflows' rc.3 once Forma releases 1.0.0-rc.1
+## D33. Locali takes Dev-Workflows' rc.3 once Forma releases 1.0.0-rc.1
 
 *Implemented. December 21, 2026. Decided by the maintainer, when Dev-Workflows released `1.0.0-rc.3` for Forma and left
-every other project on its pin.*
+every other project on its pin. · In force*
 
 - **Decided:** once Forma releases `1.0.0-rc.1`, Locali takes Dev-Workflows' `1.0.0-rc.3`, whole, in a commit of its
   own, and then Forma's `1.0.0-rc.1`, in a commit of its own, as [D11](#d11-formas-runtime-at-a-pinned-commit) sets
@@ -744,19 +747,20 @@ every other project on its pin.*
   - rc.3's release check holds a release to the repository's `release` environment, which admits only `main` and the
     `v*` tags, so the environment exists before Locali's first release on rc.3.
 - **Why:** Dev-Workflows released rc.3 for Forma, which takes it first. Locali needs it for
-  [request 4](requests.md#4-a-run-checks-each-localization-package-it-bundles-not-the-core-alone), which reads the
+  [request 4](REQUESTS.md#4-a-run-checks-each-localization-package-it-bundles-not-the-core-alone), which reads the
   version of each package a Forma release records, and a Forma release's packages can differ in version from its
   first release on rc.3.
 - **Turned down:** staying on rc.1 until Locali's own work needs rc.3, as Dev-Workflows' notice of the release left it.
 
-### D34. Each package Locali bundles checked at its own version
+## D34. Each package Locali bundles checked at its own version
 
-*Implemented. December 22, 2026. Decided by the maintainer, who approved the design Locali's session proposed the same day
-for [request 4](requests.md#4-a-run-checks-each-localization-package-it-bundles-not-the-core-alone), and chose that
-Locali's next release, `1.0.0-rc.1`, waits for it. Supersedes the matching versions of
-[D12](#d12-one-reader-of-the-format-at-a-forma-release-locali-names). Amended the same day by Locali's session,
-filling a case the design left open: a build also targets the version the Forma source it compiles stamps, so a build
-against Forma's `dev` reads Forma's own projects fully.*
+*Implemented. December 22, 2026. Decided by the maintainer, who approved the design Locali's session proposed the same
+day for [request 4](REQUESTS.md#4-a-run-checks-each-localization-package-it-bundles-not-the-core-alone), and chose that
+Locali's next release, `1.0.0-rc.1`, waits for it. Amended the same day by Locali's session, filling a case the design
+left open: a build also targets the version the Forma source it compiles stamps, so a build against Forma's `dev` reads
+Forma's own projects fully. · In force*
+
+- **Supersedes:** in part [D12](#d12-one-reader-of-the-format-at-a-forma-release-locali-names): its matching versions
 
 - **Decided:** a run compares the version of each package of Forma's localization runtime Locali bundles with the one
   Locali targets, not the core's alone: `formaui-net.Framework.Culture`, `formaui-net.Framework.Events`,
@@ -798,11 +802,12 @@ against Forma's `dev` reads Forma's own projects fully.*
   read; settling a package's difference only on the findings resting on it, which needs a map from each rule to the
   packages it calls; releasing `1.0.0-rc.1` first and checking each package in `1.1.0`, after `1.0.0`.
 
-### D35. A session removes Locali's leftovers as it starts
+## D35. A session removes Locali's leftovers as it starts
 
-*Implemented. December 23, 2026. Decided by the maintainer, on the list of Locali's first run of `Remove-Leftover`,
-with `-WhatIf`, as Dev-Workflows'
-[Leftovers](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.4/docs/agents.md#leftovers) sets out.*
+*Implemented. December 23, 2026. Decided by the maintainer, on the list of Locali's first run of `Remove-Leftover`, with
+`-WhatIf`, as Dev-Workflows'
+[Leftovers](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.4/docs/agents.md#leftovers) sets out. · In
+force*
 
 - **Decided:** the leftovers the first run listed are removed, and from then on a session runs `Remove-Leftover`
   without `-WhatIf` as it starts.
@@ -816,6 +821,27 @@ with `-WhatIf`, as Dev-Workflows'
   no ask.
 - **Turned down:** marking any of the items kept, since no work needs one.
 
-## Open
 
-No decision is open.
+## D36. Locali takes Dev-Workflows' rc.6 and the documentation standard now
+
+*Implemented. December 25, 2026. Decided by the maintainer, who had every project take Dev-Workflows' `1.0.0-rc.6` once
+its current work ends, and gave Locali's take, which no session of its own carries, to Dev-Workflows' session. · In
+force*
+
+- **Decided:** Locali takes Dev-Workflows' `1.0.0-rc.6` from `1.0.0-rc.4`, whole, in a commit of its own, and adopts
+  the documentation standard in that commit, as
+  [Adopting it](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.6/docs/records.md#adopting-it) sets out.
+  - Its decision record and requests sit at the root, as `DECISIONS.md` and `REQUESTS.md`, and the examples design in
+    `docs/accepted/`, which [D19](#d19-examples-that-prove-the-extension-points-held-to-localis-exact-report) approved.
+  - [The roadmap](docs/roadmap.md) replaces the features status. Each of Locali's releases is a row, with the model
+    time `Measure-WorkTime` gives between its tags, and each piece of work the features status left open whose state
+    no record settles reads *Unknown*.
+  - The README is pinned, since the package ships it, and links into the repository at the release being made, the
+    version the tool's project declares. The documents' check, `build.ps1 -Part Documents` and CI's documents job, names
+    that release and the README.
+  - A push to `candidate` still runs the whole gate. Locali's gate is one part, which every change reaches, so the
+    reach a push to `candidate` would work out gives the whole gate either way.
+- **Why:** the maintainer holds every project to one standard, and a project adopts it in the commit that takes its
+  first release from `1.0.0-rc.5` on.
+- **Turned down:** taking it much later, as the maintainer first left Locali; calling `actions/reach` on a push to
+  `candidate`, which adds a step and changes nothing while the gate is one part.

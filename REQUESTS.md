@@ -1,7 +1,7 @@
 # Requests
 
 The requests between Locali and other projects, as Dev-Workflows'
-[Requests](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.4/docs/requests.md) sets out. Each says
+[Requests](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.6/docs/requests.md) sets out. Each says
 what was needed, never which consumer asked.
 
 ## Filed with other projects
@@ -31,7 +31,7 @@ release the maintainer plans to answer it in while it's open, and the release th
   Forma release that changes only other packages leaves a project matched.
 - **Answer:** the last line of `forma-targets.json` lists the version of each package Locali bundles, and the release
   check holds it to the release manifest of the Forma release it names. A run checks each package a project takes
-  against it, as [D34](decisions.md#d34-each-package-locali-bundles-checked-at-its-own-version) decided: a project
+  against it, as [D34](DECISIONS.md#d34-each-package-locali-bundles-checked-at-its-own-version) decided: a project
   is mismatched where any package is at another version, LOC0030 reports each such package under `--strict-runtime`,
   and the JSON report lists each package's version.
 

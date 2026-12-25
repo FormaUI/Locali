@@ -1,6 +1,6 @@
 # Examples Design
 
-The design of Locali's examples, as [D19](decisions.md#d19-examples-that-prove-the-extension-points-held-to-localis-exact-report)
+The design of Locali's examples, as [D19](../../DECISIONS.md#d19-examples-that-prove-the-extension-points-held-to-localis-exact-report)
 decided: what each example proves, how it's laid out, how Locali is held to an exact report over it, and how the
 examples gate builds and checks them. It's for whoever builds or changes an example. A reader who wants to use an
 example reads that example's own README.
@@ -118,7 +118,7 @@ F# proves what Locali reads of a project whose code it can't compile, and proves
 | --- | --- |
 | Reading an F# project's locale files | Supported: read in the reading of each application referencing it |
 | Checking a C# lookup against an F# type's entries | Supported |
-| Checking a lookup written in F# | Unsupported, and disclosed at the project level, as [D20](decisions.md#d20-a-project-whose-code-the-run-doesnt-read-is-disclosed) sets out |
+| Checking a lookup written in F# | Unsupported, and disclosed at the project level, as [D20](../../DECISIONS.md#d20-a-project-whose-code-the-run-doesnt-read-is-disclosed) sets out |
 
 | Project | What it is |
 | --- | --- |

@@ -37,13 +37,24 @@ jobs:
     if: inputs.gate
     runs-on: ubuntu-latest
     steps:
+      # A link at a commit resolves in the repository's history, which the whole history checked out gives.
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.commit }}
+          fetch-depth: 0
 
-      - name: Check the documents' links
-        uses: AlonSoft-net/Dev-Workflows/actions/documents@1d302690f76fd9d919b5fbe70c044e3131612d84 # v1.0.0-rc.4
+      # The package ships the README, which links into the repository at the release being made, the version the
+      # tool's project declares.
+      - name: Name the release being made
+        id: release
+        shell: pwsh
+        run: Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "release=v$(([xml] (Get-Content -Raw -LiteralPath src/Forma.Locali/Forma.Locali.csproj)).SelectSingleNode('//PropertyGroup/Version').InnerText)"
+
+      - name: Check the documents
+        uses: AlonSoft-net/Dev-Workflows/actions/documents@cde30a55210337ba36012fe7cf4b4f89463bd062 # v1.0.0-rc.6
         with:
+          release: ${{ steps.release.outputs.release }}
+          pinned: README.md
           exclude: .git .sandbox artifacts bin obj
 
   code:
@@ -122,7 +133,7 @@ jobs:
       # The release holds itself to this record: the commit checked, the version it declares, and each package kept.
       - name: Record the gate
         if: runner.os == 'Linux' && env.RELEASED == 'true'
-        uses: AlonSoft-net/Dev-Workflows/actions/gate-record@1d302690f76fd9d919b5fbe70c044e3131612d84 # v1.0.0-rc.4
+        uses: AlonSoft-net/Dev-Workflows/actions/gate-record@cde30a55210337ba36012fe7cf4b4f89463bd062 # v1.0.0-rc.6
         with:
           path: Forma.Locali
           version-command: "([xml] (Get-Content src/Forma.Locali/Forma.Locali.csproj)).SelectSingleNode('//PropertyGroup/Version').InnerText"

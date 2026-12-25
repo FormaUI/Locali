@@ -34,8 +34,8 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
 - A run checks the version of each package of Forma's localization runtime Locali bundles,
   `formaui-net.Framework.Culture`, `formaui-net.Framework.Events`, `formaui-net.Framework.Localization` and
   `formaui-net.Framework.Localization.Json`, against the version Locali targets of it, which each line of
-  `forma-targets.json` lists as `packages`, as [request 4](docs/requests.md#4-a-run-checks-each-localization-package-it-bundles-not-the-core-alone)
-  asked and [D34](docs/decisions.md#d34-each-package-locali-bundles-checked-at-its-own-version) decides.
+  `forma-targets.json` lists as `packages`, as [request 4](REQUESTS.md#4-a-run-checks-each-localization-package-it-bundles-not-the-core-alone)
+  asked and [D34](DECISIONS.md#d34-each-package-locali-bundles-checked-at-its-own-version) decides.
 - The JSON report names the Forma release whose localization runtime Locali targets, as `localizationRuntime`, and the
   version it targets of each package it bundles, as `localizationPackages`. It lists under `runtimeCompatibility` each
   project's reference to the runtime's core, with its `packages`, each package Locali bundles that the project takes,
@@ -62,7 +62,7 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   of the runtime or unverified, by its path, as [Output](README.md#output) shows. The run's outcome is the same.
 - A locale file is read through the runtime's own format, which inspects it with the parser the runtime reads it
   with, in place of a JSON reader of Locali's own, as
-  [D12](docs/decisions.md#d12-one-reader-of-the-format-at-a-forma-release-locali-names) decides. A rule reporting what
+  [D12](DECISIONS.md#d12-one-reader-of-the-format-at-a-forma-release-locali-names) decides. A rule reporting what
   the runtime refuses a file for reports exactly what the format finds, where the format places it: JSON that doesn't
   read is [LOC0100](docs/linting-rules.md#loc0100--not-readable-json) where parsing stops rather than at the file's
   start, a value after the file's object is LOC0100 at that value, and a `$shared` that isn't an object is
@@ -77,7 +77,7 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   and a warning where the runtime reads the file regardless.
 - A project's locale files are read through every format its build gives through Forma's `GetLocaleFileFormats`
   target, each file through the one whose extension its name ends with, as
-  [D18](docs/decisions.md#d18-every-format-a-projects-build-gives-each-file-through-its-own) decides and
+  [D18](DECISIONS.md#d18-every-format-a-projects-build-gives-each-file-through-its-own) decides and
   [Each project's formats](docs/linting-rules.md#each-projects-formats) sets out. A project on Forma's runtime
   `1.0.0-preview.31` or earlier, or compiling against none, reads its `.json` files as before. A project on a later
   runtime whose build gives no format has no locale file, and one whose build can't say its formats, as one loaded
@@ -87,27 +87,27 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   locale files.
 - A file the project's build compiles into a binary resource, as the SDK compiles a designer's
   `Properties/Resources.he.resx`, is not one of its locale files and reaches no application's reading, as
-  [D24](docs/decisions.md#d24-a-file-the-build-compiles-into-a-resource-is-no-locale-file) decides, since the build
+  [D24](DECISIONS.md#d24-a-file-the-build-compiles-into-a-resource-is-no-locale-file) decides, since the build
   embeds the compiled stream in its place.
 - The build loading a project runs the SDK's `ResGen`, so a lookup reading the class the SDK generates for a
   designer's `.resx` file, `Resources.SupportAddress`, compiles and is checked, as
-  [D25](docs/decisions.md#d25-the-compilation-holds-the-sources-a-build-gives-the-compiler) decides. The step writes
+  [D25](DECISIONS.md#d25-the-compilation-holds-the-sources-a-build-gives-the-compiler) decides. The step writes
   what a build writes under the project's intermediate folder, and a resource the SDK can't compile fails the
   project's load as it fails its build.
 - A run never narrows what it checks without saying so, as
-  [D26](docs/decisions.md#d26-a-run-never-narrows-its-analysis-silently) decides. A lookup the compilation can't bind,
+  [D26](DECISIONS.md#d26-a-run-never-narrows-its-analysis-silently) decides. A lookup the compilation can't bind,
   which went uncounted, counts as unchecked under the reason `notCompiled`, naming the compiler's error. A lookup
   reading a type the compilation can't bind counts under `notCompiled` too, naming the type, where it counted as one
   whose path ended in code the flow doesn't read. A lookup through `IStringLocalizer` whose key is anything but text,
   which went uncounted, counts as unchecked under `keyNotWritten` where Forma's adapter answers it. The build loading a
   project reports a reference it can't resolve as a build does, where it left the reference out without a word. A
   project whose loading build reports an error, or leaves out a reference it can't resolve, as
-  [D30](docs/decisions.md#d30-a-reference-the-loading-build-leaves-out-is-reported) decides, is
+  [D30](DECISIONS.md#d30-a-reference-the-loading-build-leaves-out-is-reported) decides, is
   [LOC0035](docs/linting-rules.md#loc0035--a-project-whose-loading-build-reported-an-error), a warning, which the
   summary counts and the JSON report lists under `loadingBuildErrors` whatever `--severity` filters. A lookup on a
   type of a project lying beyond the folder or the one file the run reads, or excluded from it, as a library beside
   the application a run was given, counts unchecked under `unreadProject`, naming the project, as
-  [D32](docs/decisions.md#d32-a-lookup-on-a-project-the-run-doesnt-read-counts-unchecked) decides, where it counted
+  [D32](DECISIONS.md#d32-a-lookup-on-a-project-the-run-doesnt-read-counts-unchecked) decides, where it counted
   as checked against files the run never read, or under `unavailableEntries` where the library was built. A locale
   pack lying beyond the run is read as one whose files the run left unread, so a finding its entries could answer is
   inconclusive.
@@ -115,15 +115,15 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   marker of a format the run knows that its project's build compiles into a binary resource, as the SDK compiles a
   `.resx` file a project's own `EmbeddedResource` item takes, or, on Forma's `1.0.0-preview.31` or earlier, one outside
   `.locales`, so no runtime reads it, as
-  [D27](docs/decisions.md#d27-a-locale-file-the-build-compiles-is-reported) decides. Remove the file from the
+  [D27](DECISIONS.md#d27-a-locale-file-the-build-compiles-is-reported) decides. Remove the file from the
   project's `EmbeddedResource` items, and Forma's build embeds it as written.
 - [LOC0220](docs/linting-rules.md#loc0220--formas-adapter-registered-after-microsofts-localization), a warning,
   reports a call to `AddFormaStringLocalizerAdapter` that runs after a call of Microsoft's registering its localizer
   factory on the same service collection, which registers nothing, as
-  [D28](docs/decisions.md#d28-formas-adapter-registered-after-microsofts-localization-is-reported) decides.
+  [D28](DECISIONS.md#d28-formas-adapter-registered-after-microsofts-localization-is-reported) decides.
 - Forma's adapter answers a lookup through `IStringLocalizer` where it answers in an application running the lookup,
   a project no other references with every project it references, rather than wherever the run registers it, as
-  [D29](docs/decisions.md#d29-formas-adapter-answers-each-application-apart) decides. Where the run can't tell which
+  [D29](DECISIONS.md#d29-formas-adapter-answers-each-application-apart) decides. Where the run can't tell which
   call registers first, the lookup counts as unchecked under `adapterUnknown`, naming Microsoft's call, where it went
   uncounted. Microsoft's calls registering its localizer factory are `AddLocalization`, and `AddViewLocalization`,
   `AddMvcLocalization` and `AddDataAnnotationsLocalization` on an MVC builder, so `UseRequestLocalization`,
@@ -135,7 +135,7 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   [LOC0024](docs/linting-rules.md#loc0024--a-pack-file-names-an-assembly-the-solution-does-not-have) checks a pack in
   a solution holding an F# project. Where no build has written the F# project's assembly, the SDK's F# compiler
   writes its reference assembly into a temporary folder for the run, where every reference and source file it names
-  is on disk, as [D31](docs/decisions.md#d31-a-run-compiles-an-f-reference-no-build-has-written) decides, so the
+  is on disk, as [D31](DECISIONS.md#d31-a-run-compiles-an-f-reference-no-build-has-written) decides, so the
   projects referencing it compile; where the compiler fails, the lookups on its types go unchecked under `notCompiled`.
   An F# project is held to the runtime Locali targets, and one loaded without its restore output is
   [LOC0216](docs/linting-rules.md#loc0216--a-project-was-not-restored), as a C# or Visual Basic project is. `--path`
@@ -143,12 +143,12 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
 - [LOC0127](docs/linting-rules.md#loc0127--a-locale-file-no-format-reads), a warning, reports a file of a format the
   run knows carrying `$localization` in a project whose runtime reads only the formats its build records, as one later
   than `1.0.0-preview.31` does, and whose build gives no format for its extension, which the build embeds nowhere and
-  no runtime reads, as [D23](docs/decisions.md#d23-a-file-no-format-reads-of-every-format-the-run-knows) decides. The
+  no runtime reads, as [D23](DECISIONS.md#d23-a-file-no-format-reads-of-every-format-the-run-knows) decides. The
   run knows Forma's JSON format and each format a build of the run gives, by the extension and the marker its
   declaration writes. Reference the format's package with its build assets to read it.
 - A format the tool doesn't carry is loaded from the runtime assembly the project's build copies, in a load context of
   its own, and the project's files are read through it, as
-  [D14](docs/decisions.md#d14-each-file-read-through-the-formats-of-the-build-that-reads-it) decides: the run finds
+  [D14](DECISIONS.md#d14-each-file-read-through-the-formats-of-the-build-that-reads-it) decides: the run finds
   the files of its extension, answers the project's lookups from them and holds them to its `localeSources` line. A
   run given a directory loads a project whose `.locales` folder holds a file of another extension, so its format tells
   whether that file is one of its locale files. The backend's dependencies load from the assemblies the project's build
@@ -175,7 +175,7 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   format, as [Rules](docs/linting-rules.md#each-projects-formats) sets out.
 - A library or a locale pack that an application of the run references is read through the application's formats,
   its files and its lookups alike, as its runtime reads them, rather than through the library's own, as
-  [D14](docs/decisions.md#d14-each-file-read-through-the-formats-of-the-build-that-reads-it) decides. A library's
+  [D14](DECISIONS.md#d14-each-file-read-through-the-formats-of-the-build-that-reads-it) decides. A library's
   locale files there are those of the files its build hands the application that the application's formats read: the
   files of the library's own formats and each it embeds by name. A file of another format it copies beside the
   application is listed unread. A library that applications read through different formats is read in each of their
@@ -185,20 +185,20 @@ The releases before `1.0.0-preview.11` are recorded by their [tags](https://gith
   text and [LOC0206](docs/linting-rules.md#loc0206--a-key-writes-text-shaped-like-a-hole-the-runtime-cannot-read) in a
   key report an ICU MessageFormat expression, `{Count, plural, one {…} other {…}}`, which the runtime renders as
   written, naming Forma's form for it, as
-  [D22](docs/decisions.md#d22-an-icu-expression-is-reported-where-its-written) decides.
+  [D22](DECISIONS.md#d22-an-icu-expression-is-reported-where-its-written) decides.
 - [LOC0110](docs/linting-rules.md#loc0110--a-text-writes-something-shaped-like-a-hole-the-runtime-cannot-read) leaves
   a composite key's placeholder alone in its text, the `{0}` of `Total: {0:N2}`, which Forma's adapter for Microsoft's
   `IStringLocalizer` fills with `string.Format`.
 - [LOC0128](docs/linting-rules.md#loc0128--a-locale-pack-the-applications-build-doesnt-record), an error, reports an
   application referencing a locale pack, as a project or a package, that its build doesn't record, which its runtime
   never reads. The run reads the application without the pack, as its runtime does, and lists the pack's files unread
-  in its reading, as [D21](docs/decisions.md#d21-an-application-reads-the-locale-packs-its-build-records) decides. A
+  in its reading, as [D21](DECISIONS.md#d21-an-application-reads-the-locale-packs-its-build-records) decides. A
   pack's package records the pack through its build file, and from Forma's `1.0.0-preview.32` the application's build
   records a pack it references as a project.
 - A run lists each project whose code it doesn't read, an F# project or one whose build never reached its compiler,
   as one whose lookups went unfound and unchecked: counted after the console's summary, each listed under
   `--verbose`, and under `projectsWithUnreadCode` in the report, as
-  [D20](docs/decisions.md#d20-a-project-whose-code-the-run-doesnt-read-is-disclosed) decides. The list never fails a
+  [D20](DECISIONS.md#d20-a-project-whose-code-the-run-doesnt-read-is-disclosed) decides. The list never fails a
   run.
 - [Examples](examples/README.md) show the ways Forma's localization extends, each a solution that builds and runs on
   its own, with Locali's report over it and over each misstep its README describes. The

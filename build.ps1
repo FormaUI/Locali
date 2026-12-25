@@ -95,18 +95,21 @@ function Start-GateStep([string] $Title) {
 
 if ($Part -contains 'Documents') {
     # The documents' check of the Dev-Workflows release Locali follows, from the machine's checkout of its tag, which CI
-    # runs as its documents action.
-    Start-GateStep 'Checking the documents'' links'
-    $documentCheck = Join-Path $HOME '.dev-workflows/v1.0.0-rc.4/actions/documents/Test-Document.ps1'
+    # runs as its documents action: the links and the documentation standard. The package ships the README, which links
+    # into the repository at the release being made, the version the tool's project declares.
+    Start-GateStep 'Checking the documents'
+    $documentCheck = Join-Path $HOME '.dev-workflows/v1.0.0-rc.6/actions/documents/Test-Document.ps1'
     if (-not (Test-Path -LiteralPath $documentCheck)) {
-        throw "The documents' check of Dev-Workflows v1.0.0-rc.4 isn't on the machine; clone it: git clone --quiet --depth 1 --branch v1.0.0-rc.4 https://github.com/AlonSoft-net/Dev-Workflows ~/.dev-workflows/v1.0.0-rc.4"
+        throw "The documents' check of Dev-Workflows v1.0.0-rc.6 isn't on the machine; clone it: git clone --quiet --depth 1 --branch v1.0.0-rc.6 https://github.com/AlonSoft-net/Dev-Workflows ~/.dev-workflows/v1.0.0-rc.6"
     }
+
+    $release = "v$(([xml] (Get-Content -Raw -LiteralPath (Join-Path $root 'src/Forma.Locali/Forma.Locali.csproj'))).SelectSingleNode('//PropertyGroup/Version').InnerText)"
 
     # The check sets an exit code only where it fails.
     $global:LASTEXITCODE = 0
-    & $documentCheck -Root $root -Exclude '.git', '.sandbox', 'artifacts', 'bin', 'obj'
+    & $documentCheck -Root $root -Repository 'FormaUI/Locali' -Release $release -PinnedPath 'README.md' -Exclude '.git', '.sandbox', 'artifacts', 'bin', 'obj'
     if ($LASTEXITCODE -ne 0) {
-        throw 'The documents give links that don''t resolve.'
+        throw 'The documents fail the documents'' check.'
     }
 }
 

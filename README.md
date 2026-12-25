@@ -97,7 +97,7 @@ by its implementation rather than its extension; it reads a project on Forma's r
 `1.0.0-preview.31` or earlier, which reads JSON alone, a project whose build has no
 `GetLocaleFileFormats` and that compiles against no runtime, and a `.json` file no project
 owns. Any other format is loaded from the runtime assembly the project's build copies, in a load
-context of its own, and [Rules](docs/linting-rules.md#each-projects-formats) sets out what a run
+context of its own, and [Rules](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/docs/linting-rules.md#each-projects-formats) sets out what a run
 does with a format it can't load or a project whose build can't say its formats.
 
 ## Options
@@ -158,7 +158,7 @@ flag on every invocation, its `ignoreDiagnostics` entry leaves a named file out 
 its `localeSources` entry says where each part of the tree keeps its entries, and its `hints` entry
 tells the linter what it cannot read in the code, such as the member a compiled library's locale
 is read for. A run reads one such file, the nearest at or above the path it was given;
-[Rules](docs/linting-rules.md) describes all four entries under the linting configuration.
+[Rules](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/docs/linting-rules.md) describes all four entries under the linting configuration.
 
 `--severity` decides what counts as a finding. An error is something the runtime will get wrong;
 a warning is something worth changing that still loads.
@@ -174,9 +174,9 @@ targets: the version of each package of it Locali bundles, `formaui-net.Framewor
 `formaui-net.Framework.Localization.Json`. A project that takes one at another version may
 define what Locali's runtime doesn't, so by default the run says so once for each package and
 version and goes on, holding a finding that rests on what Locali's runtime doesn't define there
-inconclusive, as [Rules](docs/linting-rules.md#projects-on-another-version-of-the-runtime) sets
+inconclusive, as [Rules](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/docs/linting-rules.md#projects-on-another-version-of-the-runtime) sets
 out. Under `--strict-runtime`, each such package is
-[LOC0030](docs/linting-rules.md#loc0030--a-runtime-locali-does-not-target), an error, at its
+[LOC0030](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/docs/linting-rules.md#loc0030--a-runtime-locali-does-not-target), an error, at its
 project.
 
 `--verbose` lists in the console each item a line after the summary counts, as
@@ -198,7 +198,7 @@ JSON report say what it left unchecked and why, as far as the run can tell, what
 
 Only a diagnostic fails a run. After the diagnostics, the console writes an obsolete notice
 wherever the linting configuration names a rule or an entry Locali has retired, under no code,
-which never fails a run, as [Rules](docs/linting-rules.md#linting-configuration-loc0020loc0099) sets out:
+which never fails a run, as [Rules](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/docs/linting-rules.md#linting-configuration-loc0020loc0099) sets out:
 
 ```text
 path(line,col): obsolete: message
@@ -239,7 +239,7 @@ A project whose locale files the run can't read through the formats their applic
 them with, or whose formats its build can't say, where no diagnostic says so, as one whose format
 is built for another version of Forma's localization runtime, is a notice, which never fails a run.
 The console counts those projects after the summary, and counts each locale file the run left
-unread, whatever left it so, as [Rules](docs/linting-rules.md#each-projects-formats) sets out:
+unread, whatever left it so, as [Rules](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/docs/linting-rules.md#each-projects-formats) sets out:
 
 ```text
 1 project(s) read locale files through formats the run can't use or tell, which no diagnostic reports; pass --verbose or --report to list each and why.
@@ -311,7 +311,7 @@ read, an F# project or one whose build never reached its compiler, so none of it
 found or checked. `loadingBuildErrors` lists each project whose loading build reported an error,
 or left out a reference it couldn't resolve, with its `project` and, as `error`, the first error
 or else the warning naming the reference, as
-[LOC0035](docs/linting-rules.md#loc0035--a-project-whose-loading-build-reported-an-error) reports
+[LOC0035](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/docs/linting-rules.md#loc0035--a-project-whose-loading-build-reported-an-error) reports
 it. A line after the summary counts each list that is not empty.
 
 The report also names, as `localizationRuntime`, the version of the Forma release whose
@@ -323,7 +323,7 @@ Locali targets of each package of that runtime it bundles, by package id. It lis
 `status`. `packages` lists each package Locali bundles that the project compiles against, the
 core first, with its `package`, `source`, `version` and `status`. A package is `matched` where
 its version is the one Locali targets, and `mismatched` where it's another, which
-[LOC0030](docs/linting-rules.md#loc0030--a-runtime-locali-does-not-target) reports under
+[LOC0030](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/docs/linting-rules.md#loc0030--a-runtime-locali-does-not-target) reports under
 `--strict-runtime`. A reference to a package's project or to its bare assembly, or to a package
 whose version can't be read, is `unverified`, since nothing then ties that code to a release.
 A project is `mismatched` where any of its packages is, `unverified` where any is, and `matched`
@@ -467,7 +467,7 @@ SDK's own compiler so that the generator always loads, described under
 
 ## Rules
 
-[docs/linting-rules.md](docs/linting-rules.md) has an entry per rule: what it reports, why it matters at run
+[docs/linting-rules.md](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/docs/linting-rules.md) has an entry per rule: what it reports, why it matters at run
 time, what fixes it, and where it stays silent on purpose. The linting configuration reports
 under 100, a file rule in the 100s, and a callsite rule in the 200s.
 
@@ -564,9 +564,9 @@ either project.
 | Tool | `Projects/` | Binding Roslyn to the SDK's copy |
 | Tool | `Reporting/` | Console and JSON reporters |
 
-The [examples](examples/README.md) are solutions of their own, outside `Forma.Locali.slnx`, each
+The [examples](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/examples/README.md) are solutions of their own, outside `Forma.Locali.slnx`, each
 with the report Locali gives over it in its `locali` folder, as the
-[examples design](docs/examples-design.md) sets out.
+[examples design](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/docs/accepted/examples-design.md) sets out.
 
 ### Adding a Rule
 
@@ -618,9 +618,9 @@ checkout of the release Locali follows. Each step says how long it took. `-Clean
 `build.ps1 -Full` runs the full gate: the parts and the examples, then it packs the tool and
 verifies the package, as [Dev-Workflows](#dev-workflows) sets out. `-Part Examples` runs the
 examples alone: it packs the Forma packages they take from the sibling checkout, builds each
-[example](examples/README.md) under `artifacts/examples`, holds its application to the answers its
+[example](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/examples/README.md) under `artifacts/examples`, holds its application to the answers its
 README shows, and holds Locali's report over it and each of its missteps to the expected one, as
-the [examples design](docs/examples-design.md#the-examples-gate) sets out. `build.ps1 -Linux`
+the [examples design](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/docs/accepted/examples-design.md#the-examples-gate) sets out. `build.ps1 -Linux`
 runs the code part, the examples where `-Part` names them or with `-Full`, and with `-Full` the
 package steps, in a Linux container of the .NET SDK the sibling Forma's `global.json` pins, on a
 copy of both checkouts as their working trees hold them, so a failure only Linux shows is found on
@@ -643,7 +643,7 @@ tests.
 
 ### Dev-Workflows
 
-Locali follows [Dev-Workflows `v1.0.0-rc.4`](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.4/README.md),
+Locali follows [Dev-Workflows `v1.0.0-rc.6`](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.6/README.md),
 which sets out how it versions, branches, commits, verifies, records, releases and packages its
 work, and leaves Locali to state:
 
@@ -651,8 +651,8 @@ work, and leaves Locali to state:
   and the exit codes under [Output](#output), the JSON report `--report` writes, and the rule ids in
   the [rules](#rules) tables, each with what it reports and its severity.
 - **Its version** is declared once, by `Version` in
-  [`src/Forma.Locali/Forma.Locali.csproj`](src/Forma.Locali/Forma.Locali.csproj), and the package,
-  the release's tag and the [changelog](CHANGELOG.md) repeat it.
+  [`src/Forma.Locali/Forma.Locali.csproj`](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/src/Forma.Locali/Forma.Locali.csproj), and the package,
+  the release's tag and the [changelog](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/CHANGELOG.md) repeat it.
 - **Its fast gate** is `./build.ps1`, and **its full gate** `./build.ps1 -Full`, which also builds
   the examples and holds them to their answers and Locali's reports, packs the tool, checks the
   package against its inventory, installs it from a local feed into a consumer of its own and runs
@@ -666,7 +666,7 @@ work, and leaves Locali to state:
   and a commit the nightly run failed on runs once. A push to `candidate` or to a `release/` branch
   keeps the verified package as the artifact `packages`, and the record of the commit the gate
   checked, its version and its package files as the artifact `gate-record`.
-- **Forma's runtime** is built in CI at the commit [`forma-commit.txt`](forma-commit.txt) names,
+- **Forma's runtime** is built in CI at the commit [`forma-commit.txt`](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/forma-commit.txt) names,
   so a failure there is Locali's own. Each scheduled run, and each dispatched one, also builds
   `dev` against the tip of Forma's `dev`, runs the engine's tests and lints Forma there, in a job
   outside the gate, so a change of Forma's that Locali has to follow is found within a day and
@@ -674,7 +674,7 @@ work, and leaves Locali to state:
   `build: take Forma <commit>`, which moves `forma-commit.txt` with what the change needs. On the
   machine, the gates build against the sibling checkout as it stands.
 - **A release is built against a Forma release**, which its line in
-  [`forma-targets.json`](forma-targets.json) records, with the version each package of Forma's
+  [`forma-targets.json`](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/forma-targets.json) records, with the version each package of Forma's
   localization runtime Locali bundles has in that release. The record's last line is what a build
   targets. `./build.ps1 -Part Release` holds a release to it: the record's last line must name
   Locali's version and list each package at the version the `release-manifest.json` of the line's
@@ -703,23 +703,23 @@ work, and leaves Locali to state:
   memory or it writes more than 1 GB, and it ends saying what it took.
 - **Its package** is `formaui-net.Locali` on nuget.org, a .NET tool for `net11.0` whose command is
   `locali`, depending on no package. It holds the files
-  [`package-files.txt`](src/Forma.Locali/package-files.txt) lists, with its symbols beside it as a
+  [`package-files.txt`](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/src/Forma.Locali/package-files.txt) lists, with its symbols beside it as a
   `.snupkg`; the SDK builds a tool's symbol package from the `.pdb` files the tool holds, so those
   stay in the package as well.
 - **Its release** is published by `release.yml`, as [Releasing](#releasing) sets out.
-- **Its records** are the [changelog](CHANGELOG.md), which also holds its contract's history; the
-  [decisions](docs/decisions.md), settled and open; the [requests](docs/requests.md) Locali files and
-  answers; the [roadmap](docs/roadmap.md), the work still to do, in order; and the
-  [features status](docs/features-status.md), where each feature stands.
+- **Its records** are its [Roadmap](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/docs/roadmap.md), where the work stands and what comes next; its
+  [Changelog](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/CHANGELOG.md), which also holds its contract's history; its
+  [Decisions](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/DECISIONS.md); and its [Requests](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/REQUESTS.md), those Locali files and answers.
 
-A commit's message follows Dev-Workflows' [commits](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.4/docs/commits.md).
+A commit's message follows Dev-Workflows' [commits](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.6/docs/commits.md).
 
 ### Releasing
 
 A release follows Dev-Workflows'
-[releases](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.4/docs/releases.md):
+[releases](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.6/docs/releases.md):
 
-1. The version is set on `dev`, and [`forma-targets.json`](forma-targets.json) ends with the
+1. The version is set on `dev`, with each of this README's links into the repository at the release's tag, which
+   the documents' check holds them to, since the package ships the README, and [`forma-targets.json`](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/forma-targets.json) ends with the
    release's line,
    `{ "locali": "<version>", "forma": "<Forma's version>", "packages": { "<package id>": "<version>" } }`,
    listing the version each package Locali bundles has in that Forma release's
@@ -732,7 +732,7 @@ A release follows Dev-Workflows'
    `dev`'s tip, so `ci.yml` runs the full gate on it and records what it checked:
 
    ```powershell
-   pwsh -NoProfile -File ~/.dev-workflows/v1.0.0-rc.4/commands/New-Candidate.ps1 -Repository FormaUI/Locali -Version <version> -Path .
+   pwsh -NoProfile -File ~/.dev-workflows/v1.0.0-rc.6/commands/New-Candidate.ps1 -Repository FormaUI/Locali -Version <version> -Path .
    ```
 
 3. Locali's known consumers test the candidate.
@@ -740,11 +740,11 @@ A release follows Dev-Workflows'
    gate's record, signs the tag, and pushes `main` and the tag in one atomic push.
 
    ```powershell
-   pwsh -NoProfile -File ~/.dev-workflows/v1.0.0-rc.4/commands/New-Release.ps1 -Repository FormaUI/Locali -Version <version> -Commit <the tested commit> -Path .
+   pwsh -NoProfile -File ~/.dev-workflows/v1.0.0-rc.6/commands/New-Release.ps1 -Repository FormaUI/Locali -Version <version> -Commit <the tested commit> -Path .
    ```
 
 The tag's push runs `release.yml`, Dev-Workflows' release workflow, which its install command
-renders from the `release` values in [`dev-workflows.json`](dev-workflows.json). It runs in the
+renders from the `release` values in [`dev-workflows.json`](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/dev-workflows.json). It runs in the
 repository's `release` environment, which admits only `main` and the `v*` tags. It holds the tag
 to the release check, attaches the package `ci.yml` verified to the tag's GitHub release with its
 digest, and publishes it to nuget.org through trusted publishing, signed in as `soyeyalon`. The
@@ -802,5 +802,5 @@ packages stay reference-only too.
 
 ## License
 
-Locali is licensed under the [Apache License 2.0](LICENSE). This supersedes any license an
+Locali is licensed under the [Apache License 2.0](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/LICENSE). This supersedes any license an
 earlier release was published under: every release is available under the Apache License 2.0.
