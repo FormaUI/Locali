@@ -451,7 +451,7 @@ own formats and each it embeds by name. · In force*
 
 ## D19. Examples that prove the extension points, held to Locali's exact report
 
-*Accepted. December 17, 2026. Decided by the maintainer, who approved the design Locali's session proposed with five
+*Implemented. December 17, 2026. Decided by the maintainer, who approved the design Locali's session proposed with five
 refinements and one rule of their own. The refinements: F#'s three capabilities told apart, a format reaching an
 application through its library alone, an exact report defined, each example usable alone, and the build's guarantees
 stated as they hold. The rule: the examples consume public API alone. The maintainer had already asked for RESX to stay,

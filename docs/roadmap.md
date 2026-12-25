@@ -4,10 +4,9 @@
 
 Locali reads locale files against `Forma.Framework.Localization`'s own rules, and every `IStringLocale` callsite in C#,
 Visual Basic and Razor against what the runtime will do with it. Its latest release, `1.0.0-rc.1`, is on nuget.org as
-the .NET tool `formaui-net.Locali`, and it lints the sibling Forma's `dev` clean in each CI run. Two rows of work the
-features status left open have no state its records settle: [a backend's files](#21-a-backends-files-read-through-formas-build)
-and [the examples gate's pin](#22-the-examples-gate-at-the-forma-commit-ci-pins). A finished row's model time comes
-from `Measure-WorkTime` over the commits between release tags.
+the .NET tool `formaui-net.Locali`, and it lints the sibling Forma's `dev` clean in each CI run. No agreed work is
+open. A release's model time comes from `Measure-WorkTime` over the commits between release tags. Rows 21 and 22 are
+measured over their own commits, which row 20's time also counts.
 [The features status at its last commit](https://github.com/FormaUI/Locali/blob/63a394904f51204fb7437288e7bfdb6e84d6fd65/docs/features-status.md)
 keeps each feature's history.
 
@@ -35,8 +34,8 @@ keeps each feature's history.
 | 18 | [The changes `1.0.0-preview.28` released](../CHANGELOG.md#100-preview28) | `1.0.0-preview.28` | 0.3 h | ☑ Released |
 | 19 | [The changes `1.0.0-preview.29` released](../CHANGELOG.md#100-preview29) | `1.0.0-preview.29` | 0.3 h | ☑ Released |
 | 20 | [The changes `1.0.0-rc.1` released](../CHANGELOG.md#100-rc1) | `1.0.0-rc.1` | 31.5 h | ☑ Released |
-| 21 | A backend's files read through Forma's build | — | — | *Unknown* |
-| 22 | The examples gate at the Forma commit CI pins | — | — | *Unknown* |
+| 21 | [A backend's files read through Forma's build](../CHANGELOG.md#100-rc1) | `1.0.0-rc.1` | 1 h | ☑ Released |
+| 22 | [The examples gate at the Forma commit CI pins](../CHANGELOG.md#100-rc1) | `1.0.0-rc.1` | 0.3 h | ☑ Released |
 
 ## Needs a decision
 
@@ -44,25 +43,7 @@ None.
 
 ## The work
 
-### 21. A backend's files read through Forma's build
-
-The locale file rules hold for the formats each application reads its files through, as
-[Linting rules](linting-rules.md#locale-files-loc0100loc0199) sets out. The features status left a backend's files
-shipping through Forma's build as the work remaining: a test backend proved end to end, its format declared in its
-project file, Forma's build embedding an application's files through it, the application answering a lookup through
-`IStringLocale<T>`, and a run reading the same entry, as
-[D14](../DECISIONS.md#d14-each-file-read-through-the-formats-of-the-build-that-reads-it) and
-[D18](../DECISIONS.md#d18-every-format-a-projects-build-gives-each-file-through-its-own) decide. No record says whether
-that proof is built.
-
-### 22. The examples gate at the Forma commit CI pins
-
-The three examples
-[D19](../DECISIONS.md#d19-examples-that-prove-the-extension-points-held-to-localis-exact-report) sets out are built, and
-the examples gate, `./build.ps1 -Part Examples`, part of the full gate, holds Locali's reports over each example and its
-missteps to the expected ones, as the [examples design](accepted/examples-design.md#the-examples-gate) sets out. The
-gate packs Forma's packages from the sibling checkout, which CI checks out at the commit `forma-commit.txt` pins,
-Forma's `1.0.0-rc.1`. The features status left CI's pin as the work remaining, and no record says what it still needs.
+None.
 
 ## Outstanding work
 
