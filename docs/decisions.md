@@ -898,6 +898,16 @@ where its decision record, requests and examples design sit, and its gate as one
 - **Alternatives:** taking it much later, as the maintainer first left Locali; calling `actions/reach` on a push to
   `candidate`, which adds a step and changes nothing while the gate is one part.
 
+## D37. The gates turn off the .NET CLI's telemetry
+
+*December 23, 2026 · Decided by the maintainer · Accepted · In force*
+
+- **Decision:** `build.ps1` sets `DOTNET_CLI_TELEMETRY_OPTOUT` to `1` as it starts, and `checks.yml` sets it for each
+  job, so no process a gate starts reports its use to Microsoft.
+- **Why:** the README states that a run connects to nothing but nuget.org, and the .NET CLI sends its telemetry unless
+  told not to.
+- **Alternatives:** setting it on each machine, which leaves a machine and CI's runners that don't set it reporting.
+
 ## D38. Locali takes Dev-Workflows' rc.11, its records' form and a check map
 
 *December 30, 2026 · Decided by the maintainer, who asked Locali's session to take Dev-Workflows' `1.0.0-rc.11`, and chose
@@ -1003,6 +1013,7 @@ that the package's individual versions follow it in a commit of their own · Acc
 ### The repository, the package and releases
 
 - [D38. Locali takes Dev-Workflows' rc.11, its records' form and a check map](#d38-locali-takes-dev-workflows-rc11-its-records-form-and-a-check-map)
+- [D37. The gates turn off the .NET CLI's telemetry](#d37-the-gates-turn-off-the-net-clis-telemetry)
 - [D36. Locali takes Dev-Workflows' rc.6 and the documentation standard now](#d36-locali-takes-dev-workflows-rc6-and-the-documentation-standard-now)
 - [D35. A session removes Locali's leftovers as it starts](#d35-a-session-removes-localis-leftovers-as-it-starts)
 - [D33. Locali takes Dev-Workflows' rc.3 once Forma releases 1.0.0-rc.1](#d33-locali-takes-dev-workflows-rc3-once-forma-releases-100-rc1)
