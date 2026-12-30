@@ -12,7 +12,25 @@ names that release. The next is L8.
 ## Answered for other projects
 
 The requests other projects filed with Locali, newest first: each under Locali's number, with what was needed, the
-release the maintainer plans to answer it in while it's open, and the release that answers it. The next is 5.
+release the maintainer plans to answer it in while it's open, and the release that answers it. The next is 6.
+
+### 5. The verification runs take less time, measured
+
+*Open · changes the repository alone, so no release answers it*
+
+- **Needed:** faster builds, test runs and gates, each change kept only where paired runs before and after it show it
+  helps under the machine's usual load, and none giving up correctness, determinism, isolation or coverage. From
+  2026-11-09 to 2026-12-29 the fast gate took a median 202 s, `dotnet test` outside a gate 39 s, and `dotnet build`
+  outside a gate 45 s, over the runs of 20 s or more. In order, it asks for:
+  1. what a test run's fixed cost is, a median 14.7 s outside the test platform even with `--no-build`;
+  2. tests run on the build already on disk;
+  3. the test environment's start-up;
+  4. shared infrastructure, with each test kept isolated;
+  5. independent steps run concurrently, within the machine's room;
+  6. fewer whole-solution operations;
+  7. the slowest checks that remain.
+- **Done when:** the requester holds, for each change, what it changed and its paired runs, with the difference against
+  the spread between runs of one commit, and for each item left unchanged, what was found.
 
 ### 4. A run checks each localization package it bundles, not the core alone
 
