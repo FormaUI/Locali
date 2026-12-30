@@ -1,5 +1,5 @@
-# Runs the full gate on the occasions CI runs: a push of candidate, of an integration branch or of a long-term line's
-# release branch, the nightly schedule where dev moved since the gate last passed on it, and a dispatch with its reason;
+# Runs the full gate on the occasions CI runs: a push of candidate or of a long-term line's release branch, the nightly
+# schedule where dev moved to a commit no run settled, and a dispatch with its reason;
 # an outside contributor's pull request runs the fast gate. A push to dev or to a fix or feature branch runs nothing
 # here, since its gate ran before the push. The checks are checks.yml's: at this workflow's commit, or on the nightly
 # run at dev, so dev is checked by its own checks. The passing run on a push to candidate, or to a long-term line's
@@ -12,7 +12,7 @@ run-name: ${{ inputs.reason }}
 
 on:
   push:
-    branches: [candidate, 'integration/**', 'release/**']
+    branches: [candidate, 'release/**']
   pull_request:
   schedule:
     - cron: '37 3 * * *'
@@ -35,8 +35,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # What the run checks, and whether it runs: everything, except a scheduled run where dev hasn't moved since the gate
-  # last passed on it. A pull request from the repository's own branches runs nothing, their gate having run before
+  # What the run checks, and whether it runs: everything, except a scheduled run where dev is at a commit a run of the
+  # workflow settled. A pull request from the repository's own branches runs nothing, their gate having run before
   # their push.
   plan:
     name: Plan
@@ -44,31 +44,27 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       commit: ${{ steps.commit.outputs.commit }}
-      runs: ${{ github.event_name != 'schedule' || (steps.reach.outputs.parts && fromJSON(steps.reach.outputs.parts).gate) }}
+      runs: ${{ steps.plan.outputs.runs }}
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event_name == 'schedule' && 'dev' || '' }}
-          fetch-depth: ${{ github.event_name == 'schedule' && '0' || '1' }}
-          filter: ${{ github.event_name == 'schedule' && 'blob:none' || '' }}
 
       - name: Read the commit the run checks
         id: commit
         shell: pwsh
         run: Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "commit=$(git rev-parse HEAD)"
 
-      # The schedule runs main's workflow, so it names the dev commit it checks, and counts from the last one it passed.
-      - name: Work out whether dev moved
-        id: reach
-        if: github.event_name == 'schedule'
-        uses: AlonSoft-net/Dev-Workflows/actions/reach@cde30a55210337ba36012fe7cf4b4f89463bd062 # v1.0.0-rc.6
+      # The schedule runs main's workflow, so it names the dev commit it checks, which the action records.
+      - name: Decide whether the run checks its commit
+        id: plan
+        uses: AlonSoft-net/Dev-Workflows/actions/schedule-plan@120cdf4e874a7bb1a3acec5b057d1da8263ef1ce # v1.0.0-rc.11
         with:
-          parts: 'gate: *'
           commit: ${{ steps.commit.outputs.commit }}
-          ref: refs/heads/dev
 
   # The gate's checks of the commit the run checks: checks.yml at this commit, or on the nightly run at dev, and there
-  # only where dev moved. A schedule runs the default branch's workflow, which calls them at dev.
+  # only where dev moved to a commit no run settled. A schedule runs the default branch's workflow, which calls them at
+  # dev.
   checks:
     name: Checks
     needs: plan

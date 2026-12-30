@@ -1,11 +1,11 @@
 ---
 name: dev-workflows-orchestrating
-description: How to split a piece of work among agents and land it together, and how to work as one of them. The shared work done once before the agents start; one rules file every brief points to; briefs that give each agent its items and nothing to retype; how heavy runs share the machine; long-lived worktree slots that keep builds incremental; the integration branch each agent fast-forwards and the one integration run before dev moves; and small probes rather than reruns when something fails. Use when starting agents, writing a brief, working as an agent another session started, or landing several agents' work.
+description: How to split a piece of work among agents and land it together, and how to work as one of them. The shared work done once before the agents start; one rules file every brief points to; briefs that give each agent its items and nothing to retype; how heavy runs share the machine; long-lived worktree slots that keep builds incremental; the integration branch each agent's work lands on and the combined result's one affected set before dev moves; and small probes rather than reruns when something fails. Use when starting agents, writing a brief, working as an agent another session started, or landing several agents' work.
 ---
 
 # Orchestrating
 
-[Agents](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.6/docs/agents.md) sets out the rules: the
+[Agents](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.11/docs/agents.md) sets out the rules: the
 shared work done once, each agent's part, the machine's budget, worktree slots, and how several agents' work lands.
 This skill says how to carry them out with the tooling.
 
@@ -19,21 +19,23 @@ This skill says how to carry them out with the tooling.
    every agent needs beyond the instructions every session reads:
    - what to read first: the project's skills and design documents for the work, the baseline and the audit, and that
      an audit item may already be fixed;
-   - how to work: the command that computes and runs the affected set, such as `Invoke-AffectedSet`, never a list of
-     checks, the probe that proves a fix, and the review of the agent's own diff before each commit;
+   - how to work: the inner loop and the targeted checks of the agent's items, the probe that proves a fix, and the
+     review of the agent's own diff before each commit;
    - commits and the repository: commit by pathspec on the agent's own branch, never push or touch `dev`, `candidate`
      or `main`, stay in its worktree, stop every process it starts and none it didn't;
    - the report: each item with its commits and the forced failure before and after it, the runs, the items found
      already fixed, what was left and why, and any defect outside its items with its evidence.
-3. **Start an agent only where it brings a clear, material benefit,** and no more than two of your own at once, and a
-   third where its benefit justifies its context and its model usage: a review that would otherwise hold the work, an
-   unrelated failure to investigate, or another independent task that shortens the work materially. More waits for
-   the maintainer's word, as
-   [Capacity](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.6/docs/agents.md#capacity) sets out.
-   Every session's agents share the machine, so start agents only as far as it carries them: more wait for room
-   rather than speeding anything up, and each reads its context afresh. The integration run goes alone.
+3. **Start an agent only where it brings a clear, material benefit,** such as a part of a feature that's independent of
+   your next step and large enough to repay its brief, its reading and its hand-back. Run no more than two of your own
+   at once, and a third where its benefit justifies its context and its model usage: a review that would otherwise hold
+   the work, an unrelated failure to investigate, or another independent task that shortens the work materially. More
+   waits for the maintainer's word, as
+   [Capacity](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.11/docs/agents.md#capacity) sets out. Every
+   session's agents share the machine, so start agents only as far as it carries them: more wait for room rather than
+   speeding anything up, and each reads its context afresh. The combined result's affected set runs once the agents have
+   finished.
 4. **Start each role through its agent definition,** never by naming a model, so the role decides the model and the
-   effort, as [The roles](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.6/docs/agents.md#the-roles)
+   effort, as [The roles](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.11/docs/agents.md#the-roles)
    sets out:
    - a delegated agent through `dev-workflows-delegated-agent`;
    - the independent reviewer through `dev-workflows-independent-reviewer`, started fresh, never as a fork, and only
@@ -43,14 +45,20 @@ This skill says how to carry them out with the tooling.
 
 ## A feature built in stages
 
-1. **Map which stages build on another stage's code.** Start an agent at once on each stage that builds on none, as
-   far as your capacity carries, each on a branch of its own from the feature's integration branch, and each other
-   stage once what it builds on is on that branch.
-2. **Have each agent write its stage's code and tests first,** run them once, and fix them until they pass.
-3. **Run the stages together** in the integration run, and fix them until the combined run passes.
-4. **Start one independent review of the combined change,** before the branch lands, with focused tests on its
-   sensitive paths, in place of a review of each stage.
-5. **Write the feature's records last,** once the combined run passes, in a commit on the integration branch: its
+Build a feature yourself by default, and give an agent a stage only where the stage repays what the agent costs.
+
+1. **Map which stages build on another stage's code.** Keep the stage your next step depends on. Start an agent on a
+   stage that builds on none only where it's large enough to repay its brief, its reading and its hand-back, as far
+   as your capacity carries, each on a branch of its own from the feature's integration branch, and each other stage
+   once what it builds on is on that branch.
+2. **Go on with your own stage, or with other approved work, while the agents work,** and take up each hand-back when
+   it comes. Never wait idle on an agent while approved work remains.
+3. **Write each stage's code and tests first,** run them once, and fix them until they pass.
+4. **Verify the stages together** by landing the integration branch, and fix them until the combined result's
+   affected set passes.
+5. **Start one independent review of the feature's parts as one batch,** before the branch lands, with focused tests
+   on its sensitive paths, in place of a review of each stage.
+6. **Write the feature's records last,** once the combined set passes, in a commit on the integration branch: its
    changelog lines, its decisions and its requests' answers. Commit the roadmap's state to `dev` as it changes.
 
 Estimate from the pace the project's history measures, through `Measure-WorkTime`, never a padded guess for each
@@ -74,7 +82,7 @@ Write the brief for a peer: the problem and the files to read, never the conclus
 
 Every heavy run goes through the tooling's `Invoke-HeavyRun`, which starts it once the machine has room, across every
 session of every project, as
-[The machine's budget](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.6/docs/agents.md#the-machines-budget)
+[The machine's budget](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.11/docs/agents.md#the-machines-budget)
 sets out. A heavy run nested in another starts at once.
 
 ```powershell
@@ -131,64 +139,64 @@ git -C .sandbox/worktrees/agent-1 switch -C feature/next integration/work      #
 
 ## Landing several agents' work
 
-1. **Start the integration branch** from `dev`'s tip, named for the work:
+1. **Start the integration branch** at `dev`'s tip, named for the work. It stays on the machine:
 
    ```powershell
-   Start-IntegrationBranch -Name preview-28
+   Start-IntegrationBranch -Name rc-11
    ```
 
 2. **Each agent works on a branch of its own** from `integration/<name>`, and reviews its own diff before each
-   commit. Agents never change the roadmap. You commit a row's start and its end to `dev`'s roadmap as each happens, in
-   a commit that changes the roadmap alone and passes the documents check, so `dev` shows where the work stands.
+   commit. Agents never change the roadmap. You land a row's start and its end on `dev` as each happens, through
+   `Complete-Landing`, in a commit that changes the roadmap alone, whose affected set is the documents check, so `dev`
+   shows where the work stands.
 
-   Start the independent reviewer once for the batch, on the integration branch while its run goes, and on an
-   agent's branch only for an item that deletes data or touches security. Brief it as `dev-workflows-verifying` says,
-   and count it toward your agents at once. Run the review's loop to its end: the agent fixes the findings you accept,
-   and the reviewer verifies each fix.
+   Start the independent reviewer once for the batch, on the integration branch while its affected set runs, and on
+   an agent's branch only for an item that deletes data or touches security. Brief it as `dev-workflows-verifying`
+   says, and count it toward your agents at once. Run the review's loop to its end: the agent fixes the findings you
+   accept, and the reviewer verifies each fix.
 
-   Once its items pass their whole affected set, integration tests included, and their review, the agent runs the
-   project's whole-tree checks that take seconds, such as a format check, then rebases onto the integration branch's
-   tip and resolves its own conflicts. It passes its affected set again wherever the rebase brought in anything that
-   set reads, and fast-forwards the integration branch to its head:
-
-   ```powershell
-   git rebase integration/preview-28
-   git push . HEAD:integration/preview-28
-   ```
-
-   A push to the repository itself moves the branch only by fast-forward, so an agent that finds it moved rebases
-   again. The integration branch is never checked out, so every agent can move it.
-3. **Pass the combined result's affected set, then push the integration branch once** every agent's branch is on
-   it. Run the affected set on the machine, counted from the commit the batch started from, and fix its failures
-   there. The agents have finished, so the run holds nothing they need. Push once, since a newer push cancels the run
-   in progress. The integration run builds, tests and checks everything at once: the project's full workflow on the
-   branch, in CI, sharded.
+   Each agent runs the inner loop and the targeted checks of its items, and proves each fix by its probe, once. It runs
+   no affected set of its own, and nothing again after a rebase.
+3. **Land each agent's branch on the integration branch** once its items pass and it has reported, with its worktree
+   detached from the branch, so the landing can remove it:
 
    ```powershell
-   Invoke-AffectedSet -Base <the commit the batch started from>
-   git push origin integration/preview-28
+   git -C .sandbox/worktrees/agent-1 switch --detach
+   Complete-Landing -Branch feature/item -Onto integration/rc-11
    ```
 
-4. **Land it** once that run passes. The command reads from CI the passing run of the full workflow on the branch's
-   tip, fast-forwards the remote's `dev` to that commit, and the local `dev` with it where nothing local is lost, and
-   removes the branch. Where `dev` gained only roadmap commits meanwhile, it rebases the branch onto `dev` in a
-   worktree of its own, and lands the rebased tip once its tree differs from the passed one in the roadmap alone and
-   its documents pass the links' and the standard's checks there:
+   Where the integration branch moved, the landing rebases the agent's branch onto it in the landing's snapshot,
+   commit by commit, and builds each commit whose build inputs the rebase changed, where no recorded pass covers them.
+   It fast-forwards the integration branch and removes the agent's branch. It refuses a conflict, naming its files:
+   rebase the branch onto the integration branch, resolve them, and land it again. It refuses too where a working tree
+   has the integration branch checked out.
+4. **Land the integration branch on `dev`** once every agent's branch is on it. The landing runs the combined result's
+   affected set in the landing's snapshot, from the merge base with `dev`: every check the machine can run that the
+   batch reaches, however long it takes. A check a recorded pass covers skips, and each check only CI runs is named in
+   what it returns, for the nightly run and the candidate. Name the records the batch needs: a review where it holds a
+   risky change, and a walk where it changes what a person sees.
 
    ```powershell
-   Complete-IntegrationBranch -Name preview-28 -Workflow full.yml
+   Complete-Landing -Branch integration/rc-11 -Require Review, Walk
    ```
 
-   Give it the settings the gate's documents check takes, `-Release`, `-PinnedPath` and `-Exclude`, where the
-   project's links or its documents' exclusions need them, so the rebased tip's documents are checked as the gate
-   checks them. Then mark the work done in the roadmap, with its model time.
+   It pushes the tip to `dev`, removes the branch, and brings the local `dev` level where nothing local is lost. Then
+   move the work's row to the roadmap's On dev, with its model time.
 
    It refuses where a condition fails, and each refusal has its own remedy:
 
-   - where the branch isn't pushed, or the pushed branch isn't the local one, push the branch;
-   - where the full workflow hasn't passed on the tip, wait for the integration run to pass;
-   - where `dev` moved meanwhile by more than the roadmap, rebase the integration branch onto `dev` and push it
-     again, and the run repeats.
+   - where a check fails, the failure goes back to the agent whose change reaches it, with its probe; land again once
+     it's fixed, and each check a pass covers skips;
+   - where no record of a review or a walk covers a path at the content the tip holds, finish it at the commit the
+     refusal names, which is the rebased tip where the landing rebased, record it, and land again:
+
+     ```powershell
+     Add-ReviewRecord -Kind Review -Commit <the commit the refusal names>
+     ```
+
+   - where `dev` moved meanwhile, the landing rebases the branch onto it itself and runs the rebased tip's set; where
+     the rebase conflicts, rebase the branch onto `dev`, resolve the conflict, and land it again;
+   - where `dev` moved while it ran, the push refuses: land it again.
 
 ## When something fails
 
@@ -196,9 +204,12 @@ git -C .sandbox/worktrees/agent-1 switch -C feature/next integration/work      #
   seconds. Never study it by rerunning the suite while other agents load the machine.
 - **A failure in an agent's items is that agent's,** proven fixed by a forced failure.
 - **A failure outside them goes to the orchestrator,** with its probe, and is investigated by another agent in a slot
-  of its own.
-- **A failure in the integration run goes back to the agent whose change it reaches,** reproduced in a probe, and is
-  never studied by running the run again.
+  of its own, so the first agent's work isn't held.
+- **A follow-up goes back to the agent that did the work** once it has reported: its leftovers and the defects it
+  found, sent to it, whose context is warm. Only a follow-up that needs a reading not anchored on its own goes to
+  another agent.
+- **A failure at integration goes back to the agent whose change reaches the failing check,** as the set names the
+  changed paths that reached it, reproduced in a probe, and is never studied by running the set again.
 - **A failure that shows only in CI is explained:** why the machine can't reproduce it, the diagnostics added, and a
   deterministic reproduction wherever one can be made. One that can't be reproduced stays open, whatever later runs
   show.
@@ -208,11 +219,11 @@ git -C .sandbox/worktrees/agent-1 switch -C feature/next integration/work      #
 
 ## As an agent
 
-- Do your items and nothing else: run the checks they reach while you work, and pass their whole computed affected
-  set, integration tests included, before you land.
+- Do your items and nothing else: run the inner loop and the targeted checks they reach while you work. Integration
+  runs the combined affected set once your branch lands.
 - Take each fix through the loop that runs it in minutes, within your brief's time budget: a branch for the one fix,
   the smallest probe that shows the bug, the fix proven by it, and the checks the change reaches.
-- Prove each fix by the failure it removes, once, before you land, and never again after a rebase.
+- Prove each fix by the failure it removes, once, before you report, and never again after a rebase.
 - Commit each item by pathspec on your own branch once its checks pass.
 - Leave the roadmap to the primary session, which commits each change of the work's state to `dev`.
 - Report a defect outside your items with its evidence, and leave it.

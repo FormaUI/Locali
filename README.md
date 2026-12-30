@@ -14,7 +14,7 @@ Two things go wrong quietly in a localized codebase, and a build catches neither
   component whose `he` and `es` files already exist leaves both files behind, and falling back
   to the key is exactly what the runtime is defined to do, so nothing anywhere complains.
 
-## Quick Start
+## First use
 
 The binary is `locali`, shipped on nuget.org as the dotnet tool `formaui-net.Locali`. A repository
 pins it in its tool manifest and restores it, so every machine runs one version; a prerelease
@@ -32,14 +32,17 @@ To run it from source instead:
 dotnet run --project src/Forma.Locali -- --path <target>
 ```
 
+## Example
+
 Lint a whole solution, skipping the test fixtures that are malformed on purpose:
 
 ```powershell
 locali --path ../formaui-net/Forma.slnx --exclude "*/Fixtures/*"
 ```
 
-Errors are reported by default; `--severity warning` reads the warnings as well. The examples
-below use `locali` for the built binary.
+Errors are reported by default; `--severity warning` reads the warnings as well. The commands
+below use `locali` for the built binary. The [examples](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/examples/README.md) are small
+solutions a host could ship, each with the report Locali gives over it.
 
 ## What It Checks Against
 
@@ -566,7 +569,7 @@ either project.
 
 The [examples](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/examples/README.md) are solutions of their own, outside `Forma.Locali.slnx`, each
 with the report Locali gives over it in its `locali` folder, as the
-[examples design](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/docs/accepted/examples-design.md) sets out.
+[examples design](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/docs/proposals/examples-design.md) sets out.
 
 ### Adding a Rule
 
@@ -615,14 +618,18 @@ that every link and anchor the documents give resolves, and `Code` runs the buil
 projects and the format check. The documents' check is Dev-Workflows', run from the machine's
 checkout of the release Locali follows. Each step says how long it took. `-Clean` removes every
 `bin`, `obj` and `artifacts` folder and `.sandbox/tmp` first so they start from nothing.
-`build.ps1 -Full` runs the full gate: the parts and the examples, then it packs the tool and
-verifies the package, as [Dev-Workflows](#dev-workflows) sets out. `-Part Examples` runs the
-examples alone: it packs the Forma packages they take from the sibling checkout, builds each
-[example](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/examples/README.md) under `artifacts/examples`, holds its application to the answers its
-README shows, and holds Locali's report over it and each of its missteps to the expected one, as
-the [examples design](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/docs/accepted/examples-design.md#the-examples-gate) sets out. `build.ps1 -Linux`
-runs the code part, the examples where `-Part` names them or with `-Full`, and with `-Full` the
-package steps, in a Linux container of the .NET SDK the sibling Forma's `global.json` pins, on a
+`build.ps1 -Full` runs the full gate: the parts, then the `Lint`, `Examples` and `Package` parts,
+the last of which packs the tool and verifies the package, as [Dev-Workflows](#dev-workflows) sets
+out. `-Part Lint` runs the tool over the sibling Forma's `Forma.slnx`, which lints clean, so
+anything it reports there is a false positive. `-Part Examples` runs the examples alone: it packs
+the Forma packages they take from the sibling checkout, builds each
+[example](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/examples/README.md) under
+`artifacts/examples`, holds its application to the answers its README shows, and holds Locali's
+report over it and each of its missteps to the expected one, as the
+[examples design](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/docs/proposals/examples-design.md#the-examples-gate)
+sets out. `build.ps1 -Linux`
+runs the code part, and the `Lint`, `Examples` and `Package` parts where `-Part` names them or
+with `-Full`, in a Linux container of the .NET SDK the sibling Forma's `global.json` pins, on a
 copy of both checkouts as their working trees hold them, so a failure only Linux shows is found on
 the machine. It needs Docker's engine running, builds the copy from nothing, and fails where the
 run needs more memory, or writes more disk, than [its budgets](#dev-workflows).
@@ -643,7 +650,7 @@ tests.
 
 ### Dev-Workflows
 
-Locali follows [Dev-Workflows `v1.0.0-rc.6`](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.6/README.md),
+Locali follows [Dev-Workflows `v1.0.0-rc.11`](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.11/README.md),
 which sets out how it versions, branches, commits, verifies, records, releases and packages its
 work, and leaves Locali to state:
 
@@ -653,11 +660,11 @@ work, and leaves Locali to state:
 - **Its version** is declared once, by `Version` in
   [`src/Forma.Locali/Forma.Locali.csproj`](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/src/Forma.Locali/Forma.Locali.csproj), and the package,
   the release's tag and the [changelog](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/CHANGELOG.md) repeat it.
-- **Its fast gate** is `./build.ps1`, and **its full gate** `./build.ps1 -Full`, which also builds
-  the examples and holds them to their answers and Locali's reports, packs the tool, checks the
+- **Its fast gate** is `./build.ps1`, and **its full gate** `./build.ps1 -Full`, which also lints the
+  sibling Forma, builds the examples and holds them to their answers and Locali's reports, packs the tool, checks the
   package against its inventory, installs it from a local feed into a consumer of its own and runs
   it over a sample project. `ci.yml` runs the full gate on the occasions CI runs: a push to
-  `candidate`, to an `integration/` branch or to a long-term line's `release/` branch, each night
+  `candidate` or to a long-term line's `release/` branch, each night
   `dev` moved, and a run dispatched with its reason. Its checks are `checks.yml`'s, which the
   nightly run takes from `dev`: they check the documents, build and test the code on Linux and
   Windows with a lint of Forma at the commit Locali pins, and pack and verify the package on Linux.
@@ -680,14 +687,15 @@ work, and leaves Locali to state:
   Locali's version and list each package at the version the `release-manifest.json` of the line's
   Forma release gives it, and `forma-commit.txt` must name the commit that Forma's tag for that
   release points to. `ci.yml` runs it on a push to `candidate` or to a `release/` branch.
-- **A change's affected set** is the parts it reaches, run before it's pushed to `dev`, where CI
-  runs nothing: a change to the documents alone runs `./build.ps1 -Part Documents`, a change to the
-  source, the tests or the build runs `./build.ps1`, and a change to what the package holds or how
-  it's packed, the tool's project file and `package-files.txt` among it, runs `./build.ps1 -Full`.
-  A change to what a rule reports, or to how a project loads, also runs the tool over the sibling
-  Forma, which lints clean, and runs `./build.ps1 -Part Examples`, which a change to an example
-  runs alone. A change to what can differ by platform, a path, a process, or how the
-  SDK, MSBuild and the compiler are found, also runs its gate with `-Linux`.
+- **A change's affected set** is computed from the check map,
+  [`.config/checks.json`](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/.config/checks.json),
+  which names as a check each part of `build.ps1` but `Release`, which holds a release alone, with
+  the paths that reach it. `Complete-Landing` runs the set on a snapshot of the change before `dev`
+  moves, where CI runs nothing, and skips a check
+  that a pass recorded on the machine covers. The sibling Forma's commit and its changes, and the
+  SDK's version, are part of what each pass records. The Linux check runs the `Code`, `Lint`,
+  `Examples` and `Package` parts with `-Linux`. Every change to the source, the tests or the
+  examples reaches it, since what can differ by platform can't be told by its path.
 - **Its platforms** are Windows and Linux. CI runs the code on both, and runs the examples and
   packs and verifies the package on Linux. Locali is developed on Windows, and its Linux tier runs
   on the machine as `./build.ps1 -Linux`, in a container of the SDK Forma pins, with Docker's engine
@@ -695,28 +703,26 @@ work, and leaves Locali to state:
   past the 259 characters Windows reads, so a checkout that deep runs the examples gate from a
   shorter path. Where such a build fails, the gate names the longest assembly, `.props` or
   `.targets` path of the example's copy past the limit.
-- **What its runs take:** the fast gate and the full gate each take at most 4 GB of memory and
-  1 GB of disk, the package cache included, on CI's runner's four processors, and connect to
-  nothing but nuget.org, whose packages and vulnerability data each restore reads, even with every
-  package in its cache. `./build.ps1 -Linux` holds a run to them: its container has
-  four processors and 4 GB of memory with no swap, the run fails where a process of it needs more
-  memory or it writes more than 1 GB, and it ends saying what it took.
+- **What its runs take:** the fast gate and the full gate each take at most 4 GB of memory, on
+  CI's runner's four processors. The fast gate takes at most 1 GB of disk, and the full gate 3 GB,
+  Forma's packages its lint restores included, each with the package cache. Each connects to nothing
+  but nuget.org, whose packages and vulnerability data each restore reads, even with every package
+  in its cache. `./build.ps1 -Linux` holds a run to them: its container has four processors and
+  4 GB of memory with no swap, the run fails where a process of it needs more memory or it writes
+  more than its gate's disk, and it ends saying what it took.
 - **Its package** is `formaui-net.Locali` on nuget.org, a .NET tool for `net11.0` whose command is
   `locali`, depending on no package. It holds the files
   [`package-files.txt`](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/src/Forma.Locali/package-files.txt) lists, with its symbols beside it as a
   `.snupkg`; the SDK builds a tool's symbol package from the `.pdb` files the tool holds, so those
   stay in the package as well.
 - **Its release** is published by `release.yml`, as [Releasing](#releasing) sets out.
-- **Its records** are its [Roadmap](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/docs/roadmap.md), where the work stands and what comes next; its
-  [Changelog](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/CHANGELOG.md), which also holds its contract's history; its
-  [Decisions](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/DECISIONS.md); and its [Requests](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/REQUESTS.md), those Locali files and answers.
 
-A commit's message follows Dev-Workflows' [commits](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.6/docs/commits.md).
+A commit's message follows Dev-Workflows' [commits](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.11/docs/commits.md).
 
 ### Releasing
 
 A release follows Dev-Workflows'
-[releases](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.6/docs/releases.md):
+[releases](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.11/docs/releases.md):
 
 1. The version is set on `dev`, with each of this README's links into the repository at the release's tag, which
    the documents' check holds them to, since the package ships the README, and [`forma-targets.json`](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/forma-targets.json) ends with the
@@ -732,7 +738,7 @@ A release follows Dev-Workflows'
    `dev`'s tip, so `ci.yml` runs the full gate on it and records what it checked:
 
    ```powershell
-   pwsh -NoProfile -File ~/.dev-workflows/v1.0.0-rc.6/commands/New-Candidate.ps1 -Repository FormaUI/Locali -Version <version> -Path .
+   pwsh -NoProfile -File ~/.dev-workflows/v1.0.0-rc.11/commands/New-Candidate.ps1 -Repository FormaUI/Locali -Version <version> -Path .
    ```
 
 3. Locali's known consumers test the candidate.
@@ -740,7 +746,7 @@ A release follows Dev-Workflows'
    gate's record, signs the tag, and pushes `main` and the tag in one atomic push.
 
    ```powershell
-   pwsh -NoProfile -File ~/.dev-workflows/v1.0.0-rc.6/commands/New-Release.ps1 -Repository FormaUI/Locali -Version <version> -Commit <the tested commit> -Path .
+   pwsh -NoProfile -File ~/.dev-workflows/v1.0.0-rc.11/commands/New-Release.ps1 -Repository FormaUI/Locali -Version <version> -Commit <the tested commit> -Path .
    ```
 
 The tag's push runs `release.yml`, Dev-Workflows' release workflow, which its install command
@@ -804,3 +810,12 @@ packages stay reference-only too.
 
 Locali is licensed under the [Apache License 2.0](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/LICENSE). This supersedes any license an
 earlier release was published under: every release is available under the Apache License 2.0.
+
+## Project
+
+[Roadmap](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/docs/roadmap.md) · [Changelog](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/CHANGELOG.md) · [Decisions](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/docs/decisions.md) · [Requests](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/docs/requests.md)
+
+The roadmap holds where the work stands and what comes next, and the changelog each release from `1.0.0-preview.11`
+on, with the contract's history. The releases before it are recorded by their
+[tags](https://github.com/FormaUI/Locali/tags) alone. The decisions hold what was decided and why, and the requests
+those Locali files with other projects and answers for them.

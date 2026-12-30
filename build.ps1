@@ -1,33 +1,34 @@
 <#
 .SYNOPSIS
 Runs the fast gate: checks the documents' links, builds the solution, runs its tests, and checks its formatting. With
--Full, runs the full gate, which also packs the tool and verifies the package as a consumer receives it. Each step says
-how long it took.
+-Full, runs the full gate, which also lints the sibling Forma, runs the examples, packs the tool and verifies the package as a
+consumer receives it. Each step says how long it took.
 
 .PARAMETER Part
-The parts of the fast gate it runs, every part unless named: Documents, that every link and anchor the repository's
-documents give resolves, and Code, the build, the tests and the format check. Release, which runs only where named,
-holds a release to the Forma release it records: forma-targets.json's last line must name Locali's version and list
-each package at its version in the release manifest of the Forma release it names, and forma-commit.txt must name the
-commit of Forma's tag for that release. Examples, which runs where named and with -Full, builds each example under
-examples against Forma's packages packed from the sibling checkout, holds its application to the answers its README
-shows, and holds Locali's report over it, and over each of its missteps, to the report its locali folder expects.
+The parts it runs, the fast gate's unless named: Documents, that every link and anchor the repository's documents give
+resolves, and Code, the build, the tests and the format check. Each other part runs where named. Lint, which runs with
+-Full too, runs the tool over the sibling Forma's Forma.slnx, which lints clean, so anything it reports there is a false
+positive. Examples, which runs with -Full too, builds each example under examples against Forma's packages packed from
+the sibling checkout, holds its application to the answers its README shows, and holds Locali's report over it, and over
+each of its missteps, to the report its locali folder expects. Package, which runs with -Full too, packs the tool into
+artifacts/packages, checks the package against src/Forma.Locali/package-files.txt and its symbol package against the .pdb
+files listed there, installs it from a local feed into a folder of its own under .sandbox/tmp, and runs it over a sample
+project, clean and with a diagnostic. Release holds a release to the Forma release it records: forma-targets.json's last
+line must name Locali's version and list each package at its version in the release manifest of the Forma release it
+names, and forma-commit.txt must name the commit of Forma's tag for that release.
 
 .PARAMETER Clean
 Removes every build output first, and the temporary folders runs left in .sandbox/tmp, so the build starts from
 nothing.
 
 .PARAMETER Full
-Runs the Examples part with the parts named. After them, packs the tool into artifacts/packages, checks the package
-against src/Forma.Locali/package-files.txt and its symbol package against the .pdb files listed there, installs it from
-a local feed into a folder of its own under .sandbox/tmp, and runs it over a sample project, clean and with a
-diagnostic.
+Runs the Lint, Examples and Package parts with the parts named, Package last.
 
 .PARAMETER Linux
-Runs the code part, the Examples part where named or with -Full, and with -Full the package steps, in a Linux
-container of the .NET SDK the sibling Forma's global.json pins, on a copy of both checkouts as their working trees hold
-them, with CI's runner's processors. The copy builds from nothing each run. The run fails where it needs more memory, or
-writes more disk, than the budgets the README states. The documents part runs on the machine.
+Runs the code part, and the Lint, Examples and Package parts where named or with -Full, in a Linux container of the
+.NET SDK the sibling Forma's global.json pins, on a copy of both checkouts as their working trees hold them, with CI's
+runner's processors. The copy builds from nothing each run. The run fails where it needs more memory, or writes more
+disk, than the budgets the README states. The Documents and Release parts run on the machine.
 
 .EXAMPLE
 ./build.ps1 -Part Documents
@@ -36,7 +37,13 @@ writes more disk, than the budgets the README states. The documents part runs on
 ./build.ps1 -Part Release
 
 .EXAMPLE
+./build.ps1 -Part Lint
+
+.EXAMPLE
 ./build.ps1 -Part Examples
+
+.EXAMPLE
+./build.ps1 -Part Package
 
 .EXAMPLE
 ./build.ps1 -Clean
@@ -49,10 +56,13 @@ writes more disk, than the budgets the README states. The documents part runs on
 
 .EXAMPLE
 ./build.ps1 -Linux -Full
+
+.EXAMPLE
+./build.ps1 -Part Code, Lint -Linux
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('Documents', 'Code', 'Release', 'Examples')] [string[]] $Part = @('Documents', 'Code'),
+    [ValidateSet('Documents', 'Code', 'Lint', 'Release', 'Examples', 'Package')] [string[]] $Part = @('Documents', 'Code'),
     [switch] $Clean,
     [switch] $Full,
     [switch] $Linux
@@ -65,8 +75,8 @@ $ErrorActionPreference = 'Stop'
 # process the run starts takes the setting, and a session that runs the script in its own process keeps it afterwards.
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 
-if ($Full -and $Part -notcontains 'Examples') {
-    $Part += 'Examples'
+if ($Full) {
+    $Part = @($Part) + @(@('Lint', 'Examples', 'Package') | Where-Object { $Part -notcontains $_ })
 }
 
 $root = $PSScriptRoot
@@ -98,9 +108,9 @@ if ($Part -contains 'Documents') {
     # runs as its documents action: the links and the documentation standard. The package ships the README, which links
     # into the repository at the release being made, the version the tool's project declares.
     Start-GateStep 'Checking the documents'
-    $documentCheck = Join-Path $HOME '.dev-workflows/v1.0.0-rc.6/actions/documents/Test-Document.ps1'
+    $documentCheck = Join-Path $HOME '.dev-workflows/v1.0.0-rc.11/actions/documents/Test-Document.ps1'
     if (-not (Test-Path -LiteralPath $documentCheck)) {
-        throw "The documents' check of Dev-Workflows v1.0.0-rc.6 isn't on the machine; clone it: git clone --quiet --depth 1 --branch v1.0.0-rc.6 https://github.com/AlonSoft-net/Dev-Workflows ~/.dev-workflows/v1.0.0-rc.6"
+        throw "The documents' check of Dev-Workflows v1.0.0-rc.11 isn't on the machine; clone it: git clone --quiet --depth 1 --branch v1.0.0-rc.11 https://github.com/AlonSoft-net/Dev-Workflows ~/.dev-workflows/v1.0.0-rc.11"
     }
 
     $release = "v$(([xml] (Get-Content -Raw -LiteralPath (Join-Path $root 'src/Forma.Locali/Forma.Locali.csproj'))).SelectSingleNode('//PropertyGroup/Version').InnerText)"
@@ -181,10 +191,11 @@ if ($Part -contains 'Release') {
 }
 
 if ($Linux) {
-    # The budgets the README states: CI's runner's processors, and the memory and the disk a run may take.
+    # The budgets the README states: CI's runner's processors, and the memory and the disk a run may take, where the code
+    # part alone is the fast gate's and a part of the full gate beyond it restores Forma's packages or packs them.
     $processors = 4
     $memoryBudget = 4GB
-    $diskBudget = 1GB
+    $diskBudget = if ($Part | Where-Object { $_ -in 'Lint', 'Examples', 'Package' }) { 3GB } else { 1GB }
 
     if ($Part -notcontains 'Code') {
         throw '-Linux runs the code part in a container, so -Part names Code.'
@@ -198,44 +209,78 @@ if ($Linux) {
 
     $forma = Join-Path (Split-Path $root -Parent) 'formaui-net'
     $sdk = (Get-Content -Raw -LiteralPath (Join-Path $forma 'global.json') | ConvertFrom-Json).sdk.version
-    $fullSwitch = if ($Full) { '-Full' } else { '' }
-    $containerParts = (@('Code') + @($Part | Where-Object { $_ -eq 'Examples' })) -join ','
+    $containerParts = (@('Code') + @($Part | Where-Object { $_ -in 'Lint', 'Examples', 'Package' })) -join ','
 
-    # The container copies each checkout's tracked files, and its untracked ones git doesn't ignore, and builds the copy in
-    # a package cache of its own, as CI does, running the gate through -Command, which reads the parts as a list where
-    # -File passes them as one string. Whether the parts passed or not, it then says what the run took. It exits with 4
-    # where the kernel stopped one of its processes for want of memory, since the step that process ran fails without
-    # saying why, and with 3 where the run wrote more than the disk budget.
-    $script = Join-Path $temporaryFolder "linux-tier-$([guid]::NewGuid().ToString('N')).sh"
+    # Git on the machine lists each checkout's tracked files, and its untracked ones it doesn't ignore, since a linked
+    # worktree's .git names its repository by a path of the machine, which the container can't follow.
+    function Write-CheckoutList([string] $Checkout, [string] $List) {
+        $start = [System.Diagnostics.ProcessStartInfo]::new('git')
+        foreach ($argument in '-C', $Checkout, 'ls-files', '-z', '--cached', '--others', '--exclude-standard') {
+            $start.ArgumentList.Add($argument)
+        }
+        $start.RedirectStandardOutput = $true
+        $start.UseShellExecute = $false
+        $lister = [System.Diagnostics.Process]::Start($start)
+        $file = [System.IO.File]::Create($List)
+        try {
+            $lister.StandardOutput.BaseStream.CopyTo($file)
+        }
+        finally {
+            $file.Dispose()
+        }
+        $lister.WaitForExit()
+        if ($lister.ExitCode -ne 0) {
+            throw "git couldn't list the files of $Checkout, with exit code $($lister.ExitCode)."
+        }
+        if ((Get-Item -LiteralPath $List).Length -eq 0) {
+            throw "git listed no file in $Checkout."
+        }
+    }
+
+    # The container copies the files each list names, and exits with 5 where it can't, before anything runs. It builds the
+    # copy in a package cache of its own, as CI does, running the gate through -Command, which reads the parts as a list
+    # where -File passes them as one string, and fails where the copy holds no build.ps1. Whether the parts passed or not,
+    # it then says what the run took, and a measurement that fails leaves the outcome as it was. It exits with 4 where the
+    # kernel stopped one of its processes for want of memory, since the step that process ran fails without saying why,
+    # and with 3 where the run wrote more than the disk budget.
+    $run = "linux-tier-$([guid]::NewGuid().ToString('N'))"
+    $script = Join-Path $temporaryFolder "$run.sh"
+    $lists = @('locali', 'forma') | ForEach-Object { Join-Path $temporaryFolder "$run.$_" }
     New-Item -ItemType Directory -Force -Path $temporaryFolder | Out-Null
-    Set-Content -LiteralPath $script -NoNewline -Value ((@(
-                'set -eu'
-                "git config --global --add safe.directory '*'"
-                'copy() { mkdir -p "$2"; (cd "$1" && git ls-files -z --cached --others --exclude-standard | tar --null --ignore-failed-read -T - -cf -) | tar -xf - -C "$2"; }'
-                'copy /mnt/locali /work/Forma.Locali'
-                'copy /mnt/formaui-net /work/formaui-net'
-                'cd /work/Forma.Locali'
-                'status=0'
-                "pwsh -NoProfile -Command './build.ps1 -Part $containerParts $fullSwitch; exit `$LASTEXITCODE' || status=`$?"
-                'disk=$(du -sbc /work /root/.nuget/packages /tmp 2>/dev/null | tail -n 1 | cut -f 1)'
-                'memory=$(cat /sys/fs/cgroup/memory.peak)'
-                'stopped=$(awk ''$1 == "oom_kill" { print $2 }'' /sys/fs/cgroup/memory.events)'
-                'echo "The run took $((disk / 1048576)) MB of disk and at most $((memory / 1048576)) MB of memory, its page cache included."'
-                'if [ "$stopped" -gt 0 ]; then exit 4; fi'
-                "if [ `"`$disk`" -gt $diskBudget ]; then exit 3; fi"
-                'exit $status'
-            ) -join "`n") + "`n")
-
     try {
+        Write-CheckoutList $root $lists[0]
+        Write-CheckoutList $forma $lists[1]
+        $gate = "`$ErrorActionPreference = `"Stop`"; ./build.ps1 -Part $containerParts; exit `$LASTEXITCODE"
+        $scriptLines = @(
+            'set -uo pipefail'
+            'copy() { mkdir -p "$3" && (cd "$1" && tar --null --ignore-failed-read -T "$2" -cf -) | tar -xf - -C "$3"; }'
+            "copy /mnt/locali /mnt/locali/.sandbox/tmp/$run.locali /work/Forma.Locali || exit 5"
+            "copy /mnt/formaui-net /mnt/locali/.sandbox/tmp/$run.forma /work/formaui-net || exit 5"
+            'cd /work/Forma.Locali || exit 5'
+            'status=0'
+            "pwsh -NoProfile -Command '$gate' || status=`$?"
+            'disk=$(du -sbc /work /root/.nuget/packages /tmp 2>/dev/null | tail -n 1 | cut -f 1)'
+            'memory=$(cat /sys/fs/cgroup/memory.peak)'
+            'stopped=$(awk ''$1 == "oom_kill" { print $2 }'' /sys/fs/cgroup/memory.events)'
+            'echo "The run took $((disk / 1048576)) MB of disk and at most $((memory / 1048576)) MB of memory, its page cache included."'
+            'if [ "$stopped" -gt 0 ]; then exit 4; fi'
+            "if [ `"`$disk`" -gt $diskBudget ]; then exit 3; fi"
+            'exit $status'
+        )
+        Set-Content -LiteralPath $script -NoNewline -Value (($scriptLines -join "`n") + "`n")
+
         docker run --rm --name "locali-linux-$([guid]::NewGuid().ToString('N'))" --cpus $processors --memory $memoryBudget --memory-swap $memoryBudget `
             --volume "${root}:/mnt/locali:ro" --volume "${forma}:/mnt/formaui-net:ro" `
-            "mcr.microsoft.com/dotnet/sdk:$sdk" bash "/mnt/locali/.sandbox/tmp/$(Split-Path $script -Leaf)"
+            "mcr.microsoft.com/dotnet/sdk:$sdk" bash "/mnt/locali/.sandbox/tmp/$run.sh"
         $status = $LASTEXITCODE
     }
     finally {
-        Remove-Item -LiteralPath $script -Force
+        @($script) + $lists | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { Remove-Item -LiteralPath $_ -Force }
     }
 
+    if ($status -eq 5) {
+        throw "The Linux container couldn't copy the checkouts it builds, as the message above says."
+    }
     if ($status -eq 4 -or $status -eq 137) {
         throw "The run needed more than the $($memoryBudget / 1MB) MB of memory its budget allows, and the kernel stopped a process of it."
     }
@@ -243,7 +288,7 @@ if ($Linux) {
         throw "The run wrote more than the $($diskBudget / 1MB) MB of disk its budget allows."
     }
     if ($status -ne 0) {
-        throw "The code part failed in the Linux container, with $status."
+        throw "The parts $containerParts failed in the Linux container, with $status."
     }
 
     Complete-GateStep
@@ -281,6 +326,22 @@ if ($Part -contains 'Code') {
     dotnet format $solution --verify-no-changes
     if ($LASTEXITCODE -ne 0) {
         throw 'dotnet format found changes to make; run: dotnet format Forma.Locali.slnx'
+    }
+}
+
+if ($Part -contains 'Lint') {
+    # The sibling Forma lints clean, so anything the tool reports there is a false positive. The run builds the tool where
+    # the Code part didn't.
+    Start-GateStep 'Linting Forma'
+    $formaSolution = Join-Path (Split-Path $root -Parent) 'formaui-net/Forma.slnx'
+    dotnet restore $formaSolution -nologo -v:q
+    if ($LASTEXITCODE -ne 0) {
+        throw "dotnet restore failed for $formaSolution."
+    }
+
+    dotnet run --project (Join-Path $root 'src/Forma.Locali') -- --path $formaSolution --exclude '*/Fixtures/*'
+    if ($LASTEXITCODE -ne 0) {
+        throw "Locali's run over $formaSolution, which lints clean, failed with exit code $LASTEXITCODE."
     }
 }
 
@@ -747,7 +808,7 @@ if ($Part -contains 'Examples') {
     }
 }
 
-if (-not $Full) {
+if ($Part -notcontains 'Package') {
     Complete-GateStep
 
     # Each part held its commands to their exit codes, and a run of Locali over a misstep it reports left its exit code of 1

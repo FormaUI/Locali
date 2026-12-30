@@ -1,12 +1,12 @@
 ---
 name: dev-workflows-verifying
-description: How to verify a change so a failure means a bug or a change and nothing else. Choosing what a change runs (the inner loop, its affected set, the integration run, the full gate) and in what order; running it on a snapshot, in a visible window, on a machine checked first and with room for it; reviewing a change before it lands, your own diff always and an independent reviewer once for each batch of risky changes; writing tests that wait on signals rather than the clock, force a race, pin what they read from the machine and leave nothing behind; isolating a failure in a small probe; proving a fix, or a check, by the failure it removes; and measuring a change made for speed or memory in paired runs. Use when building, testing, writing or changing a test or a build script, reviewing a change before it lands, running a gate, checking a change in a browser, hunting a failure, or measuring a change made for speed or memory.
+description: How to verify a change so a failure means a bug or a change and nothing else. Choosing what a change runs (the inner loop, its affected set at integration, the full gate in CI) and in what order; running it on a snapshot, in a visible window, on a machine checked first and with room for it; reviewing a change before it lands, your own diff always and an independent reviewer once for each batch of risky changes; writing tests that wait on signals rather than the clock, force a race, pin what they read from the machine and leave nothing behind; isolating a failure in a small probe; proving a fix, or a check, by the failure it removes; and measuring a change made for speed or memory in paired runs. Use when building, testing, writing or changing a test or a build script, reviewing a change before it lands, running a gate, checking a change in a browser, hunting a failure, or measuring a change made for speed or memory.
 ---
 
 # Verifying
 
-[Verification](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.6/docs/verification.md) sets out the
-rules: determinism, the four tiers and their budgets, reviewing a change, platforms, resources, the machine, the
+[Verification](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.11/docs/verification.md) sets out the
+rules: determinism, the tiers and their budgets, reviewing a change, platforms, resources, the machine, the
 browser walk and watching CI. This skill says how to keep them. The project's own documentation names its gates and
 the commands that run them.
 
@@ -14,6 +14,10 @@ the commands that run them.
 
 - **While you work, run the narrowest check that can show the change wrong:** the tests of what changed, alone, on
   the build already on disk, in one configuration, against hosts kept running. It takes seconds, not minutes.
+- **Keep the build on disk incremental:** a build outside CI stamps nothing that changes with each commit, such as
+  .NET's source revision, so a commit that changes nothing a project compiles leaves it up to date. CI's builds stamp
+  the commit. A filtered run builds once, starts its hosts from that build, and publishes only what its checks read
+  as published files.
 - **Work out the affected set before the change lands:** what it changed and everything that depends on it,
   transitively, shared foundations included. Where you can't tell what it reaches, widen the set until you can trust
   it, and say why each check was chosen. Run it whole, integration tests included. Report a constraint, such as disk,
@@ -23,25 +27,25 @@ the commands that run them.
   failure, fix it, pass that stage, and go on from there.
 - **Let the change's reach decide how far it goes.** A fix to a service is proven in the one host it runs in. A change
   to how a page behaves goes on, one at a time, to every runtime and platform it reaches.
-- **Pass the fast gate on every commit before it's pushed,** except one that lands through an integration branch. A
-  previous pass on the same commit, inputs and configuration counts, and so does a broader run that includes every
-  fast-gate check. A check's pass on an earlier commit counts too, under the same configuration, where a map of what
-  each check reads shows nothing changed since reaches it. On an integration branch, each agent passes its changes'
-  affected set, the orchestrator passes the combined result's affected set on the machine before the one push, and
-  the integration run verifies it in CI. Every commit still builds on its own.
+- **Land every change through integration:** `Complete-Landing` runs the affected set of its tip on the machine,
+  every check the machine can run that the change reaches, and moves `dev` once a pass covers each. A check's pass on
+  an earlier commit counts, under the same configuration, where a map of what each check reads shows nothing changed
+  since reaches it. Commit once your inner loop has built and tested what the commit holds, so every commit builds on
+  its own. On an integration branch, each agent runs the targeted checks of its items, and the orchestrator lands the
+  batch.
 - **Count an earlier pass only where it ran on the same inputs:** the same built artifacts and configuration. A check
   whose own code is unchanged still reads what may have moved beneath it.
 - **Read a verdict from the exit code and the summary line,** never from the tail of the output.
-- **Leave the full gate to the CI triggers that run it,** a dispatch at a phase's end among them. A push to `dev`
-  runs nothing in CI, so its affected set, and the fast gate on each of its commits, run before the push. Where `dev`
-  advances from an integration branch, that branch's integration run is its check.
+- **Leave the full gate to the CI triggers that run it:** the nightly run, each candidate, and a dispatch at a
+  phase's end. A push to `dev` runs nothing in CI, so its integration, the affected set of its tip, runs before the
+  push.
 - **Write a workflow that runs each gate on its triggers alone,** as
-  [When CI runs each gate](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.6/docs/verification.md#when-ci-runs-each-gate)
+  [When CI runs each gate](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.11/docs/verification.md#when-ci-runs-each-gate)
   lists them. Run its independent checks apart, each going on after another fails, skip a check whose prerequisite
   failed, and have a check that nears its time limit warn.
 - **Give each job a time limit** of at least ten minutes: about twice its longest passing run, or one limit its
   workflow's jobs share, about twice the longest one's, as
-  [Each job stops at a time limit](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.6/docs/verification.md#each-job-stops-at-a-time-limit)
+  [Each job stops at a time limit](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.11/docs/verification.md#each-job-stops-at-a-time-limit)
   sets out.
 - **Dispatch CI for a failure only once you've reproduced it on the machine.** Dispatch again only for an
   intermittent failure, measuring how often it fails, or for a failure in the infrastructure.
@@ -51,7 +55,7 @@ the commands that run them.
 
 ## Reviewing a change
 
-[Reviewing a change](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.6/docs/verification.md#reviewing-a-change)
+[Reviewing a change](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.11/docs/verification.md#reviewing-a-change)
 sets out who reads a change before it lands. This is how.
 
 - **Read your own diff before each commit,** as a reader would, and fix what it finds. Read the paths the commit names,
@@ -63,12 +67,13 @@ sets out who reads a change before it lands. This is how.
   - Do its tests wait on signals, force their races, pin what they read and leave nothing behind?
   - Does each name say what its thing is, and does each concept keep one name?
   - Does it carry the documents and the changelog line it makes false?
-- **Start the independent reviewer once for each batch of risky changes:** on the integration branch while its run
-  goes, before the candidate is cut for those that landed on `dev` on their own, and before it lands for a change that
-  deletes data or touches security. Start it through the
+- **Start the independent reviewer once for each coherent batch of risky changes:** beside its integration, before a
+  candidate is cut or updated for those that landed on `dev` on their own, and before it lands for a change that deletes
+  data or touches security. Start it earlier only where later work depends on a decision the review settles, the
+  maintainer asked for one, or going on would cause substantial rework. Start it through the
   `dev-workflows-independent-reviewer` definition, fresh and never as a fork. Only the primary session starts it. It
-  runs on the definition's model and effort, and at extra high effort where the review's risk calls for it. Name
-  Fable for it only once the maintainer approved it for the task. Brief it with:
+  runs on the definition's model and effort, and at extra high effort where the review's risk calls for it. Name Fable
+  for it only once the maintainer approved it for the task. Brief it with:
   - the diff, as a range of commits or a patch file in `.sandbox`;
   - the task as the maintainer approved it, and the intended behavior;
   - the project's rules, the requirements and contracts the change keeps, and the documents the change touches, by
@@ -88,30 +93,41 @@ sets out who reads a change before it lands. This is how.
   otherwise brief a fresh one with the finding, its reproduction steps, the expected behavior and the change. A
   finding counts as fixed only once verified. Take a disagreement that code, documents, reproduction or a check can't
   settle to the maintainer, as
-  [The review loop](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.6/docs/verification.md#the-review-loop)
+  [The review loop](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.11/docs/verification.md#the-review-loop)
   sets out.
 - **Name the review in the task's report:** who reviewed, what they found, and what was done about each finding.
+
+## The runtime a project declares
+
+Test the lowest runtime a project declares in its CI, such as the minimum PowerShell, .NET or Node.js version its
+manifest, its scripts or its package's engines name, or raise the declared version to the lowest one CI tests.
 
 ## A fix in minutes
 
 A fix takes minutes and keeps the same standard, as
-[A fix runs in minutes](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.6/docs/verification.md#a-fix-runs-in-minutes)
+[A fix runs in minutes](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.11/docs/verification.md#a-fix-runs-in-minutes)
 sets out. The probe proves the fix; what's cut is the broad repetition around it.
 
-1. Branch for the one fix.
+1. Branch for the one fix, its smallest coherent scope that resolves the defect correctly.
 2. Write the smallest program that shows the bug, in whatever context reproduces it: a probe page, a script, a small
    console app. Each run takes seconds.
 3. Fix it, and see the probe fail before the fix and pass after it.
 4. Run only the tests and checks the change reaches, worked out rather than guessed: one runtime while iterating, the
    others it reaches once.
-5. Leave the broad run to CI, once for the batch of fixes, sharded.
+5. Integrate the batch of fixes once, its combined affected set on the machine, never once for each fix.
 6. Keep to the brief's time budget. Over it, report why; never widen the run instead.
-7. Reproduce a failure CI finds in a local probe within minutes, rather than running CI again to see it.
+7. Reproduce a failure CI finds in a local probe within minutes, rather than running CI again to see it. CI never
+   develops, debugs or confirms a fix.
+
+Prove a batch of fixes in two builds: write the fixes and their tests, run every new test in one build through one
+filter and see each pass, then run the same tests against the commit before the batch in a snapshot worktree and see
+each fail for its finding's reason. Isolate a single test only where the batch shows something unexpected, and commit
+each fix on its own.
 
 ## Measuring speed or memory
 
 A change made for speed or memory is kept only where paired runs show it helps, as
-[Measuring a change made for speed or memory](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.6/docs/verification.md#measuring-a-change-made-for-speed-or-memory)
+[Measuring a change made for speed or memory](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.11/docs/verification.md#measuring-a-change-made-for-speed-or-memory)
 sets out.
 
 1. Choose what's measured, the time, the allocations or the peak memory, and the inputs, the same for both runs.
@@ -217,7 +233,7 @@ sets out.
 
 - **Prove a new or changed check by planting the failure it exists to catch,** and seeing it caught.
 - **Propose a check you make by hand, again and again, as a tool** where its answer is the same for every reader,
-  as [A check made by hand becomes a tool](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.6/docs/verification.md#a-check-made-by-hand-becomes-a-tool)
+  as [A check made by hand becomes a tool](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.11/docs/verification.md#a-check-made-by-hand-becomes-a-tool)
   sets out. Keep a check that needs judgment in review.
 - **Run a script's step for real against a tree made for it.** Describing a run, as `-WhatIf` does, shows which steps
   run, never what they do. A step that quietly ran nothing looks exactly like a step that passed.

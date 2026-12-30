@@ -1,0 +1,37 @@
+{
+  "everyCheck": [
+    "build.ps1", "Directory.Build.props", "Directory.Build.targets", "Forma.Locali.slnx", ".editorconfig",
+    ".gitattributes", ".gitignore", "forma-commit.txt", "forma-targets.json"
+  ],
+  "noCheck": [
+    ".claude/**", ".github/**", "docs/**", "CHANGELOG.md", "CLAUDE.md", "dev-workflows.json",
+    "Forma.Locali.code-workspace"
+  ],
+  "configuration": [
+    "dotnet --version",
+    "$forma = Join-Path (Split-Path (Get-Location).Path -Parent) 'formaui-net'; $head = git -C $forma rev-parse HEAD; if ($LASTEXITCODE) { throw ('No Forma checkout sits beside the repository, at ' + $forma + '.') }; $diff = @(git -C $forma diff HEAD --binary); if ($LASTEXITCODE) { throw ('git diff failed in ' + $forma + '.') }; $untracked = @(git -C $forma ls-files --others --exclude-standard); $ids = @(if ($untracked) { $untracked | git -C $forma hash-object --stdin-paths }); if ($LASTEXITCODE) { throw ('git hash-object failed in ' + $forma + '.') }; $state = (@($diff) + @($untracked) + @($ids)) -join [char] 10; $head + ' ' + [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($state)))"
+  ],
+  "checks": [
+    { "name": "Documents", "runs": "always", "paths": ["**"], "script": "build.ps1", "arguments": { "Part": ["Documents"] } },
+    { "name": "Code", "runs": "reached", "paths": ["src/**", "tests/**"], "script": "build.ps1", "arguments": { "Part": ["Code"] } },
+    { "name": "Lint", "runs": "reached", "paths": ["src/**"], "script": "build.ps1", "arguments": { "Part": ["Lint"] } },
+    {
+      "name": "Package",
+      "runs": "reached",
+      "paths": ["src/**", "README.md", "LICENSE", "NOTICE"],
+      "script": "build.ps1",
+      "arguments": { "Part": ["Package"] }
+    },
+    { "name": "Examples", "runs": "reached", "paths": ["src/**", "examples/**"], "script": "build.ps1", "arguments": { "Part": ["Examples"] } },
+    {
+      "name": "Linux",
+      "runs": "reached",
+      "paths": ["src/**", "tests/**", "examples/**"],
+      "configuration": [
+        "docker version --format '{{.Server.Version}}' *> $null; if ($LASTEXITCODE) { throw 'The Linux check runs in Docker, whose engine isn''t running.' }; $sdk = (Get-Content -Raw -LiteralPath (Join-Path (Split-Path (Get-Location).Path -Parent) 'formaui-net/global.json') | ConvertFrom-Json).sdk.version; $id = docker image inspect ('mcr.microsoft.com/dotnet/sdk:' + $sdk) --format '{{.Id}}' 2>$null; if ($LASTEXITCODE) { 'sdk ' + $sdk + ' absent' } else { $id }"
+      ],
+      "script": "build.ps1",
+      "arguments": { "Part": ["Code", "Lint", "Examples", "Package"], "Linux": true }
+    }
+  ]
+}
