@@ -608,10 +608,13 @@ depends on how values reach the callsite reads `context.Lookup.Arguments`, or
 
 ```powershell
 dotnet build Forma.Locali.slnx
-dotnet test tests/Forma.Locali.Engine.Tests
-dotnet test tests/Forma.Locali.Tests
+dotnet test tests/Forma.Locali.Engine.Tests --no-build
+dotnet test tests/Forma.Locali.Tests --no-build
 dotnet format Forma.Locali.slnx --verify-no-changes
 ```
+
+Build first, then test with `--no-build`. `dotnet build` reuses the build processes an earlier build left running,
+where `dotnet test` starts new ones for the same build, which adds about ten seconds to a run of a few tests.
 
 `tests/Forma.Locali.Engine.Tests` tests the engine, and `tests/Forma.Locali.Tests` tests the
 tool: its command line, its reporters, and the project loads only a run of the built tool can
