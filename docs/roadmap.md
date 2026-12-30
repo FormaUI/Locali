@@ -8,7 +8,9 @@
 
 ### In progress
 
-*None.*
+| # | Work | Target | Stage | Next step |
+| ---: | --- | --- | --- | --- |
+| 24 | Verification runs that take less time, as [request 5](requests.md#5-the-verification-runs-take-less-time-measured) asks | — | Awaiting approval | Land the parallel tests and the gate's concurrent checks once xUnit 4 is decided |
 
 ### Next
 
@@ -20,7 +22,9 @@
 
 ## Needs a decision
 
-*None.*
+| Question | Recommendation | Affects |
+| --- | --- | --- |
+| Do the test projects move from xUnit 3 to xUnit 4? | Yes: it runs the tests of one class in parallel, which takes the code gate from 193 to 360 s down to 58 to 89 s, and Forma's tests run on it | 24 |
 
 ## On dev
 
