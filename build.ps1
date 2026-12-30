@@ -30,6 +30,11 @@ Runs the code part, and the Lint, Examples and Package parts where named or with
 runner's processors. The copy builds from nothing each run. The run fails where it needs more memory, or writes more
 disk, than the budgets the README states. The Documents and Release parts run on the machine.
 
+.PARAMETER PackageProperties
+The MSBuild arguments the Package part gives the tool's pack, such as those Dev-Workflows' Write-PackageVersionFile
+returns, which pack it at the version CI's comparison pass decided. They name files on the machine, so -Linux refuses
+them.
+
 .EXAMPLE
 ./build.ps1 -Part Documents
 
@@ -65,7 +70,8 @@ param(
     [ValidateSet('Documents', 'Code', 'Lint', 'Release', 'Examples', 'Package')] [string[]] $Part = @('Documents', 'Code'),
     [switch] $Clean,
     [switch] $Full,
-    [switch] $Linux
+    [switch] $Linux,
+    [string[]] $PackageProperties = @()
 )
 
 Set-StrictMode -Version Latest
@@ -77,6 +83,15 @@ $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 
 if ($Full) {
     $Part = @($Part) + @(@('Lint', 'Examples', 'Package') | Where-Object { $Part -notcontains $_ })
+}
+
+if ($PackageProperties.Count -gt 0) {
+    if ($Part -notcontains 'Package') {
+        throw '-PackageProperties are for the tool''s pack, so -Part names Package, or -Full runs it.'
+    }
+    if ($Linux) {
+        throw '-PackageProperties name files on the machine, which the Linux container can''t read.'
+    }
 }
 
 $root = $PSScriptRoot
@@ -828,9 +843,16 @@ Start-GateStep "Packing $id $version"
 if (Test-Path $packages) {
     Remove-Item $packages -Recurse -Force
 }
-dotnet pack $tool -c Release -o $packages -nologo
+dotnet pack $tool -c Release -o $packages -nologo @PackageProperties
 if ($LASTEXITCODE -ne 0) {
     throw 'dotnet pack failed.'
+}
+
+# The versions file packs the tool at the version the comparison pass decided, which is the declared one, since every
+# release publishes the tool. Any other is the version of the release it carried the tool forward from.
+$packed = @(Get-ChildItem -LiteralPath $packages -Filter "$id.*.nupkg" | ForEach-Object Name)
+if ($PackageProperties.Count -gt 0 -and $packed -cnotcontains "$id.$version.nupkg") {
+    throw "The pack wrote $($packed -join ', ') where Locali declares $version, so the comparison pass found the tool unchanged and carried it forward. Every release publishes the tool: end forma-targets.json with this release's line, which -Part Release checks."
 }
 
 # The files a package holds, leaving out its manifest and the parts of its container, which are NuGet's own.

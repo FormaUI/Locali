@@ -26,6 +26,8 @@ dotnet tool install formaui-net.Locali --prerelease
 dotnet locali --path <target>
 ```
 
+To move the tool manifest's pin to a later release, run `dotnet tool update formaui-net.Locali --prerelease`.
+
 To run it from source instead:
 
 ```powershell
@@ -658,8 +660,12 @@ work, and leaves Locali to state:
   and the exit codes under [Output](#output), the JSON report `--report` writes, and the rule ids in
   the [rules](#rules) tables, each with what it reports and its severity.
 - **Its version** is declared once, by `Version` in
-  [`src/Forma.Locali/Forma.Locali.csproj`](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/src/Forma.Locali/Forma.Locali.csproj), and the package,
-  the release's tag and the [changelog](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/CHANGELOG.md) repeat it.
+  [`src/Forma.Locali/Forma.Locali.csproj`](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/src/Forma.Locali/Forma.Locali.csproj), and the
+  release's tag and the [changelog](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/CHANGELOG.md) repeat it. The package carries the
+  version of the release that last published it, as Dev-Workflows'
+  [individual package versions](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.11/docs/versions.md#individual-package-versions)
+  set out, and every release publishes it, since the engine embeds `forma-targets.json`, whose last
+  line names the release.
 - **Its fast gate** is `./build.ps1`, and **its full gate** `./build.ps1 -Full`, which also lints the
   sibling Forma, builds the examples and holds them to their answers and Locali's reports, packs the tool, checks the
   package against its inventory, installs it from a local feed into a consumer of its own and runs
@@ -668,11 +674,16 @@ work, and leaves Locali to state:
   `dev` moved, and a run dispatched with its reason. Its checks are `checks.yml`'s, which the
   nightly run takes from `dev`: they check the documents, build and test the code on Linux and
   Windows with a lint of Forma at the commit Locali pins, and pack and verify the package on Linux.
+  There, Dev-Workflows' comparison pass packs the tool twice at the comparison version, holds the
+  two builds to each other, and decides the package's version against the release manifest of the
+  release Locali's version compares against. The package is packed and verified at that version,
+  and the release manifest is written beside it. Where Locali's version is released already, the
+  pass decides nothing, so the package is packed at that version and no manifest is written.
   `ci.yml`'s `Gate` job gives the run's one status. An outside
   contributor's pull request runs the fast gate. The CI watcher reports a nightly run that failed,
   and a commit the nightly run failed on runs once. A push to `candidate` or to a `release/` branch
-  keeps the verified package as the artifact `packages`, and the record of the commit the gate
-  checked, its version and its package files as the artifact `gate-record`.
+  keeps the verified package and its release manifest as the artifact `packages`, and the record of
+  the commit the gate checked, its version and its package files as the artifact `gate-record`.
 - **Forma's runtime** is built in CI at the commit [`forma-commit.txt`](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/forma-commit.txt) names,
   so a failure there is Locali's own. Each scheduled run, and each dispatched one, also builds
   `dev` against the tip of Forma's `dev`, runs the engine's tests and lints Forma there, in a job
@@ -752,8 +763,9 @@ A release follows Dev-Workflows'
 The tag's push runs `release.yml`, Dev-Workflows' release workflow, which its install command
 renders from the `release` values in [`dev-workflows.json`](https://github.com/FormaUI/Locali/blob/v1.0.0-rc.1/dev-workflows.json). It runs in the
 repository's `release` environment, which admits only `main` and the `v*` tags. It holds the tag
-to the release check, attaches the package `ci.yml` verified to the tag's GitHub release with its
-digest, and publishes it to nuget.org through trusted publishing, signed in as `soyeyalon`. The
+to the release check, attaches the package `ci.yml` verified and its release manifest to the tag's
+GitHub release with their digests, and publishes the package to nuget.org through trusted
+publishing, signed in as `soyeyalon`. The
 `formaui` organization's policy for `formaui-net.Locali` admits only this repository's
 `release.yml`, running in its `release` environment. A failed publication runs again for the same
 tag.

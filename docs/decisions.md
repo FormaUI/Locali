@@ -964,6 +964,52 @@ that the package's individual versions follow it in a commit of their own · Acc
 - **Supersedes:** in part [D36](#d36-locali-takes-dev-workflows-rc6-and-the-documentation-standard-now): where its
   decision record, requests and examples design sit, and its gate as one part, which every change reaches
 
+## D39. Locali's package takes its version from the comparison pass, and every release publishes it
+
+*December 30, 2026 · Decided by Locali's session, carrying out the individual versions [D38](#d38-locali-takes-dev-workflows-rc11-its-records-form-and-a-check-map)
+placed before the next release · Accepted · In force*
+
+- **Decision:** Locali takes up Dev-Workflows' individual package versions, as their
+  [adoption](https://github.com/AlonSoft-net/Dev-Workflows/blob/v1.0.0-rc.11/docs/proposals/package-versions-design.md#a-project-that-publishes-packages)
+  sets out.
+  - CI's Linux full gate runs Dev-Workflows' comparison pass before the gate's parts. It packs the tool twice at the
+    comparison version, holds the two builds to each other, and decides the package's version. Each build packs under
+    an artifacts path of its own, so it compiles Forma's projects too, which otherwise build in the sibling checkout
+    and would reach the second build already built. The Package part packs the tool at that version through the
+    versions file Dev-Workflows writes, which `build.ps1 -PackageProperties` gives the pack, and the release manifest
+    is written beside the package.
+  - The package keeps the product version in its files, so every release publishes it. The engine embeds
+    `forma-targets.json`, whose last line names the release, and `build.ps1 -Part Release` holds that line to Locali's
+    version.
+  - A host upgrades with `dotnet tool update`, which the README's *First use* gives. `Update-ProductRelease` never
+    changes a tool manifest, where a host pins Locali, so the README points no host at it.
+  - The comparison pass runs in CI alone, since the design takes fingerprints only in a full gate on the platform and
+    the SDK the project pins. The machine's gates pack the tool at the version Locali declares.
+- **Why:** Dev-Workflows' release check holds every release with packages but an alpha to its release manifest, so
+  Locali's next release needs one, as D38 decided.
+- **Alternatives:**
+  - A package whose files carry no release's version, so a release that changes nothing the tool ships carries it
+    forward. That release would publish no tool at its own version, and the Package part's install check would take
+    the published package from nuget.org.
+  - The README pointing hosts at `Update-ProductRelease`, as the adoption lists, which leaves a tool manifest as it
+    is.
+  - The comparison pass in `build.ps1`'s Package part on the machine, whose fingerprints the design never compares.
+  - Each build packing in place, where its Forma assemblies come from the sibling checkout's shared outputs and the two
+    builds hold only Locali's own assemblies to each other.
+- **Review:**
+  - At a commit declaring 1.0.0-rc.2, the pass decided the package at 1.0.0-rc.2 against 1.0.0-rc.1, whose release
+    holds no manifest. The Package part packed and verified the tool at that version, and the release manifest listed
+    it. A probe on the machine and CI's Linux full gate gave the same result.
+  - At the commit declaring 1.0.0-rc.1, which is released, CI's pass decided nothing. The gate packed the tool at
+    1.0.0-rc.1 and wrote no manifest.
+  - Each comparison build compiled under its own artifacts path all seven projects it takes, the six whose assemblies
+    the package holds among them, and the two fingerprints agreed. Those assemblies differ from builds in place in the
+    PDB paths they record. The engine also differs in the names of the Regex generator's file-local types, which hash
+    the path of the file generated under `obj`.
+  - A pack at a version other than the declared one, as a carried-forward tool gets, fails the Package part naming the
+    line `forma-targets.json` needs. It failed before on a package file it couldn't find.
+  - The pass took 42 to 68 s of CI's Linux full gate.
+
 ## Decisions by area
 
 ### Vocabulary
@@ -1012,6 +1058,7 @@ that the package's individual versions follow it in a commit of their own · Acc
 
 ### The repository, the package and releases
 
+- [D39. Locali's package takes its version from the comparison pass, and every release publishes it](#d39-localis-package-takes-its-version-from-the-comparison-pass-and-every-release-publishes-it)
 - [D38. Locali takes Dev-Workflows' rc.11, its records' form and a check map](#d38-locali-takes-dev-workflows-rc11-its-records-form-and-a-check-map)
 - [D37. The gates turn off the .NET CLI's telemetry](#d37-the-gates-turn-off-the-net-clis-telemetry)
 - [D36. Locali takes Dev-Workflows' rc.6 and the documentation standard now](#d36-locali-takes-dev-workflows-rc6-and-the-documentation-standard-now)

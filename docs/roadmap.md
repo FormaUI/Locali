@@ -4,7 +4,7 @@
 
 **Latest release** [`1.0.0-rc.1`](../CHANGELOG.md#100-rc1) · **[On dev](#on-dev)** No version chosen
 
-**Current focus** Locali takes up Dev-Workflows `1.0.0-rc.11`'s individual package versions before its next release.
+**Current focus** Locali's verification runs take less time, as [request 5](requests.md#5-the-verification-runs-take-less-time-measured) asks.
 
 ### In progress
 
@@ -12,9 +12,7 @@
 
 ### Next
 
-| # | Work | Target | Expected outcome |
-| ---: | --- | --- | --- |
-| 23 | The package's individual versions, with its release manifest | — | Locali's release check accepts its packages, which carry the release manifest a release needs, as [D38](decisions.md#d38-locali-takes-dev-workflows-rc11-its-records-form-and-a-check-map) decided |
+*None.*
 
 ### Blocked
 
@@ -26,7 +24,9 @@
 
 ## On dev
 
-*None.*
+| # | Change | Target | Model time |
+| ---: | --- | --- | --- |
+| 23 | The package's individual versions, with its release manifest, as [D39](decisions.md#d39-localis-package-takes-its-version-from-the-comparison-pass-and-every-release-publishes-it) decides | — | 0.4 h |
 
 ## Outstanding work
 
